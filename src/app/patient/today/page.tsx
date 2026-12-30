@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Disclaimer } from '@/components/ui/disclaimer';
@@ -150,6 +151,16 @@ export default function PatientTodayPage() {
   useEffect(() => {
     void loadToday();
   }, [loadToday]);
+
+  const handleLiveEvent = useCallback(
+    (payload: LiveEventPayload) => {
+      if (payload.event === 'dose_updated') {
+        void loadToday();
+      }
+    },
+    [loadToday],
+  );
+  useLiveEvents(true, handleLiveEvent);
 
   // Multi-tab synced local alarm check (scheduledAt <= now <= scheduledAt + 5m)
   useEffect(() => {
