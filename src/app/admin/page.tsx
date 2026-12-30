@@ -1,11 +1,5 @@
-import { Card } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/empty';
+import { AdminOps } from '@/components/admin/admin-ops';
 
 export default function AdminOverviewPage() {
-  return (
-    <Card className="space-y-4">
-      <h1 className="text-xl font-bold text-[var(--ink)]">অ্যাডমিন ওভারভিউ</h1>
-      <EmptyState message="সাগর-এর পরবর্তী Phase-এ এই পেজটি পূর্ণ হবে।" />
-    </Card>
-  );
+  return <AdminOps />;
 }
