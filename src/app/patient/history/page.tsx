@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, FileText, XCircle, AlertTriangle, Clock } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty';
@@ -64,6 +65,16 @@ export default function PatientHistoryPage() {
   useEffect(() => {
     void loadHistory(range);
   }, [loadHistory, range]);
+
+  const handleLiveEvent = useCallback(
+    (payload: LiveEventPayload) => {
+      if (payload.event === 'dose_updated' || payload.event === 'vitals_updated') {
+        void loadHistory(range);
+      }
+    },
+    [loadHistory, range],
+  );
+  useLiveEvents(true, handleLiveEvent);
 
   function statusTag(status: HistoryDose['status']) {
     if (status === 'taken' || status === 'taken_late') {

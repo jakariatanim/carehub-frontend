@@ -14,6 +14,7 @@ import {
   Search,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { AuthImage } from '@/components/ui/auth-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -130,6 +131,16 @@ export default function PatientPrescriptionsPage() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const handleLiveEvent = useCallback(
+    (payload: LiveEventPayload) => {
+      if (payload.event === 'dose_updated') {
+        void loadAll();
+      }
+    },
+    [loadAll],
+  );
+  useLiveEvents(true, handleLiveEvent);
 
   async function handleToggleStatus(sch: ScheduleItem) {
     const nextStatus = sch.status === 'active' ? 'stopped' : 'active';
