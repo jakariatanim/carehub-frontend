@@ -18,9 +18,17 @@ export class ApiError extends Error {
   }
 }
 
+export const AUTH_INVALID_EVENT = 'carehub:auth-invalid';
+
 export function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
   return window.localStorage.getItem('carehub_token');
+}
+
+export function clearStoredAuth(): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem('carehub_token');
+  window.localStorage.removeItem('carehub_user');
 }
 
 export async function apiFetch<T>(
@@ -45,9 +53,22 @@ export async function apiFetch<T>(
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = data?.error as ApiErrorShape | undefined;
+    const code = err?.code || 'REQUEST_FAILED';
+
+    // Notify app shell once when a stored session token is revoked/expired
+    if (
+      res.status === 401 &&
+      token &&
+      typeof window !== 'undefined' &&
+      !path.startsWith('/api/v1/auth/login') &&
+      !path.startsWith('/api/v1/auth/register')
+    ) {
+      window.dispatchEvent(new CustomEvent(AUTH_INVALID_EVENT, { detail: { code } }));
+    }
+
     throw new ApiError(
       res.status,
-      err?.code || 'REQUEST_FAILED',
+      code,
       err?.message_bn || 'অনুরোধ সম্পন্ন হয়নি। আবার চেষ্টা করুন।',
       err?.message_en || 'Request failed. Please try again.',
     );

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Disclaimer } from '@/components/ui/disclaimer';
@@ -31,13 +32,17 @@ export interface VitalsPanelProps {
 }
 
 export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
+  const { lang } = useApp();
+  const bn = lang === 'bn';
+
   const [vitals, setVitals] = useState<VitalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ tone: 'safe' | 'warn' | 'danger'; message: string } | null>(null);
+  const [toast, setToast] = useState<{ tone: 'safe' | 'warn' | 'danger'; message: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
 
-  // Form state
   const [systolicBp, setSystolicBp] = useState('');
   const [diastolicBp, setDiastolicBp] = useState('');
   const [bloodSugar, setBloodSugar] = useState('');
@@ -55,11 +60,19 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
       );
       setVitals(res.data.vitals);
     } catch (err) {
-      setError(err instanceof ApiError ? err.messageBn : 'Vitals তথ্য লোড করা যায়নি।');
+      setError(
+        err instanceof ApiError
+          ? bn
+            ? err.messageBn
+            : err.messageEn
+          : bn
+            ? 'Vitals তথ্য লোড করা যায়নি।'
+            : 'Could not load vitals.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [patientId]);
+  }, [patientId, bn]);
 
   useEffect(() => {
     void loadVitals();
@@ -92,9 +105,14 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
         res.data.vital.isAbnormal
           ? {
               tone: 'danger',
-              message: 'সতর্কতা! অস্বাভাবিক মান পাওয়া গেছে ও VITAL_ALERT পাঠানো হয়েছে।',
+              message: bn
+                ? 'সতর্কতা! অস্বাভাবিক মান পাওয়া গেছে ও VITAL_ALERT পাঠানো হয়েছে।'
+                : 'Alert! Abnormal reading detected and VITAL_ALERT sent.',
             }
-          : { tone: 'safe', message: 'স্বাস্থ্য পরিমাপ সংরক্ষণ হয়েছে।' },
+          : {
+              tone: 'safe',
+              message: bn ? 'স্বাস্থ্য পরিমাপ সংরক্ষণ হয়েছে।' : 'Vital reading saved.',
+            },
       );
       setSystolicBp('');
       setDiastolicBp('');
@@ -106,7 +124,14 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
     } catch (err) {
       setToast({
         tone: 'danger',
-        message: err instanceof ApiError ? err.messageBn : 'পরিমাপ সংরক্ষণ করা যায়নি।',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'পরিমাপ সংরক্ষণ করা যায়নি।'
+              : 'Failed to save vital reading.',
       });
     } finally {
       setBusy(false);
@@ -121,49 +146,53 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
         <Card className="space-y-4">
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-[var(--primary)]" />
-            <h2 className="text-lg font-bold text-[var(--ink)]">নতুন BP / সুগার / ওজন লিখুন</h2>
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {bn ? 'নতুন BP / সুগার / ওজন লিখুন' : 'Log BP / Blood Sugar / Weight'}
+            </h2>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Input
                 id="vital-sys"
-                label="BP উপরে (Systolic)"
+                label={bn ? 'BP উপরে (Systolic)' : 'Systolic BP'}
                 type="number"
-                placeholder="যেমন: 120"
+                placeholder="120"
                 value={systolicBp}
                 onChange={(e) => setSystolicBp(e.target.value)}
               />
               <Input
                 id="vital-dia"
-                label="BP নিচে (Diastolic)"
+                label={bn ? 'BP নিচে (Diastolic)' : 'Diastolic BP'}
                 type="number"
-                placeholder="যেমন: 80"
+                placeholder="80"
                 value={diastolicBp}
                 onChange={(e) => setDiastolicBp(e.target.value)}
               />
               <Input
                 id="vital-sugar"
-                label="ব্লাড সুগার (mmol/L)"
+                label={bn ? 'ব্লাড সুগার (mmol/L)' : 'Blood Sugar (mmol/L)'}
                 type="number"
                 step="0.1"
-                placeholder="যেমন: 5.8"
+                placeholder="5.8"
                 value={bloodSugar}
                 onChange={(e) => setBloodSugar(e.target.value)}
               />
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="vital-context" className="text-sm font-medium text-[var(--ink)]">
-                  সুগার মাপার সময়
+                  {bn ? 'সুগার মাপার সময়' : 'Measurement Context'}
                 </label>
                 <select
                   id="vital-context"
                   value={context}
-                  onChange={(e) => setContext(e.target.value as 'FASTING' | 'AFTER_MEAL' | 'RANDOM')}
+                  onChange={(e) =>
+                    setContext(e.target.value as 'FASTING' | 'AFTER_MEAL' | 'RANDOM')
+                  }
                   className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
                 >
-                  <option value="FASTING">খালি পেটে</option>
-                  <option value="AFTER_MEAL">খাওয়ার পর</option>
-                  <option value="RANDOM">যেকোনো সময়</option>
+                  <option value="FASTING">{bn ? 'খালি পেটে' : 'Fasting'}</option>
+                  <option value="AFTER_MEAL">{bn ? 'খাওয়ার পর' : 'After meal'}</option>
+                  <option value="RANDOM">{bn ? 'যেকোনো সময়' : 'Random'}</option>
                 </select>
               </div>
             </div>
@@ -171,25 +200,25 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 id="vital-weight"
-                label="ওজন (kg)"
+                label={bn ? 'ওজন (kg)' : 'Weight (kg)'}
                 type="number"
                 step="0.1"
-                placeholder="যেমন: 65"
+                placeholder="65"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
               />
               <Input
                 id="vital-pulse"
-                label="পালস (bpm)"
+                label={bn ? 'পালস (bpm)' : 'Pulse (bpm)'}
                 type="number"
-                placeholder="যেমন: 72"
+                placeholder="72"
                 value={pulseBpm}
                 onChange={(e) => setPulseBpm(e.target.value)}
               />
               <Input
                 id="vital-note"
-                label="নোট (ঐচ্ছিক)"
-                placeholder="যেমন: মাথা হালকা লাগছে"
+                label={bn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'}
+                placeholder={bn ? 'যেমন: মাথা হালকা লাগছে' : 'e.g. Feeling dizzy'}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -197,20 +226,26 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
 
             <Button type="submit" variant="accent" disabled={busy}>
               <Plus className="h-5 w-5" />
-              <span>{busy ? 'সংরক্ষণ হচ্ছে...' : 'পরিমাপ সেভ করুন'}</span>
+              <span>
+                {busy ? (bn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : bn ? 'পরিমাপ সেভ করুন' : 'Save Reading'}
+              </span>
             </Button>
           </form>
         </Card>
       )}
 
       <Card className="space-y-3">
-        <h3 className="text-lg font-bold text-[var(--ink)]">গত ১৪ দিনের রেকর্ড</h3>
+        <h3 className="text-lg font-bold text-[var(--ink)]">
+          {bn ? 'গত ১৪ দিনের রেকর্ড' : 'Last 14 Days Records'}
+        </h3>
         {loading ? (
           <Skeleton className="h-24 w-full" />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void loadVitals()} />
         ) : vitals.length === 0 ? (
-          <EmptyState message="এখনো কোনো BP বা সুগার রেকর্ড করা হয়নি।" />
+          <EmptyState
+            message={bn ? 'এখনো কোনো BP বা সুগার রেকর্ড করা হয়নি।' : 'No BP or sugar readings logged yet.'}
+          />
         ) : (
           <div className="space-y-2">
             {vitals.map((v) => (
@@ -221,19 +256,33 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 <div className="space-y-0.5 text-base text-[var(--ink)]">
                   <div className="flex flex-wrap gap-3 font-medium">
                     {(v.systolicBp !== null || v.diastolicBp !== null) && (
-                      <span>BP: {v.systolicBp ?? '-'}/{v.diastolicBp ?? '-'} mmHg</span>
+                      <span>
+                        BP: {v.systolicBp ?? '-'}/{v.diastolicBp ?? '-'} mmHg
+                      </span>
                     )}
-                    {v.bloodSugarMmol !== null && <span>সুগার: {v.bloodSugarMmol} mmol/L</span>}
-                    {v.weightKg !== null && <span>ওজন: {v.weightKg} kg</span>}
-                    {v.pulseBpm !== null && <span>পালস: {v.pulseBpm} bpm</span>}
+                    {v.bloodSugarMmol !== null && (
+                      <span>
+                        {bn ? 'সুগার:' : 'Sugar:'} {v.bloodSugarMmol} mmol/L
+                      </span>
+                    )}
+                    {v.weightKg !== null && (
+                      <span>
+                        {bn ? 'ওজন:' : 'Weight:'} {v.weightKg} kg
+                      </span>
+                    )}
+                    {v.pulseBpm !== null && (
+                      <span>
+                        {bn ? 'পালস:' : 'Pulse:'} {v.pulseBpm} bpm
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-[var(--muted)]">
-                    {new Date(v.measuredAt).toLocaleString('en-GB')}
+                    {new Date(v.measuredAt).toLocaleString(bn ? 'bn-BD' : 'en-GB')}
                     {v.note ? ` • ${v.note}` : ''}
                   </p>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1 text-sm font-medium ${
+                  className={`inline-flex items-center gap-1 rounded-full border bg-[var(--card)] px-3 py-1 text-sm font-medium ${
                     v.isAbnormal
                       ? 'border-[var(--danger)] text-[var(--danger)]'
                       : 'border-[var(--safe)] text-[var(--safe)]'
@@ -244,7 +293,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                   ) : (
                     <CheckCircle2 className="h-4 w-4" />
                   )}
-                  <span>{v.isAbnormal ? 'সতর্কতা' : 'স্বাভাবিক'}</span>
+                  <span>{v.isAbnormal ? (bn ? 'সতর্কতা' : 'Alert') : bn ? 'স্বাভাবিক' : 'Normal'}</span>
                 </span>
               </div>
             ))}
