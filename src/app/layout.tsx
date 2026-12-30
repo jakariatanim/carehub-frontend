@@ -1,0 +1,19 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import './globals.css';
+import { AppShell } from '@/components/ui/app-shell';
+
+export const metadata: Metadata = {
+  title: 'CareHub — পরিবারের ওষুধ ও স্বাস্থ্য যত্ন',
+  description: 'CareHub medication safety, adherence, and savings platform for Bangladesh.',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="bn" data-large="false">
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
+    </html>
+  );
+}
