@@ -1,0 +1,14 @@
+/* CareHub Option D2 tokens (locked). Import once in the root layout. */
+:root {
+  --canvas:#B5C2D1; --card:#FFFFFF; --navbar:#F8FAFC;
+  --primary:#312E81; --secondary:#4338CA; --accent:#EA580C; --on-accent:#111827;
+  --ink:#111827; --muted:#475569;
+  --safe:#15803D; --warn:#B45309; --danger:#DC2626;
+  --border:#CBD5E1; --border-strong:#94A3B8; --input-border:#64748B; --focus:#312E81;
+  --font-base:17px;
+}
+html { font-size: var(--font-base); }
+html[data-large="true"] { --font-base:20px; }
+html[data-contrast="high"] { --muted:#111827; --border:#64748B; --border-strong:#334155; --safe:#166534; --warn:#92400E; --danger:#991B1B; }
+body { background:var(--canvas); color:var(--ink); }
+:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
