@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { FileImage, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { API_URL, ApiError, apiFetch, getStoredToken } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,8 +26,12 @@ export interface MedicineSearchItem {
 export interface PrescriptionWizardProps {
   /** Optional patientId when a PRIMARY caregiver creates for a linked patient. */
   patientId?: string;
-  /** Called after prescription & optional schedule are saved. */
+  /** Start directly on step 2 (add schedule without prescription). */
+  directScheduleMode?: boolean;
+  /** Called after prescription & optional schedule are saved and wizard closes. */
   onComplete?: () => void;
+  /** Called whenever a schedule is added while keeping wizard open for more drugs. */
+  onSavedItem?: () => void;
   onCancel?: () => void;
 }
 
@@ -36,11 +41,21 @@ function todayIsoDate() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function PrescriptionWizard({ patientId, onComplete, onCancel }: PrescriptionWizardProps) {
-  const [step, setStep] = useState<1 | 2>(1);
+export function PrescriptionWizard({
+  patientId,
+  directScheduleMode = false,
+  onComplete,
+  onSavedItem,
+  onCancel,
+}: PrescriptionWizardProps) {
+  const { lang } = useApp();
+  const bn = lang === 'bn';
+
+  const [step, setStep] = useState<1 | 2>(directScheduleMode ? 2 : 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [addedCount, setAddedCount] = useState(0);
 
   // Step 1: Prescription details
   const [doctorName, setDoctorName] = useState('');
@@ -48,6 +63,7 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
   const [prescribedDate, setPrescribedDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [compressedInfo, setCompressedInfo] = useState<string | null>(null);
   const [createdPrescriptionId, setCreatedPrescriptionId] = useState<string | null>(null);
 
@@ -70,13 +86,22 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
   async function handleFileSelect(file: File | null) {
     setImageFile(file);
     setCompressedInfo(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
     if (!file) return;
     try {
       const compressed = await compressImageTo300KB(file);
       const kb = Math.round(compressed.size / 1024);
-      setCompressedInfo(`কমপ্রেস সম্পন্ন: ${kb} KB (${compressed.type.replace('image/', '').toUpperCase()})`);
+      setPreviewUrl(URL.createObjectURL(compressed));
+      setCompressedInfo(
+        bn
+          ? `কমপ্রেস সম্পন্ন: ${kb} KB (${compressed.type.replace('image/', '').toUpperCase()})`
+          : `Compressed: ${kb} KB (${compressed.type.replace('image/', '').toUpperCase()})`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ছবি কমপ্রেস করা যায়নি।');
+      setError(
+        err instanceof Error ? err.message : bn ? 'ছবি কমপ্রেস করা যায়নি।' : 'Could not compress image.',
+      );
       setImageFile(null);
     }
   }
@@ -116,17 +141,31 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
           body: compressed,
         });
         if (!uploadRes.ok) {
-          throw new Error('প্রেসক্রিপশন সেভ হয়েছে, কিন্তু ছবি আপলোড ব্যর্থ হয়েছে।');
+          throw new Error(
+            bn
+              ? 'প্রেসক্রিপশন সেভ হয়েছে, কিন্তু ছবি আপলোড ব্যর্থ হয়েছে।'
+              : 'Prescription saved, but image upload failed.',
+          );
         }
       }
 
-      setSuccessMsg('প্রেসক্রিপশন সংরক্ষণ হয়েছে! এবার ওষুধের সময় যোগ করুন।');
+      setSuccessMsg(
+        bn
+          ? 'প্রেসক্রিপশন সংরক্ষণ হয়েছে! এবার ওষুধের সময় যোগ করুন।'
+          : 'Prescription saved! Now add medicine schedules.',
+      );
       setStep(2);
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.messageBn);
+        setError(bn ? err.messageBn : err.messageEn);
       } else {
-        setError(err instanceof Error ? err.message : 'প্রেসক্রিপশন সংরক্ষণ হয়নি।');
+        setError(
+          err instanceof Error
+            ? err.message
+            : bn
+              ? 'প্রেসক্রিপশন সংরক্ষণ হয়নি।'
+              : 'Could not save prescription.',
+        );
       }
     } finally {
       setBusy(false);
@@ -138,13 +177,21 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
     setError(null);
     try {
       const q = encodeURIComponent(query.trim());
-      const res = await apiFetch<{ success: true; data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] } }>(
-        `/api/v1/medicines/search?q=${q}&limit=8`,
-      );
-      const list = res.data.items ?? res.data.brands ?? [];
-      setSearchResults(list);
+      const res = await apiFetch<{
+        success: true;
+        data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
+      }>(`/api/v1/medicines/search?q=${q}&limit=10`);
+      setSearchResults(res.data.items ?? res.data.brands ?? []);
     } catch (err) {
-      setError(err instanceof ApiError ? err.messageBn : 'ওষুধ খুঁজতে সমস্যা হয়েছে।');
+      setError(
+        err instanceof ApiError
+          ? bn
+            ? err.messageBn
+            : err.messageEn
+          : bn
+            ? 'ওষুধ খুঁজতে সমস্যা হয়েছে।'
+            : 'Medicine search failed.',
+      );
     } finally {
       setSearching(false);
     }
@@ -160,17 +207,21 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
     setTimeSlots(timeSlots.filter((s) => s !== slot));
   }
 
-  async function handleSaveSchedule(e: FormEvent) {
-    e.preventDefault();
+  async function saveSchedule(addAnother: boolean) {
     setError(null);
+    setSuccessMsg(null);
 
     if (!selectedBrand && !customName.trim()) {
-      setError('তালিকা থেকে ওষুধ নির্বাচন করুন অথবা কাস্টম ওষুধের নাম লিখুন।');
+      setError(
+        bn
+          ? 'তালিকা থেকে ওষুধ নির্বাচন করুন অথবা কাস্টম ওষুধের নাম লিখুন।'
+          : 'Select a medicine from the list or enter a custom medicine name.',
+      );
       return;
     }
 
     if (scheduleType !== 'prn' && timeSlots.length === 0) {
-      setError('অন্তত একটি ওষুধ খাওয়ার সময় যোগ করুন।');
+      setError(bn ? 'অন্তত একটি ওষুধ খাওয়ার সময় যোগ করুন।' : 'Add at least one time slot.');
       return;
     }
 
@@ -199,41 +250,85 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
         body: JSON.stringify(body),
       });
 
-      setSuccessMsg('ওষুধের শিডিউল সফলভাবে যুক্ত হয়েছে।');
+      setAddedCount((c) => c + 1);
       setSelectedBrand(null);
       setCustomName('');
       setQuery('');
       setSearchResults([]);
-      onComplete?.();
+      setStockCount('');
+      setEndDate('');
+      onSavedItem?.();
+
+      if (addAnother) {
+        setSuccessMsg(
+          bn
+            ? 'ওষুধটি যুক্ত হয়েছে! নিচে আরেকটি ওষুধ যোগ করুন।'
+            : 'Medicine saved! Add another medicine below.',
+        );
+      } else {
+        onComplete?.();
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.messageBn : 'শিডিউল সংরক্ষণ করা যায়নি।');
+      setError(
+        err instanceof ApiError
+          ? bn
+            ? err.messageBn
+            : err.messageEn
+          : bn
+            ? 'শিডিউল সংরক্ষণ করা যায়নি।'
+            : 'Could not save schedule.',
+      );
     } finally {
       setBusy(false);
     }
   }
 
+  function handleSubmitStep2(e: FormEvent) {
+    e.preventDefault();
+    void saveSchedule(false);
+  }
+
   return (
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-        <h2 className="text-lg font-bold text-[var(--ink)]">
-          {step === 1 ? 'ধাপ ১/২: প্রেসক্রিপশন তথ্য ও ছবি' : 'ধাপ ২/২: ওষুধ ও খাওয়ার সময় যোগ করুন'}
-        </h2>
+        <div>
+          <h2 className="text-lg font-bold text-[var(--ink)]">
+            {directScheduleMode
+              ? bn
+                ? 'সরাসরি নতুন ওষুধের শিডিউল যোগ করুন'
+                : 'Add Medicine Schedule Directly'
+              : step === 1
+                ? bn
+                  ? 'ধাপ ১/২: প্রেসক্রিপশন তথ্য ও ছবি'
+                  : 'Step 1/2: Prescription Info & Photo'
+                : bn
+                  ? 'ধাপ ২/২: ওষুধ ও খাওয়ার সময় যোগ করুন'
+                  : 'Step 2/2: Add Medicine & Schedule'}
+          </h2>
+          {addedCount > 0 && (
+            <p className="text-sm font-medium text-[var(--safe)]">
+              {bn ? `এই সেশনে যুক্ত ওষুধ: ${addedCount}টি` : `Medicines added: ${addedCount}`}
+            </p>
+          )}
+        </div>
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
-            বন্ধ করুন
+            {bn ? 'বন্ধ করুন' : 'Close'}
           </Button>
         )}
       </div>
 
       {error && <Toast tone="danger" message={error} onClose={() => setError(null)} />}
-      {successMsg && <Toast tone="safe" message={successMsg} onClose={() => setSuccessMsg(null)} />}
+      {successMsg && (
+        <Toast tone="safe" message={successMsg} onClose={() => setSuccessMsg(null)} />
+      )}
 
       {step === 1 ? (
         <form onSubmit={handleCreatePrescription} className="space-y-4">
           <Input
             id="rx-doctor"
-            label="ডাক্তারের নাম *"
-            placeholder="যেমন: ডা. রহমান"
+            label={bn ? 'ডাক্তারের নাম *' : 'Doctor Name *'}
+            placeholder={bn ? 'যেমন: ডা. রহমান' : 'e.g. Dr. Rahman'}
             value={doctorName}
             onChange={(e) => setDoctorName(e.target.value)}
             required
@@ -241,7 +336,7 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               id="rx-date"
-              label="প্রেসক্রিপশনের তারিখ *"
+              label={bn ? 'প্রেসক্রিপশনের তারিখ *' : 'Prescribed Date *'}
               type="date"
               value={prescribedDate}
               onChange={(e) => setPrescribedDate(e.target.value)}
@@ -249,16 +344,16 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
             />
             <Input
               id="rx-diagnosis"
-              label="রোগ/সমস্যা (ঐচ্ছিক)"
-              placeholder="যেমন: উচ্চ রক্তচাপ"
+              label={bn ? 'রোগ/সমস্যা (ঐচ্ছিক)' : 'Diagnosis (optional)'}
+              placeholder={bn ? 'যেমন: উচ্চ রক্তচাপ' : 'e.g. Hypertension'}
               value={diagnosis}
               onChange={(e) => setDiagnosis(e.target.value)}
             />
           </div>
           <Input
             id="rx-notes"
-            label="নোট (ঐচ্ছিক)"
-            placeholder="ডাক্তারের বিশেষ পরামর্শ..."
+            label={bn ? 'নোট (ঐচ্ছিক)' : 'Notes (optional)'}
+            placeholder={bn ? 'ডাক্তারের বিশেষ পরামর্শ...' : "Doctor's notes..."}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
@@ -269,7 +364,13 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
               className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--navbar)] px-4 py-3 text-base font-medium text-[var(--ink)]"
             >
               <Upload className="h-5 w-5 text-[var(--primary)]" />
-              <span>{imageFile ? imageFile.name : 'প্রেসক্রিপশনের ছবি আপলোড করুন (সর্বোচ্চ ৩০০KB কমপ্রেস হবে)'}</span>
+              <span>
+                {imageFile
+                  ? imageFile.name
+                  : bn
+                    ? 'প্রেসক্রিপশনের ছবি আপলোড করুন (সর্বোচ্চ ৩০০KB কমপ্রেস হবে)'
+                    : 'Upload prescription photo (compressed <= 300KB)'}
+              </span>
             </label>
             <input
               id="rx-image"
@@ -288,198 +389,256 @@ export function PrescriptionWizard({ patientId, onComplete, onCancel }: Prescrip
 
           <div className="flex flex-wrap gap-3 pt-2">
             <Button type="submit" variant="accent" disabled={busy}>
-              {busy ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করে ওষুধ যোগ করুন'}
+              {busy
+                ? bn
+                  ? 'সংরক্ষণ হচ্ছে...'
+                  : 'Saving...'
+                : bn
+                  ? 'সংরক্ষণ করে ওষুধ যোগ করুন'
+                  : 'Save & Add Medicines'}
             </Button>
           </div>
         </form>
       ) : (
-        <form onSubmit={handleSaveSchedule} className="space-y-4">
-          <div className="space-y-2">
-            <label htmlFor="med-search" className="text-sm font-medium text-[var(--ink)]">
-              তালিকা থেকে ওষুধ খুঁজুন
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                id="med-search"
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="যেমন: Napa, Amlodipine, Seclo..."
-                className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
-              />
-              <Button type="button" variant="secondary" onClick={() => void handleSearch()} disabled={searching}>
-                <Search className="h-5 w-5" />
-                <span>{searching ? 'খুঁজছে...' : 'খুঁজুন'}</span>
-              </Button>
-            </div>
-
-            {searchResults.length > 0 && (
-              <div className="grid gap-2 pt-2 sm:grid-cols-2">
-                {searchResults.map((item) => {
-                  const isSelected = selectedBrand?.id === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedBrand(item);
-                        setCustomName('');
-                        setDosageUnit(item.dosage_form || 'tablet');
-                      }}
-                      className={`min-h-[48px] rounded-lg border p-3 text-left transition ${
-                        isSelected
-                          ? 'border-[var(--primary)] bg-[var(--navbar)]'
-                          : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--navbar)]'
-                      }`}
-                    >
-                      <p className="text-base font-bold text-[var(--ink)]">{item.name_en}</p>
-                      <p className="text-sm text-[var(--muted)]">
-                        {item.company} • ৳{item.unit_price} / {item.price_unit}
-                      </p>
-                    </button>
-                  );
-                })}
+        <div className={previewUrl ? 'grid gap-4 lg:grid-cols-12' : ''}>
+          {previewUrl && (
+            <div className="lg:col-span-5">
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-2">
+                <p className="mb-2 text-sm font-medium text-[var(--muted)]">
+                  {bn ? 'আপলোডকৃত প্রেসক্রিপশন ছবি' : 'Uploaded Prescription'}
+                </p>
+                <img
+                  src={previewUrl}
+                  alt={bn ? 'প্রেসক্রিপশনের ছবি' : 'Prescription preview'}
+                  className="max-h-[420px] w-full rounded object-contain"
+                />
               </div>
-            )}
-          </div>
-
-          {selectedBrand ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--safe)] bg-[var(--navbar)] p-3">
-              <div>
-                <p className="text-lg font-bold text-[var(--ink)]">{selectedBrand.name_en}</p>
-                <p className="text-sm text-[var(--muted)]">{selectedBrand.company}</p>
-              </div>
-              <Button type="button" variant="secondary" onClick={() => setSelectedBrand(null)}>
-                বদলান
-              </Button>
             </div>
-          ) : (
-            <Input
-              id="custom-med-name"
-              label="অথবা কাস্টম ওষুধের নাম লিখুন"
-              placeholder="তালিকায় না থাকলে এখানে লিখুন"
-              value={customName}
-              onChange={(e) => setCustomName(e.target.value)}
-            />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input
-              id="dosage-qty"
-              label="প্রতিবারে পরিমাণ *"
-              type="number"
-              step="0.5"
-              min="0.5"
-              value={dosageQty}
-              onChange={(e) => setDosageQty(e.target.value)}
-              required
-            />
-            <Input
-              id="dosage-unit"
-              label="একক *"
-              value={dosageUnit}
-              onChange={(e) => setDosageUnit(e.target.value)}
-              required
-            />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="schedule-type" className="text-sm font-medium text-[var(--ink)]">
-                ধরন
-              </label>
-              <select
-                id="schedule-type"
-                value={scheduleType}
-                onChange={(e) => setScheduleType(e.target.value as ScheduleTypeValue)}
-                className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
-              >
-                <option value="fixed_time">নির্দিষ্ট সময়</option>
-                <option value="meal_relative">খাবারের আগে/পরে</option>
-                <option value="prn">প্রয়োজন হলে (PRN)</option>
-              </select>
-            </div>
-          </div>
-
-          {scheduleType !== 'prn' && (
+          <form
+            onSubmit={handleSubmitStep2}
+            className={`space-y-4 ${previewUrl ? 'lg:col-span-7' : ''}`}
+          >
             <div className="space-y-2">
-              <p className="text-sm font-medium text-[var(--ink)]">খাওয়ার সময়সমূহ</p>
-              <div className="flex flex-wrap gap-2">
-                {timeSlots.map((slot) => (
-                  <span
-                    key={slot}
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--navbar)] px-3 text-base font-medium text-[var(--ink)]"
-                  >
-                    {slot}
-                    <button
-                      type="button"
-                      onClick={() => removeTimeSlot(slot)}
-                      aria-label={`${slot} মুছুন`}
-                      className="text-[var(--danger)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="med-search" className="text-sm font-medium text-[var(--ink)]">
+                {bn ? 'তালিকা থেকে ওষুধ খুঁজুন' : 'Search Medicine Catalog'}
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
-                  type="time"
-                  value={newSlot}
-                  onChange={(e) => setNewSlot(e.target.value)}
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  id="med-search"
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={bn ? 'যেমন: Napa, Amlodipine, Seclo...' : 'e.g. Napa, Amlodipine, Seclo...'}
+                  className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
                 />
-                <Button type="button" variant="secondary" onClick={addTimeSlot}>
-                  <Plus className="h-5 w-5" />
-                  <span>সময় যোগ করুন</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleSearch()}
+                  disabled={searching}
+                >
+                  <Search className="h-5 w-5" />
+                  <span>{searching ? (bn ? 'খুঁজছে...' : 'Searching...') : bn ? 'খুঁজুন' : 'Search'}</span>
                 </Button>
               </div>
+
+              {searchResults.length > 0 && (
+                <div className="grid gap-2 pt-2 sm:grid-cols-2">
+                  {searchResults.map((item) => {
+                    const isSelected = selectedBrand?.id === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBrand(item);
+                          setCustomName('');
+                          setDosageUnit(item.dosage_form || 'tablet');
+                        }}
+                        className={`min-h-[48px] rounded-lg border p-3 text-left transition ${
+                          isSelected
+                            ? 'border-[var(--primary)] bg-[var(--navbar)]'
+                            : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--navbar)]'
+                        }`}
+                      >
+                        <p className="text-base font-bold text-[var(--ink)]">
+                          {item.name_en} / {item.name_bn}
+                        </p>
+                        <p className="text-sm text-[var(--muted)]">
+                          {item.company} • ৳{item.unit_price} / {item.price_unit}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Input
-              id="start-date"
-              label="শুরুর তারিখ *"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-            />
-            <Input
-              id="end-date"
-              label="শেষ তারিখ (ঐচ্ছিক)"
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
-            <Input
-              id="stock-count"
-              label="বর্তমান স্টক (ঐচ্ছিক)"
-              type="number"
-              min="0"
-              placeholder="যেমন: 30"
-              value={stockCount}
-              onChange={(e) => setStockCount(e.target.value)}
-            />
-            <Input
-              id="refill-days"
-              label="রিফিল অ্যালার্ট (দিন আগে)"
-              type="number"
-              min="1"
-              value={refillThresholdDays}
-              onChange={(e) => setRefillThresholdDays(e.target.value)}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button type="submit" variant="accent" disabled={busy}>
-              {busy ? 'সংরক্ষণ হচ্ছে...' : 'শিডিউল সংরক্ষণ করুন'}
-            </Button>
-            {onComplete && (
-              <Button type="button" variant="secondary" onClick={onComplete}>
-                পরে যোগ করব
-              </Button>
+            {selectedBrand ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--safe)] bg-[var(--navbar)] p-3">
+                <div>
+                  <p className="text-lg font-bold text-[var(--ink)]">
+                    {selectedBrand.name_en} / {selectedBrand.name_bn}
+                  </p>
+                  <p className="text-sm text-[var(--muted)]">{selectedBrand.company}</p>
+                </div>
+                <Button type="button" variant="secondary" onClick={() => setSelectedBrand(null)}>
+                  {bn ? 'বদলান' : 'Change'}
+                </Button>
+              </div>
+            ) : (
+              <Input
+                id="custom-med-name"
+                label={bn ? 'অথবা কাস্টম ওষুধের নাম লিখুন' : 'Or enter a custom medicine name'}
+                placeholder={bn ? 'তালিকায় না থাকলে এখানে লিখুন' : 'If not listed in catalog'}
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+              />
             )}
-          </div>
-        </form>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                id="dosage-qty"
+                label={bn ? 'প্রতিবারে পরিমাণ *' : 'Dosage qty *'}
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={dosageQty}
+                onChange={(e) => setDosageQty(e.target.value)}
+                required
+              />
+              <Input
+                id="dosage-unit"
+                label={bn ? 'একক *' : 'Unit *'}
+                value={dosageUnit}
+                onChange={(e) => setDosageUnit(e.target.value)}
+                required
+              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="schedule-type" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'ধরন' : 'Type'}
+                </label>
+                <select
+                  id="schedule-type"
+                  value={scheduleType}
+                  onChange={(e) => setScheduleType(e.target.value as ScheduleTypeValue)}
+                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                >
+                  <option value="fixed_time">{bn ? 'নির্দিষ্ট সময়' : 'Fixed time'}</option>
+                  <option value="meal_relative">{bn ? 'খাবারের আগে/পরে' : 'Meal relative'}</option>
+                  <option value="prn">{bn ? 'প্রয়োজন হলে (PRN)' : 'As needed (PRN)'}</option>
+                </select>
+              </div>
+            </div>
+
+            {scheduleType !== 'prn' && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'খাওয়ার সময়সমূহ' : 'Time Slots'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {timeSlots.map((slot) => (
+                    <span
+                      key={slot}
+                      className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--navbar)] px-3 text-base font-medium text-[var(--ink)]"
+                    >
+                      {slot}
+                      <button
+                        type="button"
+                        onClick={() => removeTimeSlot(slot)}
+                        aria-label={`${slot} remove`}
+                        className="text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="time"
+                    value={newSlot}
+                    onChange={(e) => setNewSlot(e.target.value)}
+                    className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  />
+                  <Button type="button" variant="secondary" onClick={addTimeSlot}>
+                    <Plus className="h-5 w-5" />
+                    <span>{bn ? 'সময় যোগ করুন' : 'Add Time'}</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Input
+                id="start-date"
+                label={bn ? 'শুরুর তারিখ *' : 'Start Date *'}
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+              <Input
+                id="end-date"
+                label={bn ? 'শেষ তারিখ (ঐচ্ছিক)' : 'End Date (optional)'}
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+              <Input
+                id="stock-count"
+                label={bn ? 'বর্তমান স্টক (ঐচ্ছিক)' : 'Current Stock (optional)'}
+                type="number"
+                min="0"
+                placeholder="30"
+                value={stockCount}
+                onChange={(e) => setStockCount(e.target.value)}
+              />
+              <Input
+                id="refill-days"
+                label={bn ? 'রিফিল অ্যালার্ট (দিন আগে)' : 'Refill alert (days)'}
+                type="number"
+                min="1"
+                value={refillThresholdDays}
+                onChange={(e) => setRefillThresholdDays(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button type="submit" variant="accent" disabled={busy}>
+                {busy
+                  ? bn
+                    ? 'সংরক্ষণ হচ্ছে...'
+                    : 'Saving...'
+                  : bn
+                    ? 'সংরক্ষণ করে শেষ করুন'
+                    : 'Save & Finish'}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busy}
+                onClick={() => void saveSchedule(true)}
+              >
+                <Plus className="h-5 w-5" />
+                <span>{bn ? 'সেভ করে আরেকটি যোগ করুন' : 'Save & Add Another'}</span>
+              </Button>
+              {onComplete && (
+                <Button type="button" variant="secondary" onClick={onComplete}>
+                  {addedCount > 0
+                    ? bn
+                      ? 'শেষ করুন'
+                      : 'Done'
+                    : bn
+                      ? 'পরে যোগ করব'
+                      : 'Add Later'}
+                </Button>
+              )}
+            </div>
+          </form>
+        </div>
       )}
     </Card>
   );

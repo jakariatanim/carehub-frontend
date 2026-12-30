@@ -14,7 +14,9 @@ import {
   Search,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { AuthImage } from '@/components/ui/auth-image';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -25,10 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toast } from '@/components/ui/toast';
-import {
-  PrescriptionWizard,
-  type MedicineSearchItem,
-} from '@/components/prescription';
+import { PrescriptionWizard, type MedicineSearchItem } from '@/components/prescription';
 
 interface PrescriptionItem {
   id: string;
@@ -68,15 +67,10 @@ interface ScheduleItem {
   } | null;
 }
 
-interface MeResponse {
-  success: true;
-  data: {
-    user: { id: string; role: string; name: string };
-  };
-}
+function PatientPrescriptionsInner() {
+  const { user, lang } = useApp();
+  const bn = lang === 'bn';
 
-export default function PatientPrescriptionsPage() {
-  const [userId, setUserId] = useState<string | null>(null);
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>([]);
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +78,7 @@ export default function PatientPrescriptionsPage() {
   const [toast, setToast] = useState<{ tone: 'safe' | 'warn' | 'danger'; message: string } | null>(
     null,
   );
-  const [showWizard, setShowWizard] = useState(false);
+  const [wizardMode, setWizardMode] = useState<'closed' | 'prescription' | 'direct'>('closed');
 
   // Restock modal state
   const [restockTarget, setRestockTarget] = useState<ScheduleItem | null>(null);
@@ -101,32 +95,40 @@ export default function PatientPrescriptionsPage() {
   const [switchBusy, setSwitchBusy] = useState(false);
 
   // Image preview modal
-  const [imageRxId, setImageRxId] = useState<string | null>(null);
+  const [imageRx, setImageRx] = useState<PrescriptionItem | null>(null);
 
   const loadAll = useCallback(async () => {
+    if (!user || user.role !== 'PATIENT' || user.mustChangePassword) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const me = await apiFetch<MeResponse>('/api/v1/auth/me');
-      const uid = me.data.user.id;
-      setUserId(uid);
-
       const [rxRes, schRes] = await Promise.all([
         apiFetch<{ success: true; data: { prescriptions: PrescriptionItem[] } }>(
-          `/api/v1/prescriptions?patientId=${uid}`,
+          `/api/v1/prescriptions?patientId=${user.id}`,
         ),
         apiFetch<{ success: true; data: { schedules: ScheduleItem[] } }>(
-          `/api/v1/patients/${uid}/schedules`,
+          `/api/v1/patients/${user.id}/schedules`,
         ),
       ]);
       setPrescriptions(rxRes.data.prescriptions);
       setSchedules(schRes.data.schedules);
     } catch (err) {
-      setError(err instanceof ApiError ? err.messageBn : 'তথ্য লোড করতে সমস্যা হয়েছে।');
+      setError(
+        err instanceof ApiError
+          ? bn
+            ? err.messageBn
+            : err.messageEn
+          : bn
+            ? 'তথ্য লোড করতে সমস্যা হয়েছে।'
+            : 'Failed to load prescriptions.',
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user, bn]);
 
   useEffect(() => {
     void loadAll();
@@ -140,7 +142,7 @@ export default function PatientPrescriptionsPage() {
     },
     [loadAll],
   );
-  useLiveEvents(true, handleLiveEvent);
+  useLiveEvents(Boolean(user && user.role === 'PATIENT' && !user.mustChangePassword), handleLiveEvent);
 
   async function handleToggleStatus(sch: ScheduleItem) {
     const nextStatus = sch.status === 'active' ? 'stopped' : 'active';
@@ -151,13 +153,27 @@ export default function PatientPrescriptionsPage() {
       });
       setToast({
         tone: 'safe',
-        message: nextStatus === 'stopped' ? 'শিডিউল বন্ধ করা হয়েছে।' : 'শিডিউল পুনরায় চালু হয়েছে।',
+        message:
+          nextStatus === 'stopped'
+            ? bn
+              ? 'শিডিউল বন্ধ করা হয়েছে।'
+              : 'Schedule stopped.'
+            : bn
+              ? 'শিডিউল পুনরায় চালু হয়েছে।'
+              : 'Schedule reactivated.',
       });
       await loadAll();
     } catch (err) {
       setToast({
         tone: 'danger',
-        message: err instanceof ApiError ? err.messageBn : 'শিডিউল পরিবর্তন করা যায়নি।',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'শিডিউল পরিবর্তন করা যায়নি।'
+              : 'Failed to update schedule.',
       });
     }
   }
@@ -171,13 +187,23 @@ export default function PatientPrescriptionsPage() {
         method: 'PATCH',
         body: JSON.stringify({ addCount: Number(restockAdd) }),
       });
-      setToast({ tone: 'safe', message: 'স্টক সফলভাবে আপডেট হয়েছে।' });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'স্টক সফলভাবে আপডেট হয়েছে।' : 'Stock updated.',
+      });
       setRestockTarget(null);
       await loadAll();
     } catch (err) {
       setToast({
         tone: 'danger',
-        message: err instanceof ApiError ? err.messageBn : 'স্টক আপডেট করা যায়নি।',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'স্টক আপডেট করা যায়নি।'
+              : 'Stock update failed.',
       });
     } finally {
       setRestockBusy(false);
@@ -190,10 +216,13 @@ export default function PatientPrescriptionsPage() {
       const res = await apiFetch<{
         success: true;
         data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
-      }>(`/api/v1/medicines/search?q=${q}&limit=6`);
+      }>(`/api/v1/medicines/search?q=${q}&limit=8`);
       setSwitchResults(res.data.items ?? res.data.brands ?? []);
     } catch {
-      setToast({ tone: 'danger', message: 'ওষুধ খুঁজতে সমস্যা হয়েছে।' });
+      setToast({
+        tone: 'danger',
+        message: bn ? 'ওষুধ খুঁজতে সমস্যা হয়েছে।' : 'Failed to search medicines.',
+      });
     }
   }
 
@@ -210,7 +239,12 @@ export default function PatientPrescriptionsPage() {
           confirmed: true,
         }),
       });
-      setToast({ tone: 'safe', message: 'নিরাপদে ব্র্যান্ড পরিবর্তন হয়েছে। ডাবল ডোজ হবে না।' });
+      setToast({
+        tone: 'safe',
+        message: bn
+          ? 'নিরাপদে ব্র্যান্ড পরিবর্তন হয়েছে। ডাবল ডোজ হবে না।'
+          : 'Brand switched safely with zero double-dosing.',
+      });
       setSwitchTarget(null);
       setSwitchBrand(null);
       setSwitchStock('');
@@ -219,7 +253,14 @@ export default function PatientPrescriptionsPage() {
     } catch (err) {
       setToast({
         tone: 'danger',
-        message: err instanceof ApiError ? err.messageBn : 'ব্র্যান্ড পরিবর্তন করা যায়নি।',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'ব্র্যান্ড পরিবর্তন করা যায়নি।'
+              : 'Brand switch failed.',
       });
     } finally {
       setSwitchBusy(false);
@@ -230,35 +271,55 @@ export default function PatientPrescriptionsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink)]">প্রেসক্রিপশন ও শিডিউল</h1>
+          <h1 className="text-2xl font-bold text-[var(--ink)]">
+            {bn ? 'প্রেসক্রিপশন ও শিডিউল' : 'Prescriptions & Schedules'}
+          </h1>
           <p className="text-base text-[var(--muted)]">
-            আপনার প্রেসক্রিপশন, ওষুধের সময়সূচি ও স্টক পরিচালনা করুন।
+            {bn
+              ? 'আপনার প্রেসক্রিপশন, ওষুধের সময়সূচি ও স্টক পরিচালনা করুন।'
+              : 'Manage prescriptions, medicine schedules, and stock levels.'}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="accent"
-          onClick={() => setShowWizard((prev) => !prev)}
-        >
-          <Plus className="h-5 w-5" />
-          <span>{showWizard ? 'উইজার্ড বন্ধ করুন' : 'নতুন প্রেসক্রিপশন'}</span>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="accent"
+            onClick={() =>
+              setWizardMode((prev) => (prev === 'prescription' ? 'closed' : 'prescription'))
+            }
+          >
+            <Plus className="h-5 w-5" />
+            <span>
+              {wizardMode === 'prescription'
+                ? bn
+                  ? 'ফর্ম বন্ধ করুন'
+                  : 'Close Form'
+                : bn
+                  ? 'নতুন প্রেসক্রিপশন'
+                  : 'New Prescription'}
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setWizardMode((prev) => (prev === 'direct' ? 'closed' : 'direct'))}
+          >
+            <Plus className="h-5 w-5" />
+            <span>{bn ? 'সরাসরি ওষুধ যোগ' : 'Add Medicine Only'}</span>
+          </Button>
+        </div>
       </div>
 
-      {toast && (
-        <Toast
-          tone={toast.tone}
-          message={toast.message}
-          onClose={() => setToast(null)}
-        />
-      )}
+      {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
 
-      {showWizard && (
+      {wizardMode !== 'closed' && user && (
         <PrescriptionWizard
-          patientId={userId ?? undefined}
-          onCancel={() => setShowWizard(false)}
+          patientId={user.id}
+          directScheduleMode={wizardMode === 'direct'}
+          onCancel={() => setWizardMode('closed')}
+          onSavedItem={() => void loadAll()}
           onComplete={() => {
-            setShowWizard(false);
+            setWizardMode('closed');
             void loadAll();
           }}
         />
@@ -273,28 +334,45 @@ export default function PatientPrescriptionsPage() {
         <ErrorState message={error} onRetry={() => void loadAll()} />
       ) : (
         <>
-          {/* Schedules section */}
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-[var(--ink)]">ওষুধের শিডিউল ({schedules.length})</h2>
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {bn ? `ওষুধের শিডিউল (${schedules.length})` : `Medicine Schedules (${schedules.length})`}
+            </h2>
             {schedules.length === 0 ? (
-              <EmptyState message="এখনো কোনো ওষুধের শিডিউল যোগ করা হয়নি। উপরে 'নতুন প্রেসক্রিপশন' বাটনে চাপ দিন।" />
+              <EmptyState
+                message={
+                  bn
+                    ? "এখনো কোনো ওষুধের শিডিউল যোগ করা হয়নি। উপরে 'নতুন প্রেসক্রিপশন' বা 'সরাসরি ওষুধ যোগ' বাটনে চাপ দিন।"
+                    : "No medicine schedules yet. Click 'New Prescription' or 'Add Medicine Only' above."
+                }
+              />
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 {schedules.map((sch) => {
-                  const name = sch.brand?.nameEn || sch.customName || 'ওষুধ';
+                  const name = sch.brand
+                    ? bn
+                      ? `${sch.brand.nameEn} / ${sch.brand.nameBn}`
+                      : sch.brand.nameEn
+                    : sch.customName || (bn ? 'ওষুধ' : 'Medicine');
                   const isActive = sch.status === 'active';
                   return (
                     <Card key={sch.id} className="flex flex-col justify-between gap-4">
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-xl font-bold text-[var(--ink)]">{name}</h3>
+                          <div className="min-w-0">
+                            <h3 className="break-words text-[20px] font-bold text-[var(--ink)]">
+                              {name}
+                            </h3>
                             <p className="text-sm text-[var(--muted)]">
-                              {sch.brand ? `${sch.brand.company}` : 'কাস্টম ওষুধ (স্বয়ংক্রিয় যাচাই হয়নি)'}
+                              {sch.brand
+                                ? sch.brand.company
+                                : bn
+                                  ? 'কাস্টম ওষুধ (স্বয়ংক্রিয় যাচাই হয়নি)'
+                                  : 'Custom medicine (not auto-checked)'}
                             </p>
                           </div>
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full border bg-[var(--navbar)] px-3 py-1 text-sm font-medium ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border bg-[var(--navbar)] px-3 py-1 text-sm font-medium ${
                               isActive
                                 ? 'border-[var(--safe)] text-[var(--safe)]'
                                 : 'border-[var(--muted)] text-[var(--muted)]'
@@ -305,15 +383,20 @@ export default function PatientPrescriptionsPage() {
                             ) : (
                               <PauseCircle className="h-4 w-4" />
                             )}
-                            <span>{isActive ? 'সক্রিয়' : 'বন্ধ'}</span>
+                            <span>
+                              {isActive ? (bn ? 'সক্রিয়' : 'Active') : bn ? 'বন্ধ' : 'Stopped'}
+                            </span>
                           </span>
                         </div>
 
                         <p className="text-base text-[var(--ink)]">
-                          পরিমাণ: <strong>{sch.dosageQty} {sch.dosageUnit}</strong>
+                          {bn ? 'পরিমাণ:' : 'Dosage:'}{' '}
+                          <strong>
+                            {sch.dosageQty} {sch.dosageUnit}
+                          </strong>
                           {sch.stockCount !== null && (
                             <span className="ml-3">
-                              স্টক: <strong>{sch.stockCount}</strong>
+                              {bn ? 'স্টক:' : 'Stock:'} <strong>{sch.stockCount}</strong>
                             </span>
                           )}
                         </p>
@@ -321,19 +404,16 @@ export default function PatientPrescriptionsPage() {
                         <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
                           <Clock className="h-4 w-4 text-[var(--primary)]" />
                           {sch.scheduleType === 'prn' ? (
-                            <span>প্রয়োজন হলে (PRN)</span>
+                            <span>{bn ? 'প্রয়োজন হলে (PRN)' : 'As needed (PRN)'}</span>
                           ) : (
                             <span>
-                              সময়: {sch.timeSlots.map((t) => t.time).join(', ')}
+                              {bn ? 'সময়:' : 'Times:'} {sch.timeSlots.map((slot) => slot.time).join(', ')}
                             </span>
                           )}
                         </div>
 
                         {sch.brand && (
-                          <Disclaimer
-                            variant="price"
-                            lastVerifiedAt={sch.brand.lastVerifiedAt}
-                          />
+                          <Disclaimer variant="price" lastVerifiedAt={sch.brand.lastVerifiedAt} />
                         )}
                       </div>
 
@@ -347,7 +427,7 @@ export default function PatientPrescriptionsPage() {
                           }}
                         >
                           <PackagePlus className="h-4 w-4" />
-                          <span>রিস্টক</span>
+                          <span>{bn ? 'রিস্টক' : 'Restock'}</span>
                         </Button>
                         {isActive && sch.brand && (
                           <Button
@@ -363,7 +443,7 @@ export default function PatientPrescriptionsPage() {
                             }}
                           >
                             <ArrowLeftRight className="h-4 w-4" />
-                            <span>ব্র্যান্ড বদলান</span>
+                            <span>{bn ? 'ব্র্যান্ড বদলান' : 'Switch Brand'}</span>
                           </Button>
                         )}
                         <Button
@@ -374,12 +454,12 @@ export default function PatientPrescriptionsPage() {
                           {isActive ? (
                             <>
                               <PauseCircle className="h-4 w-4" />
-                              <span>বন্ধ করুন</span>
+                              <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
                             </>
                           ) : (
                             <>
                               <PlayCircle className="h-4 w-4" />
-                              <span>চালু করুন</span>
+                              <span>{bn ? 'চালু করুন' : 'Reactivate'}</span>
                             </>
                           )}
                         </Button>
@@ -391,11 +471,16 @@ export default function PatientPrescriptionsPage() {
             )}
           </section>
 
-          {/* Prescriptions list */}
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-[var(--ink)]">প্রেসক্রিপশন তালিকা ({prescriptions.length})</h2>
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {bn
+                ? `প্রেসক্রিপশন তালিকা (${prescriptions.length})`
+                : `Prescriptions (${prescriptions.length})`}
+            </h2>
             {prescriptions.length === 0 ? (
-              <EmptyState message="কোনো প্রেসক্রিপশন সংরক্ষিত নেই।" />
+              <EmptyState
+                message={bn ? 'কোনো প্রেসক্রিপশন সংরক্ষিত নেই।' : 'No prescriptions saved yet.'}
+              />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {prescriptions.map((rx) => (
@@ -403,13 +488,17 @@ export default function PatientPrescriptionsPage() {
                     <div className="flex items-start gap-3">
                       <FileText className="mt-1 h-5 w-5 shrink-0 text-[var(--primary)]" />
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-lg font-bold text-[var(--ink)]">{rx.doctorName}</h3>
-                        <p className="text-sm text-[var(--muted)]">তারিখ: {rx.prescribedDate}</p>
+                        <h3 className="truncate text-lg font-bold text-[var(--ink)]">
+                          {rx.doctorName}
+                        </h3>
+                        <p className="text-sm text-[var(--muted)]">
+                          {bn ? 'তারিখ:' : 'Date:'} {rx.prescribedDate}
+                        </p>
                         {rx.diagnosis && (
                           <p className="mt-1 text-sm text-[var(--ink)]">{rx.diagnosis}</p>
                         )}
                         <p className="mt-1 text-sm text-[var(--muted)]">
-                          যুক্ত ওষুধ: {rx.scheduleCount}টি
+                          {bn ? `যুক্ত ওষুধ: ${rx.scheduleCount}টি` : `Schedules: ${rx.scheduleCount}`}
                         </p>
                       </div>
                     </div>
@@ -418,9 +507,9 @@ export default function PatientPrescriptionsPage() {
                         type="button"
                         variant="secondary"
                         className="w-full"
-                        onClick={() => setImageRxId(rx.id)}
+                        onClick={() => setImageRx(rx)}
                       >
-                        প্রেসক্রিপশনের ছবি দেখুন
+                        {bn ? 'প্রেসক্রিপশনের ছবি দেখুন' : 'View Prescription Photo'}
                       </Button>
                     )}
                   </Card>
@@ -436,16 +525,17 @@ export default function PatientPrescriptionsPage() {
       {/* Restock Modal */}
       <Modal
         open={!!restockTarget}
-        title="স্টক যোগ করুন (Restock)"
+        title={bn ? 'স্টক যোগ করুন (Restock)' : 'Restock Medicine'}
         onClose={() => setRestockTarget(null)}
       >
         <form onSubmit={handleRestockSubmit} className="space-y-4">
           <p className="text-base text-[var(--ink)]">
-            ওষুধ: <strong>{restockTarget?.brand?.nameEn || restockTarget?.customName}</strong>
+            {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
+            <strong>{restockTarget?.brand?.nameEn || restockTarget?.customName}</strong>
           </p>
           <Input
             id="restock-add"
-            label="কতগুলো যোগ করবেন?"
+            label={bn ? 'কতগুলো যোগ করবেন?' : 'Units to add'}
             type="number"
             min="1"
             value={restockAdd}
@@ -454,10 +544,16 @@ export default function PatientPrescriptionsPage() {
           />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setRestockTarget(null)}>
-              বাতিল
+              {bn ? 'বাতিল' : 'Cancel'}
             </Button>
             <Button type="submit" variant="accent" disabled={restockBusy}>
-              {restockBusy ? 'আপডেট হচ্ছে...' : 'স্টক যোগ করুন'}
+              {restockBusy
+                ? bn
+                  ? 'আপডেট হচ্ছে...'
+                  : 'Updating...'
+                : bn
+                  ? 'স্টক যোগ করুন'
+                  : 'Add Stock'}
             </Button>
           </div>
         </form>
@@ -466,14 +562,16 @@ export default function PatientPrescriptionsPage() {
       {/* Safe Brand Switch Modal */}
       <Modal
         open={!!switchTarget}
-        title="নিরাপদ ব্র্যান্ড পরিবর্তন"
+        title={bn ? 'নিরাপদ ব্র্যান্ড পরিবর্তন' : 'Safe Brand Switch'}
         onClose={() => setSwitchTarget(null)}
       >
         <form onSubmit={handleSwitchSubmit} className="space-y-4">
           <p className="flex items-start gap-2 rounded-lg border border-[var(--warn)] bg-[var(--navbar)] p-3 text-sm text-[var(--ink)]">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
             <span>
-              পুরনো ব্র্যান্ড বন্ধ করে কেবল পরবর্তী সময়ের জন্য নতুন ব্র্যান্ডের ডোজ তৈরি হবে, যাতে ডাবল ডোজ না হয়।
+              {bn
+                ? 'পুরনো ব্র্যান্ড বন্ধ করে কেবল পরবর্তী সময়ের জন্য নতুন ব্র্যান্ডের ডোজ তৈরি হবে, যাতে ডাবল ডোজ না হয়।'
+                : 'The old brand is stopped and only future doses are created for the new brand to prevent double-dosing.'}
             </span>
           </p>
 
@@ -482,7 +580,7 @@ export default function PatientPrescriptionsPage() {
               type="text"
               value={switchQuery}
               onChange={(e) => setSwitchQuery(e.target.value)}
-              placeholder="নতুন ওষুধ খুঁজুন..."
+              placeholder={bn ? 'নতুন ওষুধ খুঁজুন...' : 'Search new medicine...'}
               className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
             />
             <Button type="button" variant="secondary" onClick={() => void handleSwitchSearch()}>
@@ -503,7 +601,9 @@ export default function PatientPrescriptionsPage() {
                       : 'border-[var(--border)]'
                   }`}
                 >
-                  <p className="font-bold text-[var(--ink)]">{item.name_en}</p>
+                  <p className="font-bold text-[var(--ink)]">
+                    {item.name_en} / {item.name_bn}
+                  </p>
                   <p className="text-sm text-[var(--muted)]">{item.company}</p>
                 </button>
               ))}
@@ -512,7 +612,7 @@ export default function PatientPrescriptionsPage() {
 
           <Input
             id="switch-stock"
-            label="নতুন ওষুধের বর্তমান স্টক *"
+            label={bn ? 'নতুন ওষুধের বর্তমান স্টক *' : 'New brand stock count *'}
             type="number"
             min="0"
             value={switchStock}
@@ -527,38 +627,66 @@ export default function PatientPrescriptionsPage() {
               onChange={(e) => setSwitchConfirmed(e.target.checked)}
               className="h-5 w-5 accent-[var(--primary)]"
             />
-            <span>আমি চিকিৎসকের পরামর্শ মেনে ব্র্যান্ড পরিবর্তন নিশ্চিত করছি।</span>
+            <span>
+              {bn
+                ? 'আমি চিকিৎসকের পরামর্শ মেনে ব্র্যান্ড পরিবর্তন নিশ্চিত করছি।'
+                : 'I confirm switching brands under medical advice.'}
+            </span>
           </label>
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setSwitchTarget(null)}>
-              বাতিল
+              {bn ? 'বাতিল' : 'Cancel'}
             </Button>
             <Button
               type="submit"
               variant="accent"
               disabled={switchBusy || !switchBrand || !switchConfirmed || switchStock.trim() === ''}
             >
-              {switchBusy ? 'পরিবর্তন হচ্ছে...' : 'নিশ্চিত পরিবর্তন'}
+              {switchBusy
+                ? bn
+                  ? 'পরিবর্তন হচ্ছে...'
+                  : 'Switching...'
+                : bn
+                  ? 'নিশ্চিত পরিবর্তন'
+                  : 'Confirm Switch'}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Authenticated Prescription Image Preview */}
+      {/* Split-view Authenticated Prescription Image Preview */}
       <Modal
-        open={!!imageRxId}
-        title="প্রেসক্রিপশনের ছবি"
-        onClose={() => setImageRxId(null)}
+        open={!!imageRx}
+        title={imageRx ? `${imageRx.doctorName} (${imageRx.prescribedDate})` : ''}
+        onClose={() => setImageRx(null)}
       >
-        {imageRxId && (
-          <AuthImage
-            path={`/api/v1/prescriptions/${imageRxId}/image`}
-            alt="প্রেসক্রিপশনের ছবি"
-            className="max-h-[70vh] w-full"
-          />
+        {imageRx && (
+          <div className="space-y-3">
+            {imageRx.diagnosis && (
+              <p className="text-sm text-[var(--ink)]">
+                <strong>{bn ? 'রোগ/সমস্যা:' : 'Diagnosis:'}</strong> {imageRx.diagnosis}
+              </p>
+            )}
+            {imageRx.notes && (
+              <p className="text-sm text-[var(--muted)]">{imageRx.notes}</p>
+            )}
+            <AuthImage
+              path={`/api/v1/prescriptions/${imageRx.id}/image`}
+              alt={bn ? 'প্রেসক্রিপশনের ছবি' : 'Prescription image'}
+              className="max-h-[65vh] w-full"
+            />
+          </div>
         )}
       </Modal>
     </div>
+  );
+}
+
+export default function PatientPrescriptionsPage() {
+  return (
+    <AuthGate allowedRoles={['PATIENT']}>
+      <PatientPrescriptionsInner />
+    </AuthGate>
   );
 }

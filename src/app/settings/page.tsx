@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  Bell,
+  Contrast,
+  Copy,
+  LogOut,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -11,7 +21,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
 import { EmptyState } from '@/components/ui/empty';
 import { Disclaimer } from '@/components/ui/disclaimer';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { apiFetch, ApiError } from '@/lib/api';
+import { roleHomePath, useApp } from '@/lib/app-context';
+import { playOfflineAlarmSound } from '@/lib/alarm';
 
 interface SettingsData {
   id: string;
@@ -23,7 +36,11 @@ interface SettingsData {
   alarmSound: string;
   emergencyContactPhone: string | null;
   missedAlertAfterMinutes: number;
+  defaultRefillThresholdDays: number;
   bloodGroup: string | null;
+  birthYear: number | null;
+  chronicConditions: string[];
+  defaultMealTimes?: Record<string, string> | null;
   mustChangePassword: boolean;
 }
 
@@ -36,20 +53,65 @@ interface LinkRow {
   caregiver: { id: string; name: string; phone: string };
 }
 
-export default function SettingsPage() {
+interface AllergyRow {
+  id: string;
+  reactionNote: string | null;
+  generic: { id: string; nameEn: string; nameBn: string; category: string };
+}
+
+interface GenericOption {
+  generic_id: string;
+  name_en: string;
+  name_bn: string;
+}
+
+const TIMEZONES = [
+  'Asia/Dhaka',
+  'Asia/Kolkata',
+  'Asia/Kuala_Lumpur',
+  'Asia/Riyadh',
+  'Asia/Dubai',
+  'Europe/London',
+  'America/New_York',
+  'America/Toronto',
+  'UTC',
+];
+
+function SettingsInner() {
   const router = useRouter();
+  const {
+    user,
+    lang,
+    largeText,
+    highContrast,
+    setLang,
+    toggleLarge,
+    toggleContrast,
+    setSession,
+    updateUser,
+    clearSession,
+  } = useApp();
+  const bn = lang === 'bn';
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
-  const [toast, setToast] = useState<{ tone: 'safe' | 'warn' | 'danger'; message: string } | null>(null);
+  const [allergies, setAllergies] = useState<AllergyRow[]>([]);
+  const [toast, setToast] = useState<{ tone: 'safe' | 'warn' | 'danger'; message: string } | null>(
+    null,
+  );
 
   // Settings form fields
   const [name, setName] = useState('');
+  const [timezone, setTimezone] = useState('Asia/Dhaka');
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [missedMinutes, setMissedMinutes] = useState('30');
+  const [refillDays, setRefillDays] = useState('3');
   const [alarmSound, setAlarmSound] = useState('soft_chime');
   const [bloodGroup, setBloodGroup] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [chronicText, setChronicText] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Invite / Care Circle
@@ -58,35 +120,67 @@ export default function SettingsPage() {
   const [redeemCode, setRedeemCode] = useState('');
   const [redeemRelation, setRedeemRelation] = useState('সন্তান');
 
+  // Allergies search & add
+  const [allergyQuery, setAllergyQuery] = useState('');
+  const [allergyOptions, setAllergyOptions] = useState<GenericOption[]>([]);
+  const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
+  const [reactionNote, setReactionNote] = useState('');
+
   // Password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
   const loadAll = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     setLoadError(null);
     try {
-      const sRes = await apiFetch<{ success: true; data: { settings: SettingsData } }>('/api/v1/settings');
+      const sRes = await apiFetch<{ success: true; data: { settings: SettingsData } }>(
+        '/api/v1/settings',
+      );
       const s = sRes.data.settings;
       setSettings(s);
       setName(s.name);
+      setTimezone(s.timezone || 'Asia/Dhaka');
       setEmergencyPhone(s.emergencyContactPhone || '');
       setMissedMinutes(String(s.missedAlertAfterMinutes));
+      setRefillDays(String(s.defaultRefillThresholdDays ?? 3));
       setAlarmSound(s.alarmSound);
       setBloodGroup(s.bloodGroup || '');
+      setBirthYear(s.birthYear ? String(s.birthYear) : '');
+      setChronicText((s.chronicConditions || []).join(', '));
 
-      const lRes = await apiFetch<{ success: true; data: { links: LinkRow[] } }>('/api/v1/links');
-      setLinks(lRes.data.links);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.push('/login');
-        return;
+      if (!s.mustChangePassword) {
+        const lRes = await apiFetch<{ success: true; data: { links: LinkRow[] } }>(
+          '/api/v1/links',
+        ).catch(() => null);
+        if (lRes) setLinks(lRes.data.links);
+
+        if (s.role === 'PATIENT') {
+          const aRes = await apiFetch<{ success: true; data: { allergies: AllergyRow[] } }>(
+            `/api/v1/patients/${s.id}/allergies`,
+          ).catch(() => null);
+          if (aRes) setAllergies(aRes.data.allergies);
+        }
       }
-      setLoadError(err instanceof ApiError ? err.messageBn : 'সেটিংস লোড করা যায়নি।');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'MUST_CHANGE_PASSWORD') {
+        setSettings((prev) => (prev ? { ...prev, mustChangePassword: true } : prev));
+      } else {
+        setLoadError(
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'সেটিংস লোড করা যায়নি।'
+              : 'Failed to load settings.',
+        );
+      }
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [user, bn]);
 
   useEffect(() => {
     void loadAll();
@@ -97,22 +191,45 @@ export default function SettingsPage() {
     setSaving(true);
     setToast(null);
     try {
-      const res = await apiFetch<{ success: true; data: { settings: SettingsData } }>('/api/v1/settings', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          name: name.trim(),
-          emergencyContactPhone: emergencyPhone.trim() || null,
-          missedAlertAfterMinutes: Number(missedMinutes) || 30,
-          alarmSound,
-          bloodGroup: bloodGroup.trim() || null,
-        }),
-      });
+      const chronicList = chronicText
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const res = await apiFetch<{ success: true; data: { settings: SettingsData } }>(
+        '/api/v1/settings',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: name.trim(),
+            timezone,
+            language: lang,
+            emergencyContactPhone: emergencyPhone.trim() || null,
+            missedAlertAfterMinutes: Number(missedMinutes) || 30,
+            defaultRefillThresholdDays: Number(refillDays) || 3,
+            alarmSound,
+            bloodGroup: bloodGroup.trim() || null,
+            birthYear: birthYear.trim() ? Number(birthYear) : null,
+            chronicConditions: chronicList,
+          }),
+        },
+      );
       setSettings(res.data.settings);
-      setToast({ tone: 'safe', message: 'সেটিংস সংরক্ষণ হয়েছে।' });
+      updateUser({ name: res.data.settings.name, timezone: res.data.settings.timezone, language: lang });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'সেটিংস সংরক্ষণ হয়েছে।' : 'Settings saved.',
+      });
     } catch (err) {
       setToast({
         tone: 'danger',
-        message: err instanceof ApiError ? err.messageBn : 'সেটিংস সংরক্ষণ করা যায়নি।',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'সেটিংস সংরক্ষণ করা যায়নি।'
+              : 'Could not save settings.',
       });
     } finally {
       setSaving(false);
@@ -122,13 +239,29 @@ export default function SettingsPage() {
   async function handleGenerateInvite() {
     setToast(null);
     try {
-      const res = await apiFetch<{ success: true; data: { code: string } }>('/api/v1/invites/generate', {
-        method: 'POST',
-      });
+      const res = await apiFetch<{ success: true; data: { code: string } }>(
+        '/api/v1/invites/generate',
+        { method: 'POST' },
+      );
       setGeneratedCode(res.data.code);
-      setToast({ tone: 'safe', message: 'নতুন ইনভাইট কোড তৈরি হয়েছে (২৪ ঘণ্টা মেয়াদ)।' });
+      setToast({
+        tone: 'safe',
+        message: bn
+          ? 'নতুন ইনভাইট কোড তৈরি হয়েছে (২৪ ঘণ্টা মেয়াদ)।'
+          : 'Invite code generated (valid 24 hours).',
+      });
     } catch (err) {
-      setToast({ tone: 'danger', message: err instanceof ApiError ? err.messageBn : 'কোড তৈরি করা যায়নি।' });
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'কোড তৈরি করা যায়নি।'
+              : 'Failed to generate code.',
+      });
     }
   }
 
@@ -146,23 +279,159 @@ export default function SettingsPage() {
       });
       setRedeemPhone('');
       setRedeemCode('');
-      setToast({ tone: 'safe', message: 'কেয়ারগিভার অনুরোধ পাঠানো হয়েছে। রোগী অনুমোদন করলে যুক্ত হবে।' });
+      setToast({
+        tone: 'safe',
+        message: bn
+          ? 'কেয়ারগিভার অনুরোধ পাঠানো হয়েছে। রোগী অনুমোদন করলে যুক্ত হবে।'
+          : 'Request sent. It will activate once the patient approves.',
+      });
       void loadAll();
     } catch (err) {
-      setToast({ tone: 'danger', message: err instanceof ApiError ? err.messageBn : 'কোড ব্যবহার করা যায়নি।' });
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'কোড ব্যবহার করা যায়নি।'
+              : 'Could not redeem invite code.',
+      });
     }
   }
 
-  async function handleLinkAction(linkId: string, status: 'approved' | 'rejected') {
+  async function handleLinkUpdate(
+    linkId: string,
+    payload: { status?: 'approved' | 'rejected'; permission?: 'PRIMARY' | 'ATTENDANT' | 'FAMILY_VIEWER' },
+  ) {
     try {
       await apiFetch(`/api/v1/links/${linkId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(payload),
       });
-      setToast({ tone: 'safe', message: status === 'approved' ? 'অনুমোদন করা হয়েছে।' : 'বাতিল করা হয়েছে।' });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'কেয়ার সার্কেল আপডেট হয়েছে।' : 'Care circle updated.',
+      });
       void loadAll();
     } catch (err) {
-      setToast({ tone: 'danger', message: err instanceof ApiError ? err.messageBn : 'আপডেট করা যায়নি।' });
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'আপডেট করা যায়নি।'
+              : 'Update failed.',
+      });
+    }
+  }
+
+  async function handleRevokeLink(linkId: string) {
+    try {
+      await apiFetch(`/api/v1/links/${linkId}`, { method: 'DELETE' });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'সংযোগ বাতিল (revoke) করা হয়েছে।' : 'Link revoked.',
+      });
+      void loadAll();
+    } catch (err) {
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'সংযোগ বাতিল করা যায়নি।'
+              : 'Could not revoke link.',
+      });
+    }
+  }
+
+  async function handleSearchAllergyGeneric() {
+    if (!allergyQuery.trim()) return;
+    try {
+      const res = await apiFetch<{
+        success: true;
+        data: { items: Array<{ ingredients?: GenericOption[] }> };
+      }>(`/api/v1/medicines/search?q=${encodeURIComponent(allergyQuery.trim())}&limit=12`);
+      const map = new Map<string, GenericOption>();
+      for (const brand of res.data.items || []) {
+        for (const ing of brand.ingredients || []) {
+          if (!map.has(ing.generic_id)) {
+            map.set(ing.generic_id, {
+              generic_id: ing.generic_id,
+              name_en: ing.name_en,
+              name_bn: ing.name_bn,
+            });
+          }
+        }
+      }
+      setAllergyOptions(Array.from(map.values()));
+    } catch {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'জেনেরিক খুঁজতে সমস্যা হয়েছে।' : 'Could not search generics.',
+      });
+    }
+  }
+
+  async function handleAddAllergy(e: FormEvent) {
+    e.preventDefault();
+    if (!settings || !selectedGeneric) return;
+    try {
+      await apiFetch(`/api/v1/patients/${settings.id}/allergies`, {
+        method: 'POST',
+        body: JSON.stringify({
+          genericId: selectedGeneric.generic_id,
+          reactionNote: reactionNote.trim() || undefined,
+        }),
+      });
+      setSelectedGeneric(null);
+      setAllergyQuery('');
+      setAllergyOptions([]);
+      setReactionNote('');
+      setToast({
+        tone: 'safe',
+        message: bn ? 'অ্যালার্জি যোগ করা হয়েছে।' : 'Allergy added.',
+      });
+      void loadAll();
+    } catch (err) {
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'অ্যালার্জি যোগ করা যায়নি।'
+              : 'Could not add allergy.',
+      });
+    }
+  }
+
+  async function handleDeleteAllergy(allergyId: string) {
+    if (!settings) return;
+    try {
+      await apiFetch(`/api/v1/patients/${settings.id}/allergies/${allergyId}`, {
+        method: 'DELETE',
+      });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'অ্যালার্জি মুছে ফেলা হয়েছে।' : 'Allergy removed.',
+      });
+      void loadAll();
+    } catch {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'অ্যালার্জি মুছা যায়নি।' : 'Could not remove allergy.',
+      });
     }
   }
 
@@ -177,13 +446,30 @@ export default function SettingsPage() {
           body: JSON.stringify({ currentPassword, newPassword }),
         },
       );
-      window.localStorage.setItem('carehub_token', res.data.token);
+      setSession(res.data.token, {
+        ...res.data.user,
+        mustChangePassword: false,
+      });
       setCurrentPassword('');
       setNewPassword('');
       setSettings((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
-      setToast({ tone: 'safe', message: 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে।' });
+      setToast({
+        tone: 'safe',
+        message: bn ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে!' : 'Password changed successfully!',
+      });
+      void loadAll();
     } catch (err) {
-      setToast({ tone: 'danger', message: err instanceof ApiError ? err.messageBn : 'পাসওয়ার্ড বদলানো যায়নি।' });
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'পাসওয়ার্ড বদলানো যায়নি।'
+              : 'Could not change password.',
+      });
     }
   }
 
@@ -191,10 +477,9 @@ export default function SettingsPage() {
     try {
       await apiFetch('/api/v1/auth/logout', { method: 'POST' });
     } catch {
-      // Clear local session regardless
+      // clear local session regardless
     }
-    window.localStorage.removeItem('carehub_token');
-    window.localStorage.removeItem('carehub_user');
+    clearSession();
     router.push('/login');
   }
 
@@ -209,167 +494,63 @@ export default function SettingsPage() {
   }
 
   if (loadError) {
-    return (
-      <div className="space-y-4">
-        <ErrorState message={loadError} onRetry={() => void loadAll()} />
-        <p className="text-sm text-[var(--muted)]">
-          প্রবেশ করা না থাকলে <Link href="/login" className="font-semibold text-[var(--primary)] underline">লগইন করুন</Link>।
-        </p>
-      </div>
-    );
+    return <ErrorState message={loadError} onRetry={() => void loadAll()} />;
   }
+
+  const mustReset = Boolean(settings?.mustChangePassword || user?.mustChangePassword);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--primary)]">সেটিংস ও কেয়ার সার্কেল</h1>
-          <p className="text-base text-[var(--muted)]">{settings?.phone} • {settings?.role}</p>
+          <h1 className="text-2xl font-bold text-[var(--primary)]">
+            {bn ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle'}
+          </h1>
+          <p className="text-base text-[var(--muted)]">
+            {settings?.phone} • {settings?.role}
+          </p>
         </div>
-        <Button variant="secondary" onClick={handleLogout}>লগআউট</Button>
+        <div className="flex flex-wrap gap-2">
+          {user && !mustReset && (
+            <Link href={roleHomePath(user.role)}>
+              <Button variant="secondary">
+                {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
+              </Button>
+            </Link>
+          )}
+          <Button variant="danger" onClick={() => void handleLogout()}>
+            <LogOut className="h-4 w-4" />
+            <span>{bn ? 'লগআউট' : 'Logout'}</span>
+          </Button>
+        </div>
       </div>
 
       {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
 
-      <Card className="space-y-4">
-        <h2 className="text-lg font-bold text-[var(--ink)]">প্রোফাইল ও অ্যালার্ম সেটিংস</h2>
-        <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Input id="name" label="নাম" value={name} onChange={(e) => setName(e.target.value)} required />
-          <Input
-            id="emergencyPhone"
-            label="জরুরি ফোন নম্বর (E.164 বা বাংলাদেশ)"
-            placeholder="017XXXXXXXX"
-            value={emergencyPhone}
-            onChange={(e) => setEmergencyPhone(e.target.value)}
-          />
-          <Input
-            id="missedMinutes"
-            type="number"
-            min={1}
-            max={120}
-            label="মিসড অ্যালার্ট সময় (মিনিট)"
-            value={missedMinutes}
-            onChange={(e) => setMissedMinutes(e.target.value)}
-          />
-          <Input
-            id="bloodGroup"
-            label="রক্তের গ্রুপ"
-            placeholder="যেমন: B+"
-            value={bloodGroup}
-            onChange={(e) => setBloodGroup(e.target.value)}
-          />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="alarmSound" className="text-sm font-medium text-[var(--ink)]">অ্যালার্ম সাউন্ড</label>
-            <select
-              id="alarmSound"
-              value={alarmSound}
-              onChange={(e) => setAlarmSound(e.target.value)}
-              className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-            >
-              <option value="soft_chime">Soft Chime</option>
-              <option value="classic_bell">Classic Bell</option>
-              <option value="voice_bn_reminder">বাংলা ভয়েস রিমাইন্ডার</option>
-              <option value="voice_bn_water">বাংলা ভয়েস (পানি ও ওষুধ)</option>
-            </select>
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'সংরক্ষণ হচ্ছে...' : 'সেটিংস সেভ করুন'}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {settings?.role === 'PATIENT' && (
-        <Card className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[var(--ink)]">কেয়ারগিভার ইনভাইট কোড</h2>
-              <p className="text-sm text-[var(--muted)]">এই ৬ সংখ্যার কোডটি পরিবারের সদস্যকে দিন (২৪ ঘণ্টা মেয়াদ)।</p>
-            </div>
-            <Button variant="accent" onClick={handleGenerateInvite}>নতুন কোড তৈরি করুন</Button>
-          </div>
-          {generatedCode && (
-            <div className="rounded-lg border border-[var(--primary)] bg-[var(--navbar)] p-4 text-center text-3xl font-bold tracking-widest text-[var(--primary)]">
-              {generatedCode}
-            </div>
-          )}
+      {/* Urgent forced password reset notice */}
+      {mustReset && (
+        <Card className="space-y-2 border-[var(--warn)] bg-[var(--navbar)]">
+          <p className="flex items-start gap-2 text-base font-bold text-[var(--warn)]">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>
+              {bn
+                ? 'অস্থায়ী পাসওয়ার্ড/PIN পরিবর্তন করা বাধ্যতামূলক! নিচের "পাসওয়ার্ড পরিবর্তন" অংশে গিয়ে নতুন পাসওয়ার্ড সেট করুন।'
+                : 'Changing your temporary password/PIN is required before using other pages. Update it in the Password Change section below.'}
+            </span>
+          </p>
         </Card>
       )}
 
-      {settings?.role === 'CAREGIVER' && (
-        <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-[var(--ink)]">রোগীর ইনভাইট কোড যুক্ত করুন</h2>
-          <form onSubmit={handleRedeemInvite} className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Input
-              id="redeemPhone"
-              label="রোগীর মোবাইল নম্বর"
-              placeholder="017XXXXXXXX"
-              value={redeemPhone}
-              onChange={(e) => setRedeemPhone(e.target.value)}
-              required
-            />
-            <Input
-              id="redeemCode"
-              label="৬ সংখ্যার কোড"
-              placeholder="123456"
-              value={redeemCode}
-              onChange={(e) => setRedeemCode(e.target.value)}
-              required
-            />
-            <Input
-              id="redeemRelation"
-              label="সম্পর্ক"
-              value={redeemRelation}
-              onChange={(e) => setRedeemRelation(e.target.value)}
-            />
-            <div className="md:col-span-3">
-              <Button type="submit" variant="primary">অনুরোধ পাঠান</Button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      {settings?.role !== 'ADMIN' && (
-        <Card className="space-y-4">
-          <h2 className="text-lg font-bold text-[var(--ink)]">যুক্ত কেয়ার সার্কেল</h2>
-          {links.length === 0 ? (
-            <EmptyState message="এখনো কোনো কেয়ারগিভার বা রোগী যুক্ত নেই।" />
-          ) : (
-            <div className="space-y-3">
-              {links.map((link) => (
-                <div
-                  key={link.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3"
-                >
-                  <div>
-                    <p className="font-semibold text-[var(--ink)]">
-                      {settings?.role === 'PATIENT' ? link.caregiver.name : link.patient.name}
-                    </p>
-                    <p className="text-sm text-[var(--muted)]">
-                      {settings?.role === 'PATIENT' ? link.caregiver.phone : link.patient.phone} • {link.permission} • {link.status}
-                    </p>
-                  </div>
-                  {settings?.role === 'PATIENT' && link.status === 'pending' && (
-                    <div className="flex gap-2">
-                      <Button variant="primary" onClick={() => void handleLinkAction(link.id, 'approved')}>অনুমোদন</Button>
-                      <Button variant="danger" onClick={() => void handleLinkAction(link.id, 'rejected')}>বাতিল</Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      )}
-
-      <Card className="space-y-4">
-        <h2 className="text-lg font-bold text-[var(--ink)]">পাসওয়ার্ড পরিবর্তন</h2>
+      {/* Password change (moved to top when forced reset is active) */}
+      <Card className={`space-y-4 ${mustReset ? 'border-[var(--warn)]' : ''}`}>
+        <h2 className="text-lg font-bold text-[var(--ink)]">
+          {bn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
+        </h2>
         <form onSubmit={handleChangePassword} className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Input
             id="currentPassword"
             type="password"
-            label="বর্তমান পাসওয়ার্ড"
+            label={bn ? 'বর্তমান পাসওয়ার্ড / অস্থায়ী PIN' : 'Current Password / Temporary PIN'}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             required
@@ -377,19 +558,447 @@ export default function SettingsPage() {
           <Input
             id="newPassword"
             type="password"
-            label="নতুন পাসওয়ার্ড"
+            label={bn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}
             minLength={6}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             required
           />
           <div>
-            <Button type="submit" variant="secondary">পাসওয়ার্ড আপডেট করুন</Button>
+            <Button type="submit" variant={mustReset ? 'accent' : 'secondary'}>
+              {bn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
+            </Button>
           </div>
         </form>
       </Card>
 
+      {/* Accessibility & Language */}
+      <Card className="space-y-3">
+        <h2 className="text-lg font-bold text-[var(--ink)]">
+          {bn ? 'ভাষা ও পর্দার সুবিধা' : 'Language & Accessibility'}
+        </h2>
+        <div className="flex flex-wrap gap-3">
+          <Button variant={lang === 'bn' ? 'primary' : 'secondary'} onClick={() => setLang('bn')}>
+            বাংলা
+          </Button>
+          <Button variant={lang === 'en' ? 'primary' : 'secondary'} onClick={() => setLang('en')}>
+            English
+          </Button>
+          <Button variant={largeText ? 'primary' : 'secondary'} onClick={toggleLarge}>
+            {bn ? `বড় ফন্ট (A+): ${largeText ? 'চালু' : 'বন্ধ'}` : `Large Text (A+): ${largeText ? 'ON' : 'OFF'}`}
+          </Button>
+          <Button variant={highContrast ? 'primary' : 'secondary'} onClick={toggleContrast}>
+            <Contrast className="h-4 w-4" />
+            <span>
+              {bn
+                ? `হাই-কনট্রাস্ট: ${highContrast ? 'চালু' : 'বন্ধ'}`
+                : `High Contrast: ${highContrast ? 'ON' : 'OFF'}`}
+            </span>
+          </Button>
+        </div>
+      </Card>
+
+      {!mustReset && (
+        <>
+          <Card className="space-y-4">
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {bn ? 'প্রোফাইল ও অ্যালার্ম সেটিংস' : 'Profile & Alarm Settings'}
+            </h2>
+            <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Input
+                id="name"
+                label={bn ? 'নাম' : 'Name'}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="timezone" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'টাইমজোন' : 'Timezone'}
+                </label>
+                <select
+                  id="timezone"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                >
+                  {TIMEZONES.map((tz) => (
+                    <option key={tz} value={tz}>
+                      {tz}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Input
+                id="emergencyPhone"
+                label={bn ? 'জরুরি ফোন নম্বর (E.164 বা বাংলাদেশ)' : 'Emergency Phone (E.164 or BD)'}
+                placeholder="017XXXXXXXX"
+                value={emergencyPhone}
+                onChange={(e) => setEmergencyPhone(e.target.value)}
+              />
+              <Input
+                id="bloodGroup"
+                label={bn ? 'রক্তের গ্রুপ' : 'Blood Group'}
+                placeholder="B+"
+                value={bloodGroup}
+                onChange={(e) => setBloodGroup(e.target.value)}
+              />
+              <Input
+                id="birthYear"
+                type="number"
+                min={1900}
+                max={2026}
+                label={bn ? 'জন্ম সাল (ঐচ্ছিক)' : 'Birth Year (optional)'}
+                placeholder="1965"
+                value={birthYear}
+                onChange={(e) => setBirthYear(e.target.value)}
+              />
+              <Input
+                id="chronicConditions"
+                label={bn ? 'দীর্ঘমেয়াদী রোগ (কমা দিয়ে)' : 'Chronic Conditions (comma-separated)'}
+                placeholder={bn ? 'যেমন: ডায়াবেটিস, উচ্চ রক্তচাপ' : 'e.g. Diabetes, Hypertension'}
+                value={chronicText}
+                onChange={(e) => setChronicText(e.target.value)}
+              />
+              <Input
+                id="missedMinutes"
+                type="number"
+                min={1}
+                max={120}
+                label={bn ? 'মিসড অ্যালার্ট সময় (মিনিট)' : 'Missed Alert After (minutes)'}
+                value={missedMinutes}
+                onChange={(e) => setMissedMinutes(e.target.value)}
+              />
+              <Input
+                id="refillDays"
+                type="number"
+                min={1}
+                max={30}
+                label={bn ? 'রিফিল সতর্কতা (দিন আগে)' : 'Default Refill Alert (days)'}
+                value={refillDays}
+                onChange={(e) => setRefillDays(e.target.value)}
+              />
+              <div className="flex flex-col gap-1.5 md:col-span-2">
+                <label htmlFor="alarmSound" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'অ্যালার্ম সাউন্ড' : 'Alarm Sound'}
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    id="alarmSound"
+                    value={alarmSound}
+                    onChange={(e) => setAlarmSound(e.target.value)}
+                    className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  >
+                    <option value="soft_chime">Soft Chime</option>
+                    <option value="classic_bell">Classic Bell</option>
+                    <option value="voice_bn_reminder">
+                      {bn ? 'রিমাইন্ডার টোন' : 'Reminder Chime'}
+                    </option>
+                    <option value="voice_bn_water">
+                      {bn ? 'মৃদু পানি-ওষুধ টোন' : 'Gentle Water Chime'}
+                    </option>
+                  </select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => playOfflineAlarmSound(alarmSound)}
+                  >
+                    <Bell className="h-4 w-4" />
+                    <span>{bn ? 'সাউন্ড টেস্ট' : 'Test Sound'}</span>
+                  </Button>
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <Button type="submit" variant="primary" disabled={saving}>
+                  {saving
+                    ? bn
+                      ? 'সংরক্ষণ হচ্ছে...'
+                      : 'Saving...'
+                    : bn
+                      ? 'সেটিংস সেভ করুন'
+                      : 'Save Settings'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          {/* Allergies Manager (PATIENT) */}
+          {settings?.role === 'PATIENT' && (
+            <Card className="space-y-4">
+              <h2 className="text-lg font-bold text-[var(--ink)]">
+                {bn ? 'ওষুধের অ্যালার্জি তালিকা' : 'Drug Allergies'}
+              </h2>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={allergyQuery}
+                  onChange={(e) => setAllergyQuery(e.target.value)}
+                  placeholder={
+                    bn
+                      ? 'ওষুধ বা জেনেরিক খুঁজুন (যেমন: Napa, Amoxicillin)...'
+                      : 'Search medicine/generic (e.g. Napa, Amoxicillin)...'
+                  }
+                  className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleSearchAllergyGeneric()}
+                >
+                  <Search className="h-4 w-4" />
+                  <span>{bn ? 'খুঁজুন' : 'Search'}</span>
+                </Button>
+              </div>
+
+              {allergyOptions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {allergyOptions.map((g) => (
+                    <button
+                      key={g.generic_id}
+                      type="button"
+                      onClick={() => setSelectedGeneric(g)}
+                      className={`min-h-[40px] rounded-lg border px-3 text-sm font-medium ${
+                        selectedGeneric?.generic_id === g.generic_id
+                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                          : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)]'
+                      }`}
+                    >
+                      {g.name_en} / {g.name_bn}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {selectedGeneric && (
+                <form
+                  onSubmit={handleAddAllergy}
+                  className="flex flex-col gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3 sm:flex-row sm:items-end"
+                >
+                  <div className="flex-1">
+                    <Input
+                      id="allergy-note"
+                      label={
+                        bn
+                          ? `${selectedGeneric.name_en} — প্রতিক্রিয়া নোট (ঐচ্ছিক)`
+                          : `${selectedGeneric.name_en} — Reaction note (optional)`
+                      }
+                      placeholder={bn ? 'যেমন: র‍্যাশ বা শ্বাসকষ্ট' : 'e.g. Rash or itching'}
+                      value={reactionNote}
+                      onChange={(e) => setReactionNote(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" variant="accent">
+                    <Plus className="h-4 w-4" />
+                    <span>{bn ? 'যোগ করুন' : 'Add'}</span>
+                  </Button>
+                </form>
+              )}
+
+              {allergies.length === 0 ? (
+                <EmptyState
+                  message={
+                    bn ? 'কোনো অ্যালার্জি যোগ করা হয়নি।' : 'No allergies recorded yet.'
+                  }
+                />
+              ) : (
+                <div className="space-y-2">
+                  {allergies.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--danger)] bg-[var(--navbar)] p-3"
+                    >
+                      <div>
+                        <p className="font-bold text-[var(--ink)]">
+                          {a.generic.nameEn} / {a.generic.nameBn}
+                        </p>
+                        {a.reactionNote && (
+                          <p className="text-sm text-[var(--muted)]">{a.reactionNote}</p>
+                        )}
+                      </div>
+                      <Button variant="danger" onClick={() => void handleDeleteAllergy(a.id)}>
+                        <Trash2 className="h-4 w-4" />
+                        <span>{bn ? 'মুছুন' : 'Remove'}</span>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {settings?.role === 'PATIENT' && (
+            <Card className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--ink)]">
+                    {bn ? 'কেয়ারগিভার ইনভাইট কোড' : 'Caregiver Invite Code'}
+                  </h2>
+                  <p className="text-sm text-[var(--muted)]">
+                    {bn
+                      ? 'এই ৬ সংখ্যার কোডটি পরিবারের সদস্যকে দিন (২৪ ঘণ্টা মেয়াদ)।'
+                      : 'Share this 6-digit code with a family member (valid 24 hours).'}
+                  </p>
+                </div>
+                <Button variant="accent" onClick={() => void handleGenerateInvite()}>
+                  {bn ? 'নতুন কোড তৈরি করুন' : 'Generate New Code'}
+                </Button>
+              </div>
+              {generatedCode && (
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-lg border border-[var(--primary)] bg-[var(--navbar)] p-4">
+                  <span className="text-3xl font-bold tracking-widest text-[var(--primary)]">
+                    {generatedCode}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(generatedCode);
+                      setToast({
+                        tone: 'safe',
+                        message: bn ? 'কোড কপি হয়েছে!' : 'Code copied!',
+                      });
+                    }}
+                  >
+                    <Copy className="h-4 w-4" />
+                    <span>{bn ? 'কপি' : 'Copy'}</span>
+                  </Button>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {settings?.role === 'CAREGIVER' && (
+            <Card className="space-y-4">
+              <h2 className="text-lg font-bold text-[var(--ink)]">
+                {bn ? 'রোগীর ইনভাইট কোড যুক্ত করুন' : 'Redeem Patient Invite Code'}
+              </h2>
+              <form
+                onSubmit={handleRedeemInvite}
+                className="grid grid-cols-1 gap-4 md:grid-cols-3"
+              >
+                <Input
+                  id="redeemPhone"
+                  label={bn ? 'রোগীর মোবাইল নম্বর' : 'Patient Phone'}
+                  placeholder="017XXXXXXXX"
+                  value={redeemPhone}
+                  onChange={(e) => setRedeemPhone(e.target.value)}
+                  required
+                />
+                <Input
+                  id="redeemCode"
+                  label={bn ? '৬ সংখ্যার কোড' : '6-digit Code'}
+                  placeholder="123456"
+                  value={redeemCode}
+                  onChange={(e) => setRedeemCode(e.target.value)}
+                  required
+                />
+                <Input
+                  id="redeemRelation"
+                  label={bn ? 'সম্পর্ক' : 'Relation'}
+                  value={redeemRelation}
+                  onChange={(e) => setRedeemRelation(e.target.value)}
+                />
+                <div className="md:col-span-3">
+                  <Button type="submit" variant="primary">
+                    {bn ? 'অনুরোধ পাঠান' : 'Send Request'}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+
+          {settings?.role !== 'ADMIN' && (
+            <Card className="space-y-4">
+              <h2 className="text-lg font-bold text-[var(--ink)]">
+                {bn ? 'যুক্ত কেয়ার সার্কেল' : 'Connected Care Circle'}
+              </h2>
+              {links.length === 0 ? (
+                <EmptyState
+                  message={
+                    bn
+                      ? 'এখনো কোনো কেয়ারগিভার বা রোগী যুক্ত নেই।'
+                      : 'No linked caregivers or patients yet.'
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  {links.map((link) => (
+                    <div
+                      key={link.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3"
+                    >
+                      <div>
+                        <p className="font-semibold text-[var(--ink)]">
+                          {settings?.role === 'PATIENT' ? link.caregiver.name : link.patient.name}
+                        </p>
+                        <p className="text-sm text-[var(--muted)]">
+                          {settings?.role === 'PATIENT' ? link.caregiver.phone : link.patient.phone}{' '}
+                          • {link.permission} • {link.status}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {settings?.role === 'PATIENT' && link.status === 'pending' && (
+                          <>
+                            <Button
+                              variant="primary"
+                              onClick={() => void handleLinkUpdate(link.id, { status: 'approved' })}
+                            >
+                              {bn ? 'অনুমোদন' : 'Approve'}
+                            </Button>
+                            <Button
+                              variant="danger"
+                              onClick={() => void handleLinkUpdate(link.id, { status: 'rejected' })}
+                            >
+                              {bn ? 'বাতিল' : 'Reject'}
+                            </Button>
+                          </>
+                        )}
+                        {settings?.role === 'PATIENT' && link.status === 'approved' && (
+                          <select
+                            aria-label="Caregiver permission"
+                            value={link.permission}
+                            onChange={(e) =>
+                              void handleLinkUpdate(link.id, {
+                                permission: e.target.value as
+                                  | 'PRIMARY'
+                                  | 'ATTENDANT'
+                                  | 'FAMILY_VIEWER',
+                              })
+                            }
+                            className="min-h-[44px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
+                          >
+                            <option value="PRIMARY">PRIMARY</option>
+                            <option value="ATTENDANT">ATTENDANT</option>
+                            <option value="FAMILY_VIEWER">FAMILY_VIEWER</option>
+                          </select>
+                        )}
+                        {link.status === 'approved' && (
+                          <Button
+                            variant="secondary"
+                            onClick={() => void handleRevokeLink(link.id)}
+                          >
+                            {bn ? 'সংযোগ বাতিল' : 'Revoke'}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+        </>
+      )}
+
       <Disclaimer variant="card" />
     </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <AuthGate>
+      <SettingsInner />
+    </AuthGate>
   );
 }
