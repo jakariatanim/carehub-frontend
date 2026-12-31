@@ -13,17 +13,18 @@ import {
   History,
   Home,
   LayoutGrid,
-  ListChecks,
   LogIn,
   LogOut,
   Menu,
   Minus,
   Pill,
   Plus,
+  Printer,
   Settings,
   Shield,
   Sparkles,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { t } from '@/i18n';
@@ -96,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? [
           { href: '/admin', label: t(lang, 'navAdmin'), Icon: Shield },
           { href: '/admin/catalog', label: t(lang, 'navCatalog'), Icon: LayoutGrid },
-          { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+          { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
           { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
           { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
         ]
@@ -112,15 +113,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               { href: '/patient/today', label: t(lang, 'navToday'), Icon: CalendarClock },
               { href: '/patient/prescriptions', label: t(lang, 'navPrescriptions'), Icon: FileText },
               { href: '/patient/history', label: t(lang, 'navHistory'), Icon: History },
-              { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: FileText },
+              { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
               { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
               { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             ]
           : [
               { href: '/#features', label: lang === 'bn' ? 'মূল সুবিধা' : 'Features', Icon: Sparkles },
-              { href: '/#caregiver', label: lang === 'bn' ? 'কেয়ারগিভার' : 'Caregiver', Icon: ListChecks },
-              { href: '/#how-it-works', label: lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works', Icon: ListChecks },
+              { href: '/#roles', label: lang === 'bn' ? 'রোগী ও পরিবার' : 'Roles', Icon: Users },
               { href: '/#privacy', label: lang === 'bn' ? 'নিরাপত্তা' : 'Privacy', Icon: Shield },
+              { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
             ];
 
   const mobileNav: NavLinkItem[] =
@@ -144,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ]
           : [
               { href: '/', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
-              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+              { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
               { href: '/login', label: t(lang, 'login'), Icon: LogIn },
               { href: '/register', label: t(lang, 'register'), Icon: UserPlus },
             ];
@@ -153,14 +154,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     role === 'PATIENT'
       ? [
           { href: '/patient/prescriptions', label: t(lang, 'navPrescriptions'), Icon: FileText },
-          { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: FileText },
+          { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
           { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
           { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
         ]
       : role === 'CAREGIVER'
         ? [{ href: '/settings', label: t(lang, 'navSettings'), Icon: Settings }]
         : [
-            { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+            { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
             { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
           ];
 
@@ -196,17 +197,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             : 'border-b border-transparent bg-[var(--navbar)]'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3 sm:px-5">
-          {/* Left: Logo */}
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-3 xl:gap-3 xl:px-5">
+          {/* Left: Logo — crisp scale animation on hover, zero color fading */}
           <Link
             href="/"
-            className="flex shrink-0 items-center py-1 transition-opacity duration-200 hover:opacity-80"
+            className="group flex shrink-0 items-center py-1 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
           >
-            <img src="/logo.png" alt="CareHub" className="h-7 w-auto object-contain sm:h-8" />
+            <img
+              src="/logo.png"
+              alt="CareHub"
+              className="h-7 w-auto object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95 xl:h-8"
+            />
           </Link>
 
           {/* Center: Clean text-only nav links on desktop (logged-out); icons only for logged-in role nav */}
-          <nav aria-label="Primary Navigation" className="hidden items-center gap-1 xl:flex">
+          <nav aria-label="Primary Navigation" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
             {desktopNav.map(({ href, label, Icon, badge }) => {
               const active = !href.includes('#') && isRouteActive(href);
               const showIcon = Boolean(role);
@@ -215,7 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   data-active={active ? 'true' : 'false'}
-                  className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors duration-200 ${
+                  className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-3.5 xl:text-sm ${
                     active
                       ? 'font-bold text-[var(--primary)]'
                       : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
@@ -233,8 +238,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Right: Quiet utilities + divider + ghost Login (with icon) + solid Emerald Register (with icon) */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {/* Right: Quiet utilities + divider + ghost Login + solid Emerald Register */}
+          <div className="flex shrink-0 items-center gap-1.5 xl:gap-2.5">
             {/* Subtle 3-level Font Size control: [ − | ALargeSmall | + ] */}
             <div
               role="group"
@@ -260,7 +265,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     ? `ফন্ট সাইজ: ${fontScale === 0 ? 'নরমাল' : fontScale === 1 ? 'বড়' : 'আরও বড়'} (ক্লিক করে নরমাল করুন)`
                     : `Font size: ${fontScale === 0 ? 'Normal' : fontScale === 1 ? 'Large' : 'Extra Large'} (click to reset)`
                 }
-                className={`inline-flex h-full min-w-[34px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)]/45 px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] ${
+                className={`inline-flex h-full min-w-[34px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)]/45 px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] ${
                   fontScale > 0 ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
                 }`}
               >
@@ -300,12 +305,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
 
             {/* Desktop auth/user controls */}
-            {authReady && !user && (
-              <div className="hidden items-center gap-2 xl:flex">
-                <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]/70" />
+            {!user && (
+              <div className="hidden items-center gap-2 lg:flex">
+                <span aria-hidden="true" className="hidden h-5 w-px bg-[var(--border)]/70 xl:block" />
                 <Link
                   href="/login"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
                 >
                   <LogIn className="h-4 w-4 shrink-0" />
                   <span>{t(lang, 'login')}</span>
@@ -314,15 +319,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
 
             {authReady && user && (
-              <div className="hidden items-center gap-1.5 xl:flex">
+              <div className="hidden items-center gap-1.5 lg:flex">
                 <Link
                   href="/settings"
                   title={t(lang, 'navSettings')}
-                  className="inline-flex min-h-[40px] max-w-[230px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] hover:border-[var(--primary)]"
+                  className="inline-flex min-h-[40px] max-w-[230px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)]"
                 >
                   <Settings className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                   <span className="truncate">{user.name}</span>
-                  <span className="shrink-0 rounded bg-[var(--navbar)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--primary)] border border-[var(--border)]">
+                  <span className="shrink-0 rounded border border-[var(--border)] bg-[var(--navbar)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--primary)]">
                     {roleLabel}
                   </span>
                 </Link>
@@ -331,7 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => void handleLogout()}
                   aria-label={t(lang, 'logout')}
                   title={t(lang, 'logout')}
-                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-[var(--danger)] hover:bg-[var(--navbar)]"
+                  className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-[var(--danger)] transition-colors duration-200 hover:border-[var(--danger)] hover:bg-[var(--tint-rose)]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -361,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
             <Link
               href="/settings"
-              className="inline-flex min-h-[40px] items-center rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--on-accent)]"
+              className="inline-flex min-h-[40px] cursor-pointer items-center rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-200 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
             >
               {lang === 'bn' ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change Password'}
             </Link>
@@ -372,8 +377,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         className={
           isLandingPage
-            ? 'w-full flex-1 pb-16 xl:pb-0'
-            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 xl:pb-8'
+            ? 'w-full flex-1'
+            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-10 lg:pb-8'
         }
       >
         {children}
@@ -398,8 +403,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     CareHub কোনো চিকিৎসক, ফার্মেসি বা চিকিৎসার বিকল্প নয়।
                   </strong>{' '}
                   ওষুধের দাম, জেনেরিক বিকল্প ও ইন্টারঅ্যাকশন তথ্য কেবল সাধারণ সচেতনতার জন্য।
-                  চিকিৎসকের পরামর্শ ছাড়া ওষুধ শুরু, পরিবর্তন বা বন্ধ করবেন না; জরুরি অবস্থায়
-                  নিকটস্থ হাসপাতালে যোগাযোগ করুন।
+                  চিকিৎসকের পরামর্শ ছাড়া ওষুধ শুরু, পরিবর্তন বা বন্ধ করবেন না; জরুরি অবস্থায়{' '}
+                  <strong className="font-semibold text-white">৯৯৯</strong> অথবা নিকটস্থ হাসপাতালে
+                  যোগাযোগ করুন।
                 </>
               ) : (
                 <>
@@ -408,7 +414,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </strong>{' '}
                   Medicine prices, generic alternatives, and interaction details are for general
                   awareness only. Never start, change, or stop any medicine without consulting a
-                  doctor; in an emergency, contact the nearest hospital.
+                  doctor; in an emergency, call{' '}
+                  <strong className="font-semibold text-white">999</strong> or contact the nearest
+                  hospital.
                 </>
               )}
             </p>
@@ -422,9 +430,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="space-y-3 md:pr-12 lg:pr-16">
               <Link
                 href="/"
-                className="inline-flex w-fit items-center transition-opacity duration-200 hover:opacity-85"
+                className="group inline-flex w-fit items-center focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
-                <img src="/logo.png" alt="CareHub" className="h-8 w-auto object-contain" />
+                <img
+                  src="/logo.png"
+                  alt="CareHub"
+                  className="h-8 w-auto object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95"
+                />
               </Link>
               <p className="ch-font-display text-base font-bold text-[var(--primary)] sm:text-[1.05rem]">
                 {lang === 'bn'
@@ -459,35 +471,98 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <li>
                   <Link
                     href="/"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                    className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                   >
                     {lang === 'bn' ? 'হোম' : 'Home'}
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    href="/#features"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
-                  >
-                    {lang === 'bn' ? 'মূল সুবিধা' : 'Core Features'}
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/#roles"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
-                  >
-                    {lang === 'bn' ? 'রোগী ও কেয়ারগিভার' : 'Patient & Caregiver'}
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/#how-it-works"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
-                  >
-                    {lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works'}
-                  </Link>
-                </li>
+                {user ? (
+                  <>
+                    <li>
+                      <Link
+                        href={roleHomePath(user.role)}
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}
+                      </Link>
+                    </li>
+                    {user.role === 'PATIENT' && (
+                      <>
+                        <li>
+                          <Link
+                            href="/patient/prescriptions"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {t(lang, 'navPrescriptions')}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/patient/summary-card"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {t(lang, 'navSummaryCard')}
+                          </Link>
+                        </li>
+                      </>
+                    )}
+                    {user.role === 'CAREGIVER' && (
+                      <li>
+                        <Link
+                          href="/caregiver/dashboard"
+                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                        >
+                          {lang === 'bn' ? 'রোগীদের তালিকা' : 'Patient List'}
+                        </Link>
+                      </li>
+                    )}
+                    {user.role === 'ADMIN' && (
+                      <li>
+                        <Link
+                          href="/admin/catalog"
+                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                        >
+                          {t(lang, 'navCatalog')}
+                        </Link>
+                      </li>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <Link
+                        href="/#features"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'মূল সুবিধা' : 'Core Features'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/#roles"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'রোগী ও কেয়ারগিভার' : 'Patient & Caregiver'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/#how-it-works"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'কীভাবে শুরু করবেন' : 'How to Start'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/faq"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'সাধারণ প্রশ্ন ও সাপোর্ট' : 'FAQ & Support'}
+                      </Link>
+                    </li>
+                  </>
+                )}
               </ul>
             </nav>
 
@@ -499,36 +574,36 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
                 <li>
                   <Link
-                    href="/#privacy"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
-                  >
-                    {lang === 'bn' ? 'তথ্য সুরক্ষা ও গোপনীয়তা' : 'Privacy & Data Safety'}
-                  </Link>
-                </li>
-                <li>
-                  <Link
                     href="/medicines"
-                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                    className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                   >
-                    {lang === 'bn' ? 'ওষুধ ও সাশ্রয়ী বিকল্প' : 'Medicines & Alternatives'}
+                    {t(lang, 'navMedicines')}
                   </Link>
                 </li>
                 {user ? (
                   <>
                     <li>
                       <Link
-                        href={roleHomePath(user.role)}
-                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                        href="/notifications"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                       >
-                        {lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}
+                        {t(lang, 'navAlerts')}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/faq"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'সাধারণ প্রশ্ন ও সাপোর্ট' : 'FAQ & Support'}
                       </Link>
                     </li>
                     <li>
                       <Link
                         href="/settings"
-                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                       >
-                        {lang === 'bn' ? 'সেটিংস' : 'Settings'}
+                        {t(lang, 'navSettings')}
                       </Link>
                     </li>
                   </>
@@ -536,8 +611,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <>
                     <li>
                       <Link
+                        href="/#privacy"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                      >
+                        {lang === 'bn' ? 'তথ্য সুরক্ষা ও গোপনীয়তা' : 'Privacy & Data Safety'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
                         href="/login"
-                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                       >
                         {t(lang, 'login')}
                       </Link>
@@ -545,9 +628,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <li>
                       <Link
                         href="/register"
-                        className="block py-0.5 font-bold text-[var(--accent)] transition-opacity hover:opacity-80"
+                        className="block py-0.5 font-bold text-[var(--accent)] transition-colors hover:text-[var(--primary)] hover:underline underline-offset-4"
                       >
-                        {t(lang, 'register')}
+                        {lang === 'bn' ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
                       </Link>
                     </li>
                   </>
@@ -558,8 +641,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Bottom Copyright Strip */}
-        <div className="border-t border-[var(--border)] bg-[var(--navbar)] pb-20 xl:pb-0">
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 text-xs font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="border-t border-[var(--border)] bg-[var(--navbar)] pb-16 lg:pb-0">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 text-sm font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>
               {lang === 'bn'
                 ? '© ২০২৬ CareHub। সর্বস্বত্ব সংরক্ষিত'
@@ -568,7 +651,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex cursor-pointer items-center gap-1.5 self-start font-semibold text-[var(--ink)] transition-colors hover:text-[var(--primary)] sm:self-auto"
+              className="inline-flex cursor-pointer items-center gap-1.5 self-start font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 sm:self-auto"
             >
               <span>{lang === 'bn' ? 'উপরে ফিরুন' : 'Back to top'}</span>
               <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -580,7 +663,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile & Tablet bottom navigation (4 items per role) */}
       <nav
         aria-label="Bottom Navigation"
-        className="no-print fixed right-0 bottom-0 left-0 z-30 h-16 border-t border-[var(--border)] bg-[var(--navbar)] xl:hidden"
+        className="no-print fixed right-0 bottom-0 left-0 z-30 h-16 border-t border-[var(--border)] bg-[var(--navbar)] lg:hidden"
       >
         <div className="grid h-full grid-cols-4">
           {mobileNav.map(({ href, label, Icon, badge }) => {
@@ -590,7 +673,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={href}
                 href={href}
                 onClick={() => setMoreOpen(false)}
-                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-xs ${
+                className={`relative flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 text-xs transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] active:bg-[var(--canvas)] ${
                   active ? 'font-bold text-[var(--primary)]' : 'font-medium text-[var(--muted)]'
                 }`}
               >
@@ -612,7 +695,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
               aria-expanded={moreOpen}
-              className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-xs ${
+              className={`flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 text-xs transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] active:bg-[var(--canvas)] ${
                 moreOpen ? 'font-bold text-[var(--primary)]' : 'font-medium text-[var(--muted)]'
               }`}
             >
@@ -626,7 +709,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Slide-up "More" menu drawer for mobile & tablet logged-in users */}
       {moreOpen && role && (
         <div
-          className="no-print fixed inset-0 z-40 flex items-end bg-black/40 xl:hidden"
+          className="no-print fixed inset-0 z-40 flex items-end bg-black/40 lg:hidden"
           onClick={() => setMoreOpen(false)}
         >
           <div
@@ -642,7 +725,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close menu"
-                className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--ink)]"
+                className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -654,7 +737,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   onClick={() => setMoreOpen(false)}
-                  className="flex min-h-[48px] items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-4 py-2 text-base font-medium text-[var(--ink)]"
+                  className="flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-4 py-2 text-base font-medium text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)] active:bg-[var(--canvas)]"
                 >
                   <span className="flex items-center gap-2">
                     <Icon className="h-5 w-5 text-[var(--primary)]" />
@@ -671,7 +754,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--danger)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--danger)]"
+                className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-[var(--danger)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--tint-rose)] active:opacity-85"
               >
                 <LogOut className="h-5 w-5" />
                 <span>{t(lang, 'logout')}</span>

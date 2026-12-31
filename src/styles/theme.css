@@ -14,6 +14,16 @@
   --tint-amber:#F2E1BE; --tint-amber-border:#A66A14;
   --tint-teal:#C9E3EC; --tint-teal-border:#2E728C;
   --tint-rose:#F0D4DA; --tint-rose-border:#B04860;
+  /* Editorial landing band & high-contrast callout tokens */
+  --band-header:#F4F6FA; --band-header-border:#CBD5E1;
+  --band-indigo:#E8ECFA; --band-indigo-border:#C7CEEE;
+  --band-emerald:#DFF3EB; --band-emerald-border:#A9DAC6;
+  --band-rose:#F8E8EC; --band-rose-border:#DFBCC6;
+  --band-amber:#FBF0DB;
+  --tile-teal-dark:#0F4C5C; --tile-rose-dark:#881337;
+  --tile-amber-dark:#78350F; --tile-emerald-dark:#065F46;
+  --tile-slate-dark:#334155; --accent-hover:#03543D;
+  --on-dark-muted:#E2E8F0;
   --font-base:17px;
 }
 html { font-size: var(--font-base); }

@@ -595,10 +595,10 @@ function PatientPrescriptionsInner() {
                   key={item.id}
                   type="button"
                   onClick={() => setSwitchBrand(item)}
-                  className={`min-h-[48px] w-full rounded-lg border p-2.5 text-left ${
+                  className={`min-h-[48px] w-full cursor-pointer rounded-lg border p-2.5 text-left transition-colors ${
                     switchBrand?.id === item.id
                       ? 'border-[var(--primary)] bg-[var(--navbar)]'
-                      : 'border-[var(--border)]'
+                      : 'border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--navbar)]'
                   }`}
                 >
                   <p className="font-bold text-[var(--ink)]">

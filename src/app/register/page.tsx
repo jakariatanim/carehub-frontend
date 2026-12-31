@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -20,8 +20,12 @@ interface RegisterResponse {
   };
 }
 
-export default function RegisterPage() {
+function RegisterFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedRole = searchParams.get('role')?.toUpperCase();
+  const initialRole: 'PATIENT' | 'CAREGIVER' =
+    requestedRole === 'CAREGIVER' ? 'CAREGIVER' : 'PATIENT';
   const { user, authReady, lang, setSession } = useApp();
   const bn = lang === 'bn';
 
@@ -30,10 +34,16 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<'PATIENT' | 'CAREGIVER'>('PATIENT');
+  const [role, setRole] = useState<'PATIENT' | 'CAREGIVER'>(initialRole);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (requestedRole === 'CAREGIVER' || requestedRole === 'PATIENT') {
+      setRole(requestedRole);
+    }
+  }, [requestedRole]);
 
   useEffect(() => {
     if (authReady && user) {
@@ -105,10 +115,10 @@ export default function RegisterPage() {
               type="button"
               onClick={() => setRole('PATIENT')}
               aria-pressed={role === 'PATIENT'}
-              className={`min-h-[48px] rounded-lg border px-3 text-base font-semibold ${
+              className={`min-h-[48px] cursor-pointer rounded-lg border px-3 text-base font-semibold transition-colors duration-200 ${
                 role === 'PATIENT'
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)]'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--secondary)]'
+                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)]'
               }`}
             >
               {bn ? 'আমি রোগী' : 'I am a Patient'}
@@ -117,10 +127,10 @@ export default function RegisterPage() {
               type="button"
               onClick={() => setRole('CAREGIVER')}
               aria-pressed={role === 'CAREGIVER'}
-              className={`min-h-[48px] rounded-lg border px-3 text-base font-semibold ${
+              className={`min-h-[48px] cursor-pointer rounded-lg border px-3 text-base font-semibold transition-colors duration-200 ${
                 role === 'CAREGIVER'
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)]'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--secondary)]'
+                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)]'
               }`}
             >
               {bn ? 'আমি কেয়ারগিভার' : 'I am a Caregiver'}
@@ -174,7 +184,7 @@ export default function RegisterPage() {
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg border border-[var(--input-border)] bg-[var(--card)] text-[var(--ink)]"
+                className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-[var(--input-border)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
@@ -210,11 +220,22 @@ export default function RegisterPage() {
 
         <p className="text-center text-base text-[var(--muted)]">
           {bn ? 'আগেই অ্যাকাউন্ট আছে?' : 'Already have an account?'}{' '}
-          <Link href="/login" className="font-semibold text-[var(--primary)] underline">
+          <Link
+            href="/login"
+            className="font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
+          >
             {bn ? 'লগইন করুন' : 'Login'}
           </Link>
         </p>
       </Card>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto w-full max-w-md p-6" />}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

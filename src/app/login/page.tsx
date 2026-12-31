@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,8 +19,16 @@ interface LoginResponse {
   };
 }
 
-export default function LoginPage() {
+function safeNextPath(raw: string | null): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null;
+  if (raw === '/login' || raw === '/register') return null;
+  return raw;
+}
+
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get('next'));
   const { user, authReady, lang, setSession } = useApp();
   const bn = lang === 'bn';
 
@@ -32,9 +40,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (authReady && user) {
-      router.replace(user.mustChangePassword ? '/settings' : roleHomePath(user.role));
+      router.replace(
+        user.mustChangePassword ? '/settings' : (nextPath ?? roleHomePath(user.role)),
+      );
     }
-  }, [authReady, user, router]);
+  }, [authReady, user, router, nextPath]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -61,7 +71,7 @@ export default function LoginPage() {
       if (res.data.user.mustChangePassword) {
         router.push('/settings');
       } else {
-        router.push(roleHomePath(res.data.user.role));
+        router.push(nextPath ?? roleHomePath(res.data.user.role));
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -126,7 +136,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg border border-[var(--input-border)] bg-[var(--card)] text-[var(--ink)]"
+                className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-[var(--input-border)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
@@ -146,11 +156,22 @@ export default function LoginPage() {
 
         <p className="text-center text-base text-[var(--muted)]">
           {bn ? 'অ্যাকাউন্ট নেই?' : "Don't have an account?"}{' '}
-          <Link href="/register" className="font-semibold text-[var(--primary)] underline">
+          <Link
+            href="/register"
+            className="font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
+          >
             {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
           </Link>
         </p>
       </Card>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto w-full max-w-md p-6" />}>
+      <LoginFormContent />
+    </Suspense>
   );
 }

@@ -2,10 +2,10 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { roleHomePath, useApp, type UserRole } from '@/lib/app-context';
 import { Card } from './card';
-import { Button } from './button';
 import { Skeleton } from './skeleton';
 
 interface AuthGateProps {
@@ -22,6 +22,11 @@ export function AuthGate({
   children,
 }: AuthGateProps) {
   const { user, authReady, lang } = useApp();
+  const pathname = usePathname();
+  const loginHref =
+    pathname && pathname.startsWith('/') && !pathname.startsWith('//') && pathname !== '/login'
+      ? `/login?next=${encodeURIComponent(pathname)}`
+      : '/login';
 
   if (!authReady) {
     return (
@@ -52,13 +57,17 @@ export function AuthGate({
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href="/login">
-            <Button variant="accent">{lang === 'bn' ? 'লগইন করুন' : 'Login'}</Button>
+          <Link
+            href={loginHref}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[var(--accent)] px-5 py-2.5 text-base font-semibold text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+          >
+            {lang === 'bn' ? 'লগইন করুন' : 'Login'}
           </Link>
-          <Link href="/register">
-            <Button variant="secondary">
-              {lang === 'bn' ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
-            </Button>
+          <Link
+            href="/register"
+            className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-5 py-2.5 text-base font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+          >
+            {lang === 'bn' ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
           </Link>
         </div>
       </Card>
@@ -98,13 +107,17 @@ export function AuthGate({
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href={home}>
-            <Button variant="primary">
-              {lang === 'bn' ? 'আমার ড্যাশবোর্ডে যান' : 'Go to my dashboard'}
-            </Button>
+          <Link
+            href={home}
+            className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[var(--primary)] px-5 py-2.5 text-base font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+          >
+            {lang === 'bn' ? 'আমার ড্যাশবোর্ডে যান' : 'Go to my dashboard'}
           </Link>
-          <Link href="/settings">
-            <Button variant="secondary">{lang === 'bn' ? 'সেটিংস' : 'Settings'}</Button>
+          <Link
+            href="/settings"
+            className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-5 py-2.5 text-base font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+          >
+            {lang === 'bn' ? 'সেটিংস' : 'Settings'}
           </Link>
         </div>
       </Card>

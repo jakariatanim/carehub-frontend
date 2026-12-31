@@ -854,7 +854,7 @@ function PatientTodayInner() {
             {data.patientCard.emergencyContactPhone ? (
               <a
                 href={`tel:${data.patientCard.emergencyContactPhone}`}
-                className="mt-2 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--danger)] px-4 py-2 text-base font-semibold text-white"
+                className="mt-2 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--danger)] px-4 py-2 text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0"
               >
                 <Phone className="h-5 w-5" />
                 <span>
