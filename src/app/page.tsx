@@ -124,10 +124,10 @@ export default function HomePage() {
       subLine2: bn ? 'আপনার স্বাস্থ্যতথ্য থাকে সুরক্ষিত' : 'your health data stays private',
       href: '/#privacy',
       cardStyle: {
-        backgroundColor: 'color-mix(in srgb, var(--tint-rose-border) 8%, white)',
-        borderColor: 'color-mix(in srgb, var(--tint-rose-border) 24%, white)',
+        backgroundColor: 'color-mix(in srgb, var(--solid-rose) 8%, white)',
+        borderColor: 'color-mix(in srgb, var(--solid-rose) 24%, white)',
       },
-      iconClass: 'bg-[var(--tint-rose-border)] text-white shadow-sm',
+      iconClass: 'bg-[var(--solid-rose)] text-white shadow-sm',
     },
   ];
 
@@ -231,8 +231,8 @@ export default function HomePage() {
       desc: bn
         ? 'নাম, মাত্রা ও স্টক লিখলেই ডোজ ও রিমাইন্ডার তৈরি হবে।'
         : 'Enter name, dose & stock to build daily reminders.',
-      cardClass: 'bg-[var(--tint-indigo-border)] border-white/30 text-white',
-      numClass: 'bg-white text-[var(--tint-indigo-border)]',
+      cardClass: 'bg-[var(--solid-indigo)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--solid-indigo)]',
       descClass: 'text-white/95',
     },
     {
@@ -241,8 +241,8 @@ export default function HomePage() {
       desc: bn
         ? '৬-সংখ্যার কোডে যুক্ত হন বা বাবা-মায়ের প্রোফাইল খুলুন।'
         : 'Link with a 6-digit code or create a parent profile.',
-      cardClass: 'bg-[var(--tint-teal-border)] border-white/30 text-white',
-      numClass: 'bg-white text-[var(--tint-teal-border)]',
+      cardClass: 'bg-[var(--solid-teal)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--solid-teal)]',
       descClass: 'text-white/95',
     },
     {
@@ -251,8 +251,8 @@ export default function HomePage() {
       desc: bn
         ? 'অ্যালার্ট ও রিফিল দেখুন, A4 ভিজিট কার্ড প্রিন্ট করুন।'
         : 'Track alerts & refills, print A4 doctor visit cards.',
-      cardClass: 'bg-[var(--tint-rose-border)] border-white/30 text-white',
-      numClass: 'bg-white text-[var(--tint-rose-border)]',
+      cardClass: 'bg-[var(--solid-rose)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--solid-rose)]',
       descClass: 'text-white/95',
     },
   ];
@@ -278,7 +278,7 @@ export default function HomePage() {
         ? 'যেকোনো কেয়ারগিভারের অ্যাক্সেস সেটিংস থেকে এক ক্লিকেই বন্ধ করুন—সংযোগ তাৎক্ষণিকভাবে বাতিল হবে।'
         : 'Stop any caregiver’s access in one click from Settings—their link disconnects immediately.',
       cardStyle: {
-        backgroundColor: 'color-mix(in srgb, var(--tint-teal-border) 62%, var(--ink))',
+        backgroundColor: 'color-mix(in srgb, var(--solid-teal) 62%, var(--ink))',
       },
       revealDirection: 'right' as const,
       animDelay: '-0.95s',
@@ -291,7 +291,7 @@ export default function HomePage() {
         ? 'পাসওয়ার্ড বা PIN বদলালে পুরোনো সেশন বন্ধ হয় এবং নতুন পাসওয়ার্ড ছাড়া কেউ ঢুকতে পারেন না।'
         : 'Resetting a password or PIN signs out old sessions and requires a fresh password to continue.',
       cardStyle: {
-        backgroundColor: 'color-mix(in srgb, var(--tint-rose-border) 62%, var(--ink))',
+        backgroundColor: 'color-mix(in srgb, var(--solid-rose) 62%, var(--ink))',
       },
       revealDirection: 'left' as const,
       animDelay: '-1.9s',
@@ -477,7 +477,7 @@ export default function HomePage() {
               {/* Soft Emerald frosted backing arch */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-4 right-5 -bottom-4 -left-4 rounded-t-[16rem] rounded-b-[2rem] border border-[var(--tint-emerald-border)]/50 bg-[var(--tint-emerald)]/70 backdrop-blur-sm transition-all duration-700 ease-out group-hover/arch:top-2.5 group-hover/arch:right-3 group-hover/arch:-bottom-2.5 group-hover/arch:-left-2.5"
+                className="pointer-events-none absolute top-4 right-5 -bottom-4 -left-4 rounded-t-[16rem] rounded-b-[2rem] border border-[var(--solid-emerald)]/50 bg-[var(--tint-emerald)]/70 backdrop-blur-sm transition-all duration-700 ease-out group-hover/arch:top-2.5 group-hover/arch:right-3 group-hover/arch:-bottom-2.5 group-hover/arch:-left-2.5"
               />
               {/* Primary framed photograph with crisp light mat border & hover sheen */}
               <div className="relative overflow-hidden rounded-t-[16rem] rounded-b-[2rem] border-[4px] border-white/95 bg-[var(--card)] shadow-[0_24px_55px_-22px_rgba(46,42,114,0.3)]">
@@ -823,17 +823,17 @@ export default function HomePage() {
             aria-hidden="true"
             className="ch-ambient-drift pointer-events-none absolute -top-16 -right-16 h-80 w-80 rounded-full blur-3xl"
             style={{
-              background: 'color-mix(in srgb, var(--tint-rose-border) 16%, transparent)',
+              background: 'color-mix(in srgb, var(--solid-rose) 16%, transparent)',
               animationDelay: '-9s',
             }}
           />
           <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
             <ScrollReveal direction="left" className="space-y-4 lg:col-span-5">
               <div className="flex items-center gap-3">
-                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--tint-rose-border)] text-white shadow-[0_10px_22px_-10px_rgba(176,72,96,0.55)]">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--solid-rose)] text-white shadow-[0_10px_22px_-10px_rgba(176,72,96,0.55)]">
                   <Printer className="h-5 w-5" />
                 </div>
-                <span className="rounded-full border border-[var(--tint-rose-border)]/40 bg-white px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--tint-rose-border)] shadow-xs">
+                <span className="rounded-full border border-[var(--solid-rose)]/40 bg-white px-3.5 py-1 text-xs font-bold tracking-wide text-[var(--solid-rose)] shadow-xs">
                   {bn ? 'রিফিল ও ভিজিট কার্ড' : 'DOCTOR VISITS'}
                 </span>
               </div>
@@ -864,7 +864,7 @@ export default function HomePage() {
                     key={item}
                     className="group/li flex items-start gap-2.5 text-sm font-semibold text-[var(--ink)] sm:text-[0.98rem]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--tint-rose-border)]" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--solid-rose)]" />
                     <span>{item}</span>
                   </li>
                 ))}

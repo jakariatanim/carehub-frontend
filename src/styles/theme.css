@@ -14,6 +14,9 @@
   --tint-amber:#FDF6E9; --tint-amber-border:color-mix(in srgb, #92400E 20%, transparent);
   --tint-teal:#EBF5F8; --tint-teal-border:color-mix(in srgb, #155E75 18%, transparent);
   --tint-rose:#FBF0F2; --tint-rose-border:color-mix(in srgb, #881337 18%, transparent);
+  /* Solid opaque accent tokens for homepage badges, step boxes & privacy cards (keeps Sagor's soft tint borders untouched) */
+  --solid-emerald:#2D8A6B; --solid-indigo:#5258B8; --solid-amber:#A66A14;
+  --solid-teal:#2E728C; --solid-rose:#B04860;
   /* Rich jewel highlight surfaces matching homepage bottom callout cards */
   --jewel-indigo:#2E2A72; --jewel-emerald:#046C4E; --jewel-teal:#134E5E; --jewel-rose:#881337; --jewel-amber:#7C3A10;
   /* Editorial landing band & high-contrast callout tokens (from Zakaria PRs #18-#21) */
