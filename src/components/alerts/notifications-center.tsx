@@ -1,13 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { AlertTriangle, Bell, CheckCheck, CheckCircle2, Info, Lock } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  Info,
+  Phone,
+} from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
-import { t, type Lang } from '@/i18n';
+import { t } from '@/i18n';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
@@ -26,35 +36,32 @@ interface AlertItem {
   is_read: boolean;
   acknowledged_at: string | null;
   resolved_at: string | null;
+  resolved_note: string | null;
   created_at: string;
 }
 
-function readLang(): Lang {
-  if (typeof window === 'undefined') return 'bn';
-  return window.localStorage.getItem('carehub_lang') === 'en' ? 'en' : 'bn';
+interface LinkPhone {
+  status: string;
+  patient?: { id: string; phone: string; name: string };
 }
 
-export function NotificationsCenter() {
-  const [lang, setLang] = useState<Lang>('bn');
+function NotificationsCenterInner() {
+  const { user, lang, refreshUnreadCount } = useApp();
+  const bn = lang === 'bn';
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [items, setItems] = useState<AlertItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [phoneByPatient, setPhoneByPatient] = useState<Record<string, { phone: string; name: string }>>({});
   const [loading, setLoading] = useState(true);
-  const [unauth, setUnauth] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'danger' } | null>(null);
 
-  useEffect(() => {
-    setLang(readLang());
-    const sync = () => setLang(readLang());
-    window.addEventListener('storage', sync);
-    window.addEventListener('click', sync);
-    return () => {
-      window.removeEventListener('storage', sync);
-      window.removeEventListener('click', sync);
-    };
-  }, []);
+  const [resolveTarget, setResolveTarget] = useState<AlertItem | null>(null);
+  const [resolveNote, setResolveNote] = useState('');
 
   useEffect(() => {
     if (!toast) return;
@@ -64,9 +71,12 @@ export function NotificationsCenter() {
 
   const loadAlerts = useCallback(
     async (filterUnread: boolean) => {
+      if (!user || user.mustChangePassword) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
-      setUnauth(false);
       try {
         const res = await apiFetch<{
           success: true;
@@ -75,32 +85,51 @@ export function NotificationsCenter() {
         setItems(res.data.items);
         setUnreadCount(res.data.unread_count);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) {
-          setUnauth(true);
-        } else {
-          setError(
-            err instanceof ApiError
-              ? lang === 'bn'
-                ? err.messageBn
-                : err.messageEn
-              : t(lang, 'errorGeneric'),
-          );
-        }
+        const l = langRef.current;
+        setError(
+          err instanceof ApiError
+            ? l === 'bn'
+              ? err.messageBn
+              : err.messageEn
+            : t(l, 'errorGeneric'),
+        );
       } finally {
         setLoading(false);
       }
     },
-    [lang],
+    [user],
   );
 
   useEffect(() => {
     void loadAlerts(unreadOnly);
   }, [unreadOnly, loadAlerts]);
 
-  // Live SSE refresh (with 30s polling fallback built into useLiveEvents)
-  useLiveEvents(!unauth, (ev) => {
-    if (ev.event === 'alerts_updated' || ev.event === 'poll_tick') {
+  // Fetch linked patient phones so caregivers get 1-tap tel: call buttons on alerts
+  useEffect(() => {
+    if (!user || user.role !== 'CAREGIVER' || user.mustChangePassword) return;
+    apiFetch<{ success: true; data: { links: LinkPhone[] } }>('/api/v1/links')
+      .then((res) => {
+        const map: Record<string, { phone: string; name: string }> = {};
+        for (const l of res.data.links) {
+          if (l.status === 'approved' && l.patient?.id && l.patient.phone) {
+            map[l.patient.id] = { phone: l.patient.phone, name: l.patient.name };
+          }
+        }
+        setPhoneByPatient(map);
+      })
+      .catch(() => {
+        // ignore optional phone enrichment errors
+      });
+  }, [user]);
+
+  useLiveEvents(Boolean(user && !user.mustChangePassword), (ev) => {
+    if (
+      ev.event === 'alerts_updated' ||
+      ev.event === 'dose_updated' ||
+      ev.event === 'poll_tick'
+    ) {
       void loadAlerts(unreadOnly);
+      void refreshUnreadCount();
     }
   });
 
@@ -109,7 +138,7 @@ export function NotificationsCenter() {
     try {
       await apiFetch('/api/v1/alerts/read-all', { method: 'PATCH' });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAlerts(unreadOnly);
+      await Promise.all([loadAlerts(unreadOnly), refreshUnreadCount()]);
     } catch {
       setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
     } finally {
@@ -117,12 +146,34 @@ export function NotificationsCenter() {
     }
   };
 
-  const handleAction = async (id: string, action: 'acknowledge' | 'resolve') => {
+  const handleAcknowledge = async (id: string) => {
     setBusyId(id);
     try {
-      await apiFetch(`/api/v1/alerts/${id}/${action}`, { method: 'PATCH' });
+      await apiFetch(`/api/v1/alerts/${id}/acknowledge`, { method: 'PATCH' });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAlerts(unreadOnly);
+      await Promise.all([loadAlerts(unreadOnly), refreshUnreadCount()]);
+    } catch {
+      setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleResolveSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!resolveTarget) return;
+    const id = resolveTarget.id;
+    const note = resolveNote.trim();
+    setBusyId(id);
+    try {
+      await apiFetch(`/api/v1/alerts/${id}/resolve`, {
+        method: 'PATCH',
+        body: JSON.stringify(note ? { note } : {}),
+      });
+      setResolveTarget(null);
+      setResolveNote('');
+      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
+      await Promise.all([loadAlerts(unreadOnly), refreshUnreadCount()]);
     } catch {
       setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
     } finally {
@@ -145,16 +196,14 @@ export function NotificationsCenter() {
             <p className="text-base text-[var(--muted)]">{t(lang, 'alertsSubtitle')}</p>
           </div>
 
-          {!unauth && (
-            <Button
-              variant="secondary"
-              disabled={busyId === 'all' || unreadCount === 0}
-              onClick={() => void handleMarkAllRead()}
-            >
-              <CheckCheck className="h-4 w-4" />
-              <span>{t(lang, 'markAllReadBtn')}</span>
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            disabled={busyId === 'all' || unreadCount === 0}
+            onClick={() => void handleMarkAllRead()}
+          >
+            <CheckCheck className="h-4 w-4" />
+            <span>{t(lang, 'markAllReadBtn')}</span>
+          </Button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -173,22 +222,7 @@ export function NotificationsCenter() {
         </div>
       </Card>
 
-      {unauth ? (
-        <Card className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Lock className="mt-1 h-6 w-6 shrink-0 text-[var(--primary)]" />
-            <div className="space-y-1">
-              <h2 className="text-[20px] font-bold text-[var(--ink)]">
-                {t(lang, 'loginRequiredAlerts')}
-              </h2>
-              <p className="text-base text-[var(--muted)]">{t(lang, 'alertsSubtitle')}</p>
-            </div>
-          </div>
-          <Link href="/login" className="inline-block">
-            <Button variant="accent">{t(lang, 'goToLogin')}</Button>
-          </Link>
-        </Card>
-      ) : loading ? (
+      {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Card key={i} className="space-y-2">
@@ -224,6 +258,7 @@ export function NotificationsCenter() {
                   ? t(lang, 'severityYellow')
                   : t(lang, 'alertInfoBadge');
             const SeverityIcon = a.severity === 'INFO' ? Info : AlertTriangle;
+            const patientContact = phoneByPatient[a.patient_id];
 
             return (
               <Card
@@ -233,10 +268,11 @@ export function NotificationsCenter() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
                     <h2 className="break-words text-[20px] font-bold text-[var(--ink)]">
-                      {lang === 'bn' ? a.title_bn : a.title_en}
+                      {bn ? a.title_bn : a.title_en}
                     </h2>
                     <p className="text-sm text-[var(--muted)]">
-                      {new Date(a.created_at).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}
+                      {patientContact ? `${patientContact.name} · ` : ''}
+                      {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -264,16 +300,31 @@ export function NotificationsCenter() {
                 </div>
 
                 <p className="text-base text-[var(--ink)]">
-                  {lang === 'bn' ? a.message_bn : a.message_en}
+                  {bn ? a.message_bn : a.message_en}
                 </p>
+
+                {a.resolved_note && a.resolved_note !== 'resolved_by_user' && (
+                  <p className="rounded-md border border-[var(--border)] bg-[var(--navbar)] px-3 py-1.5 text-sm text-[var(--muted)]">
+                    {bn ? 'সমাধানের নোট:' : 'Resolution note:'} {a.resolved_note}
+                  </p>
+                )}
 
                 {!a.resolved_at && (
                   <div className="flex flex-wrap gap-2">
+                    {patientContact && (
+                      <a
+                        href={`tel:${patientContact.phone}`}
+                        className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--safe)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--safe)] hover:bg-[var(--navbar)]"
+                      >
+                        <Phone className="h-4 w-4 shrink-0" />
+                        <span>{bn ? 'কল করুন' : 'Call'}</span>
+                      </a>
+                    )}
                     {!a.acknowledged_at && (
                       <Button
                         variant="secondary"
                         disabled={busyId === a.id}
-                        onClick={() => void handleAction(a.id, 'acknowledge')}
+                        onClick={() => void handleAcknowledge(a.id)}
                       >
                         {t(lang, 'ackBtn')}
                       </Button>
@@ -281,7 +332,10 @@ export function NotificationsCenter() {
                     <Button
                       variant="accent"
                       disabled={busyId === a.id}
-                      onClick={() => void handleAction(a.id, 'resolve')}
+                      onClick={() => {
+                        setResolveTarget(a);
+                        setResolveNote('');
+                      }}
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>{t(lang, 'resolveBtn')}</span>
@@ -296,11 +350,55 @@ export function NotificationsCenter() {
 
       <Disclaimer variant="card" />
 
+      <Modal
+        open={Boolean(resolveTarget)}
+        title={bn ? 'অ্যালার্ট সমাধান করুন' : 'Resolve Alert'}
+        onClose={() => setResolveTarget(null)}
+      >
+        <form onSubmit={handleResolveSubmit} className="space-y-4">
+          <p className="text-sm text-[var(--muted)]">
+            {resolveTarget ? (bn ? resolveTarget.title_bn : resolveTarget.title_en) : ''}
+          </p>
+          <Input
+            id="resolve-note-input"
+            label={bn ? 'সমাধানের নোট (ঐচ্ছিক)' : 'Resolution note (optional)'}
+            placeholder={
+              bn
+                ? 'যেমন: রোগীকে ফোন করে নিশ্চিত হয়েছি, ওষুধ খেয়েছেন।'
+                : 'e.g. Called patient and confirmed dose was taken.'
+            }
+            value={resolveNote}
+            onChange={(e) => setResolveNote(e.target.value)}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setResolveTarget(null)}>
+              {t(lang, 'cancelBtn')}
+            </Button>
+            <Button type="submit" variant="accent" disabled={busyId === resolveTarget?.id}>
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{t(lang, 'resolveBtn')}</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md md:bottom-6 md:left-auto">
+        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}
     </div>
+  );
+}
+
+export function NotificationsCenter() {
+  const { lang } = useApp();
+  return (
+    <AuthGate
+      title={t(lang, 'loginRequiredAlerts')}
+      description={t(lang, 'alertsSubtitle')}
+    >
+      <NotificationsCenterInner />
+    </AuthGate>
   );
 }

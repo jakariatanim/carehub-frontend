@@ -1,14 +1,26 @@
 /* CareHub Calm Emerald theme tokens. Import once in the root layout. */
 :root {
-  --canvas:#F1F5F9; --card:#FFFFFF; --navbar:#F8FAFC;
-  --primary:#312E81; --secondary:#4338CA; --accent:#047857; --on-accent:#FFFFFF;
-  --ink:#111827; --muted:#475569;
-  --safe:#15803D; --warn:#B45309; --danger:#DC2626;
-  --border:#CBD5E1; --border-strong:#94A3B8; --input-border:#64748B; --focus:#312E81;
+  /* Soft eye-comfortable off-white / calm mist surfaces (avoids harsh pure-white glare) */
+  --canvas:#D8E2E7; --card:#EDF2F5; --navbar:#E2EAF0;
+  --primary:#2E2A72; --secondary:#4338CA; --accent:#046C4E; --on-accent:#FFFFFF;
+  /* Crisp high-contrast text (never faded or low-opacity) */
+  --ink:#0B1220; --muted:#1E293B;
+  --safe:#14532D; --warn:#92400E; --danger:#B91C1C;
+  /* Clearly visible structural borders (WCAG 1.4.11 >= 3:1 on all surfaces) */
+  --border:#64748B; --border-strong:#475569; --input-border:#334155; --focus:#2E2A72;
+  /* Soft harmonious healthcare tint tokens for distinct feature boxes */
+  --tint-emerald:#C7E8DC; --tint-emerald-border:#2D8A6B;
+  --tint-indigo:#D3DAF5; --tint-indigo-border:#5258B8;
+  --tint-amber:#F2E1BE; --tint-amber-border:#A66A14;
+  --tint-teal:#C9E3EC; --tint-teal-border:#2E728C;
+  --tint-rose:#F0D4DA; --tint-rose-border:#B04860;
   --font-base:17px;
 }
 html { font-size: var(--font-base); }
-html[data-large="true"] { --font-base:20px; }
-html[data-contrast="high"] { --muted:#111827; --border:#64748B; --border-strong:#334155; --safe:#166534; --warn:#92400E; --danger:#991B1B; }
+html[data-large="true"] { --font-base:19px; }
+html[data-font-scale="0"] { --font-base:17px; }
+html[data-font-scale="1"] { --font-base:19px; }
+html[data-font-scale="2"] { --font-base:21px; }
+html[data-contrast="high"] { --muted:#0B1220; --border:#475569; --border-strong:#1E293B; --safe:#14532D; --warn:#78350F; --danger:#991B1B; }
 body { background:var(--canvas); color:var(--ink); }
 :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }

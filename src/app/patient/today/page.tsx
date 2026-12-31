@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -135,6 +135,8 @@ function periodOfHour(hour: number): DayPeriod {
 function PatientTodayInner() {
   const { user, lang } = useApp();
   const bn = lang === 'bn';
+  const bnRef = useRef(bn);
+  bnRef.current = bn;
 
   const [data, setData] = useState<TodayResponse['data'] | null>(null);
   const [allergies, setAllergies] = useState<AllergyItem[]>([]);
@@ -149,12 +151,14 @@ function PatientTodayInner() {
   const [skipReason, setSkipReason] = useState('');
 
   const [confirmTarget, setConfirmTarget] = useState<{
-    doseId: string;
-    status: 'taken' | 'taken_late';
+    kind: 'scheduled' | 'prn';
+    id: string;
+    status?: 'taken' | 'taken_late';
     medicineName: string;
   } | null>(null);
 
   const [showEmergency, setShowEmergency] = useState(false);
+  const [offlineFallback, setOfflineFallback] = useState(false);
 
   const loadToday = useCallback(async () => {
     if (!user || user.role !== 'PATIENT' || user.mustChangePassword) {
@@ -163,6 +167,7 @@ function PatientTodayInner() {
     }
     setLoading(true);
     setError(null);
+    setOfflineFallback(false);
     try {
       const [res, allergyRes] = await Promise.all([
         apiFetch<TodayResponse>(`/api/v1/patients/${user.id}/doses/today`),
@@ -174,19 +179,34 @@ function PatientTodayInner() {
       if (allergyRes) setAllergies(allergyRes.data.allergies);
       window.localStorage.setItem(`carehub_doses_${user.id}`, JSON.stringify(res.data));
     } catch (err) {
+      const isBn = bnRef.current;
+      // Offline cache fallback for network/server errors (never for auth errors)
+      if (!(err instanceof ApiError && (err.status === 401 || err.status === 403))) {
+        try {
+          const cached = window.localStorage.getItem(`carehub_doses_${user.id}`);
+          if (cached) {
+            setData(JSON.parse(cached) as TodayResponse['data']);
+            setOfflineFallback(true);
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // ignore corrupt cache
+        }
+      }
       setError(
         err instanceof ApiError
-          ? bn
+          ? isBn
             ? err.messageBn
             : err.messageEn
-          : bn
+          : isBn
             ? 'আজকের ওষুধ লোড করা যায়নি।'
             : 'Could not load today’s doses.',
       );
     } finally {
       setLoading(false);
     }
-  }, [user, bn]);
+  }, [user]);
 
   useEffect(() => {
     void loadToday();
@@ -194,7 +214,7 @@ function PatientTodayInner() {
 
   const handleLiveEvent = useCallback(
     (payload: LiveEventPayload) => {
-      if (payload.event === 'dose_updated') {
+      if (payload.event === 'dose_updated' || payload.event === 'poll_tick') {
         void loadToday();
       }
     },
@@ -271,7 +291,8 @@ function PatientTodayInner() {
         (status === 'taken' || status === 'taken_late')
       ) {
         setConfirmTarget({
-          doseId,
+          kind: 'scheduled',
+          id: doseId,
           status,
           medicineName: options?.medicineName || (bn ? 'ওষুধ' : 'medicine'),
         });
@@ -302,12 +323,12 @@ function PatientTodayInner() {
     setSkipReason('');
   }
 
-  async function handleRecordPrn(scheduleId: string) {
+  async function handleRecordPrn(scheduleId: string, confirm = false, medicineName?: string) {
     setBusyId(scheduleId);
     try {
       await apiFetch('/api/v1/doses/prn', {
         method: 'POST',
-        body: JSON.stringify({ scheduleId }),
+        body: JSON.stringify({ scheduleId, ...(confirm ? { confirm: true } : {}) }),
       });
       setToast({
         tone: 'safe',
@@ -315,17 +336,25 @@ function PatientTodayInner() {
       });
       await loadToday();
     } catch (err) {
-      setToast({
-        tone: 'danger',
-        message:
-          err instanceof ApiError
-            ? bn
-              ? err.messageBn
-              : err.messageEn
-            : bn
-              ? 'PRN ডোজ রেকর্ড করা যায়নি।'
-              : 'Could not record PRN dose.',
-      });
+      if (err instanceof ApiError && err.code === 'DOUBLE_TAP_GUARD') {
+        setConfirmTarget({
+          kind: 'prn',
+          id: scheduleId,
+          medicineName: medicineName || (bn ? 'ওষুধ' : 'medicine'),
+        });
+      } else {
+        setToast({
+          tone: 'danger',
+          message:
+            err instanceof ApiError
+              ? bn
+                ? err.messageBn
+                : err.messageEn
+              : bn
+                ? 'PRN ডোজ রেকর্ড করা যায়নি।'
+                : 'Could not record PRN dose.',
+        });
+      }
     } finally {
       setBusyId(null);
     }
@@ -449,6 +478,16 @@ function PatientTodayInner() {
       </div>
 
       {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
+      {offlineFallback && (
+        <p className="flex items-center gap-2 rounded-lg border border-[var(--warn)] bg-[var(--navbar)] px-3 py-2 text-sm font-medium text-[var(--warn)]">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            {bn
+              ? 'ইন্টারনেট বা সার্ভার সংযোগ পাওয়া যায়নি—সর্বশেষ সংরক্ষিত তালিকা দেখানো হচ্ছে।'
+              : 'Showing last cached dose list while offline.'}
+          </span>
+        </p>
+      )}
 
       {loading ? (
         <div className="space-y-3">
@@ -674,7 +713,7 @@ function PatientTodayInner() {
                       type="button"
                       variant="secondary"
                       disabled={busyId === s.id}
-                      onClick={() => void handleRecordPrn(s.id)}
+                      onClick={() => void handleRecordPrn(s.id, false, s.nameEn)}
                     >
                       <Plus className="h-5 w-5" />
                       <span>{bn ? 'নিয়েছি' : 'Log'}</span>
@@ -753,7 +792,11 @@ function PatientTodayInner() {
                 if (!confirmTarget) return;
                 const tgt = confirmTarget;
                 setConfirmTarget(null);
-                void updateDose(tgt.doseId, tgt.status, { confirm: true });
+                if (tgt.kind === 'prn') {
+                  void handleRecordPrn(tgt.id, true, tgt.medicineName);
+                } else if (tgt.status) {
+                  void updateDose(tgt.id, tgt.status, { confirm: true });
+                }
               }}
             >
               {bn ? 'হ্যাঁ, নিশ্চিত' : 'Yes, confirm'}

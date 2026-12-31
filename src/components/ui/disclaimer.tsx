@@ -9,9 +9,11 @@ type DisclaimerVariant = 'price' | 'card' | 'footer';
 export function Disclaimer({
   variant,
   lastVerifiedAt,
+  className = '',
 }: {
   variant: DisclaimerVariant;
   lastVerifiedAt?: string | null;
+  className?: string;
 }) {
   const { lang } = useApp();
 
@@ -33,7 +35,7 @@ export function Disclaimer({
   }
 
   return (
-    <p className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--muted)]">
+    <p className={`flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--muted)] ${className}`}>
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
       <span>{text}</span>
     </p>

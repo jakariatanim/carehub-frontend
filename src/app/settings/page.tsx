@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -92,6 +92,8 @@ function SettingsInner() {
     clearSession,
   } = useApp();
   const bn = lang === 'bn';
+  const bnRef = useRef(bn);
+  bnRef.current = bn;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -112,6 +114,15 @@ function SettingsInner() {
   const [bloodGroup, setBloodGroup] = useState('');
   const [birthYear, setBirthYear] = useState('');
   const [chronicText, setChronicText] = useState('');
+  const [mealTimes, setMealTimes] = useState({
+    morning_before: '07:30',
+    morning_after: '08:30',
+    noon_before: '13:00',
+    noon_after: '14:00',
+    night_before: '20:30',
+    night_after: '21:30',
+    bedtime: '22:30',
+  });
   const [saving, setSaving] = useState(false);
 
   // Invite / Care Circle
@@ -149,6 +160,9 @@ function SettingsInner() {
       setBloodGroup(s.bloodGroup || '');
       setBirthYear(s.birthYear ? String(s.birthYear) : '');
       setChronicText((s.chronicConditions || []).join(', '));
+      if (s.defaultMealTimes) {
+        setMealTimes((prev) => ({ ...prev, ...s.defaultMealTimes }));
+      }
 
       if (!s.mustChangePassword) {
         const lRes = await apiFetch<{ success: true; data: { links: LinkRow[] } }>(
@@ -167,12 +181,13 @@ function SettingsInner() {
       if (err instanceof ApiError && err.code === 'MUST_CHANGE_PASSWORD') {
         setSettings((prev) => (prev ? { ...prev, mustChangePassword: true } : prev));
       } else {
+        const isBn = bnRef.current;
         setLoadError(
           err instanceof ApiError
-            ? bn
+            ? isBn
               ? err.messageBn
               : err.messageEn
-            : bn
+            : isBn
               ? 'সেটিংস লোড করা যায়নি।'
               : 'Failed to load settings.',
         );
@@ -180,7 +195,7 @@ function SettingsInner() {
     } finally {
       setLoading(false);
     }
-  }, [user, bn]);
+  }, [user]);
 
   useEffect(() => {
     void loadAll();
@@ -210,6 +225,7 @@ function SettingsInner() {
             bloodGroup: bloodGroup.trim() || null,
             birthYear: birthYear.trim() ? Number(birthYear) : null,
             chronicConditions: chronicList,
+            defaultMealTimes: mealTimes,
           }),
         },
       );
@@ -706,6 +722,62 @@ function SettingsInner() {
                     <Bell className="h-4 w-4" />
                     <span>{bn ? 'সাউন্ড টেস্ট' : 'Test Sound'}</span>
                   </Button>
+                </div>
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <p className="text-sm font-semibold text-[var(--ink)]">
+                  {bn ? 'খাবারের স্বাভাবিক সময় (ঐচ্ছিক)' : 'Default Meal Times (optional)'}
+                </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Input
+                    id="mt-mb"
+                    type="time"
+                    label={bn ? 'সকাল (আগে)' : 'Morning (before)'}
+                    value={mealTimes.morning_before}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, morning_before: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-ma"
+                    type="time"
+                    label={bn ? 'সকাল (পরে)' : 'Morning (after)'}
+                    value={mealTimes.morning_after}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, morning_after: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-nb"
+                    type="time"
+                    label={bn ? 'দুপুর (আগে)' : 'Noon (before)'}
+                    value={mealTimes.noon_before}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, noon_before: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-na"
+                    type="time"
+                    label={bn ? 'দুপুর (পরে)' : 'Noon (after)'}
+                    value={mealTimes.noon_after}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, noon_after: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-eb"
+                    type="time"
+                    label={bn ? 'রাত (আগে)' : 'Night (before)'}
+                    value={mealTimes.night_before}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, night_before: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-ea"
+                    type="time"
+                    label={bn ? 'রাত (পরে)' : 'Night (after)'}
+                    value={mealTimes.night_after}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, night_after: e.target.value }))}
+                  />
+                  <Input
+                    id="mt-bt"
+                    type="time"
+                    label={bn ? 'ঘুমানোর আগে' : 'Bedtime'}
+                    value={mealTimes.bedtime}
+                    onChange={(e) => setMealTimes((m) => ({ ...m, bedtime: e.target.value }))}
+                  />
                 </div>
               </div>
               <div className="md:col-span-2">

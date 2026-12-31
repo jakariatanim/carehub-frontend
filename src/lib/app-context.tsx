@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -30,11 +31,14 @@ export interface AuthUser {
   mustChangePassword?: boolean;
 }
 
+export type FontScale = 0 | 1 | 2;
+
 interface AppContextValue {
   user: AuthUser | null;
   token: string | null;
   authReady: boolean;
   lang: Lang;
+  fontScale: FontScale;
   largeText: boolean;
   highContrast: boolean;
   unreadCount: number;
@@ -43,6 +47,9 @@ interface AppContextValue {
   clearSession: () => void;
   setLang: (next: Lang) => void;
   toggleLang: () => void;
+  setFontScale: (next: FontScale) => void;
+  increaseFont: () => void;
+  decreaseFont: () => void;
   toggleLarge: () => void;
   toggleContrast: () => void;
   refreshUnreadCount: () => Promise<void>;
@@ -74,9 +81,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [lang, setLangState] = useState<Lang>('bn');
-  const [largeText, setLargeText] = useState(false);
-  const [highContrast, setHighContrast] = useState(false);
+  const [fontScale, setFontScaleState] = useState<FontScale>(0);
+  const fontScaleRef = useRef<FontScale>(0);
   const [unreadCount, setUnreadCount] = useState(0);
+  const largeText = fontScale > 0;
+  const highContrast = false;
 
   const applyLang = useCallback((next: Lang) => {
     setLangState(next);
@@ -137,13 +146,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLangState(initialLang);
     document.documentElement.lang = initialLang;
 
-    const savedLarge = window.localStorage.getItem('carehub_large') === 'true';
-    setLargeText(savedLarge);
-    document.documentElement.dataset.large = String(savedLarge);
-
-    const savedContrast = window.localStorage.getItem('carehub_contrast') === 'true';
-    setHighContrast(savedContrast);
-    document.documentElement.dataset.contrast = savedContrast ? 'high' : 'normal';
+    const rawScale = window.localStorage.getItem('carehub_font_scale');
+    let initialScale: FontScale = 0;
+    if (rawScale === '1' || rawScale === '2') {
+      initialScale = Number(rawScale) as FontScale;
+    } else if (rawScale === null && window.localStorage.getItem('carehub_large') === 'true') {
+      initialScale = 1;
+    }
+    fontScaleRef.current = initialScale;
+    setFontScaleState(initialScale);
+    document.documentElement.dataset.fontScale = String(initialScale);
+    document.documentElement.dataset.large = String(initialScale > 0);
+    // Keep normal crisp contrast always (high-contrast harsh borders disabled per UX update)
+    window.localStorage.setItem('carehub_contrast', 'false');
+    document.documentElement.dataset.contrast = 'normal';
 
     const storedToken = getStoredToken();
     const storedUser = readStoredUser();
@@ -163,9 +179,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(res.data.user);
         window.localStorage.setItem('carehub_user', JSON.stringify(res.data.user));
         setAuthReady(true);
-        if (!res.data.user.mustChangePassword) {
-          void refreshUnreadCount();
-        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -178,6 +191,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [clearSession, refreshUnreadCount]);
 
+  // Refresh unread alert badge whenever an authenticated user becomes active
+  // (covers fresh login and post-password-change, not only initial mount).
+  useEffect(() => {
+    if (!authReady) return;
+    if (user && !user.mustChangePassword) {
+      void refreshUnreadCount();
+    } else {
+      setUnreadCount(0);
+    }
+  }, [authReady, user?.id, user?.mustChangePassword, refreshUnreadCount]);
+
   // Listen to revoked/expired token event or cross-tab localStorage changes
   useEffect(() => {
     const onAuthInvalid = () => {
@@ -189,15 +213,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setLangState(next);
         document.documentElement.lang = next;
       }
-      if (e.key === 'carehub_large') {
-        const next = e.newValue === 'true';
-        setLargeText(next);
-        document.documentElement.dataset.large = String(next);
-      }
-      if (e.key === 'carehub_contrast') {
-        const next = e.newValue === 'true';
-        setHighContrast(next);
-        document.documentElement.dataset.contrast = next ? 'high' : 'normal';
+      if (e.key === 'carehub_font_scale') {
+        const parsed = e.newValue === '1' ? 1 : e.newValue === '2' ? 2 : 0;
+        fontScaleRef.current = parsed;
+        setFontScaleState(parsed);
+        document.documentElement.dataset.fontScale = String(parsed);
+        document.documentElement.dataset.large = String(parsed > 0);
       }
       if (e.key === 'carehub_token' && !e.newValue) {
         setToken(null);
@@ -218,22 +239,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyLang(lang === 'bn' ? 'en' : 'bn');
   }, [applyLang, lang]);
 
-  const toggleLarge = useCallback(() => {
-    setLargeText((prev) => {
-      const next = !prev;
-      window.localStorage.setItem('carehub_large', String(next));
-      document.documentElement.dataset.large = String(next);
-      return next;
-    });
+  const setFontScale = useCallback((next: FontScale) => {
+    fontScaleRef.current = next;
+    setFontScaleState(next);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('carehub_font_scale', String(next));
+      window.localStorage.setItem('carehub_large', String(next > 0));
+      document.documentElement.dataset.fontScale = String(next);
+      document.documentElement.dataset.large = String(next > 0);
+    }
   }, []);
 
+  const increaseFont = useCallback(() => {
+    const prev = fontScaleRef.current;
+    setFontScale((prev < 2 ? prev + 1 : 2) as FontScale);
+  }, [setFontScale]);
+
+  const decreaseFont = useCallback(() => {
+    const prev = fontScaleRef.current;
+    setFontScale((prev > 0 ? prev - 1 : 0) as FontScale);
+  }, [setFontScale]);
+
+  const toggleLarge = useCallback(() => {
+    setFontScale(fontScaleRef.current > 0 ? 0 : 1);
+  }, [setFontScale]);
+
   const toggleContrast = useCallback(() => {
-    setHighContrast((prev) => {
-      const next = !prev;
-      window.localStorage.setItem('carehub_contrast', String(next));
-      document.documentElement.dataset.contrast = next ? 'high' : 'normal';
-      return next;
-    });
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('carehub_contrast', 'false');
+      document.documentElement.dataset.contrast = 'normal';
+    }
   }, []);
 
   const value = useMemo<AppContextValue>(
@@ -242,6 +277,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       token,
       authReady,
       lang,
+      fontScale,
       largeText,
       highContrast,
       unreadCount,
@@ -250,6 +286,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearSession,
       setLang: applyLang,
       toggleLang,
+      setFontScale,
+      increaseFont,
+      decreaseFont,
       toggleLarge,
       toggleContrast,
       refreshUnreadCount,
@@ -259,6 +298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       token,
       authReady,
       lang,
+      fontScale,
       largeText,
       highContrast,
       unreadCount,
@@ -267,6 +307,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearSession,
       applyLang,
       toggleLang,
+      setFontScale,
+      increaseFont,
+      decreaseFont,
       toggleLarge,
       toggleContrast,
       refreshUnreadCount,

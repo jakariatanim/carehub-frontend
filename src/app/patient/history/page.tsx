@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Clock, FileText, History, XCircle } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -43,6 +43,8 @@ interface HistoryResponse {
 function PatientHistoryInner() {
   const { user, lang } = useApp();
   const bn = lang === 'bn';
+  const bnRef = useRef(bn);
+  bnRef.current = bn;
 
   const [activeTab, setActiveTab] = useState<'history' | 'vitals'>('history');
   const [range, setRange] = useState<'7d' | '30d'>('7d');
@@ -64,12 +66,13 @@ function PatientHistoryInner() {
         );
         setHistory(res.data);
       } catch (err) {
+        const isBn = bnRef.current;
         setError(
           err instanceof ApiError
-            ? bn
+            ? isBn
               ? err.messageBn
               : err.messageEn
-            : bn
+            : isBn
               ? 'হিস্ট্রি লোড করা যায়নি।'
               : 'Could not load dose history.',
         );
@@ -77,7 +80,7 @@ function PatientHistoryInner() {
         setLoading(false);
       }
     },
-    [user, bn],
+    [user],
   );
 
   useEffect(() => {
@@ -86,7 +89,11 @@ function PatientHistoryInner() {
 
   const handleLiveEvent = useCallback(
     (payload: LiveEventPayload) => {
-      if (payload.event === 'dose_updated' || payload.event === 'vitals_updated') {
+      if (
+        payload.event === 'dose_updated' ||
+        payload.event === 'alerts_updated' ||
+        payload.event === 'poll_tick'
+      ) {
         void loadHistory(range);
       }
     },

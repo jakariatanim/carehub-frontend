@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -15,7 +15,9 @@ import {
   Shield,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
-import { t, type Lang } from '@/i18n';
+import { useApp } from '@/lib/app-context';
+import { t } from '@/i18n';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -80,21 +82,20 @@ interface SimMatch {
   review_status: 'draft' | 'verified';
 }
 
-function readLang(): Lang {
-  if (typeof window === 'undefined') return 'bn';
-  return window.localStorage.getItem('carehub_lang') === 'en' ? 'en' : 'bn';
-}
+function AdminOpsInner() {
+  const { user, lang } = useApp();
+  const bn = lang === 'bn';
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
-export function AdminOps() {
-  const [lang, setLang] = useState<Lang>('bn');
   const [loading, setLoading] = useState(true);
-  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'danger' } | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [dq, setDq] = useState<DataQualityData | null>(null);
   const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [jobFilter, setJobFilter] = useState<'all' | 'pending' | 'processing' | 'done' | 'failed'>('all');
   const [audits, setAudits] = useState<AuditItem[]>([]);
   const [generics, setGenerics] = useState<GenericOption[]>([]);
   const [busy, setBusy] = useState(false);
@@ -104,26 +105,18 @@ export function AdminOps() {
   const [simResults, setSimResults] = useState<SimMatch[] | null>(null);
 
   useEffect(() => {
-    setLang(readLang());
-    const sync = () => setLang(readLang());
-    window.addEventListener('storage', sync);
-    window.addEventListener('click', sync);
-    return () => {
-      window.removeEventListener('storage', sync);
-      window.removeEventListener('click', sync);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(id);
   }, [toast]);
 
   const loadAll = useCallback(async () => {
+    if (!user || user.role !== 'ADMIN' || user.mustChangePassword) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
-    setForbidden(false);
     try {
       const [ovRes, dqRes, jobsRes, auditRes, genRes] = await Promise.all([
         apiFetch<{ success: true; data: OverviewData }>('/api/v1/admin/overview'),
@@ -138,21 +131,18 @@ export function AdminOps() {
       setAudits(auditRes.data.items);
       setGenerics(genRes.data.items);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        setForbidden(true);
-      } else {
-        setError(
-          err instanceof ApiError
-            ? lang === 'bn'
-              ? err.messageBn
-              : err.messageEn
-            : t(lang, 'errorGeneric'),
-        );
-      }
+      const l = langRef.current;
+      setError(
+        err instanceof ApiError
+          ? l === 'bn'
+            ? err.messageBn
+            : err.messageEn
+          : t(l, 'errorGeneric'),
+      );
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, [user]);
 
   useEffect(() => {
     void loadAll();
@@ -206,6 +196,10 @@ export function AdminOps() {
     }
   };
 
+  const filteredJobs = jobFilter === 'all' ? jobs : jobs.filter((j) => j.status === jobFilter);
+  const heartbeatAge = overview?.worker_heartbeat_age_seconds;
+  const heartbeatHealthy = heartbeatAge !== null && heartbeatAge !== undefined && heartbeatAge < 300;
+
   return (
     <div className="space-y-6">
       <Card className="space-y-3">
@@ -230,24 +224,9 @@ export function AdminOps() {
         </p>
       </Card>
 
-      {forbidden ? (
-        <Card className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Lock className="mt-1 h-6 w-6 shrink-0 text-[var(--primary)]" />
-            <div className="space-y-1">
-              <h2 className="text-[20px] font-bold text-[var(--ink)]">
-                {t(lang, 'adminAccessTitle')}
-              </h2>
-              <p className="text-base text-[var(--muted)]">{t(lang, 'adminAccessDesc')}</p>
-            </div>
-          </div>
-          <Link href="/login" className="inline-block">
-            <Button variant="accent">{t(lang, 'goToLogin')}</Button>
-          </Link>
-        </Card>
-      ) : loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <Card key={i} className="space-y-2">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-8 w-2/3" />
@@ -258,8 +237,8 @@ export function AdminOps() {
         <ErrorState message={error} retryLabel={t(lang, 'retry')} onRetry={() => void loadAll()} />
       ) : (
         <div className="space-y-6">
-          {/* KPI Grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 6 Privacy-safe KPI cards per spec */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card className="space-y-1">
               <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiUsersLabel')}</p>
               <p className="text-2xl font-bold text-[var(--ink)]">{overview?.users.total ?? 0}</p>
@@ -269,9 +248,36 @@ export function AdminOps() {
               </p>
             </Card>
             <Card className="space-y-1">
+              <p className="text-sm text-[var(--muted)]">
+                {bn ? 'সক্রিয় রোগী ও কেয়ারগিভার' : 'Active Patients & Caregivers'}
+              </p>
+              <p className="text-2xl font-bold text-[var(--ink)]">
+                {(overview?.users.active_patients ?? 0) + (overview?.users.active_caregivers ?? 0)}
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {bn ? 'রোগী:' : 'Patients:'} {overview?.users.active_patients ?? 0} ·{' '}
+                {bn ? 'কেয়ারগিভার:' : 'Caregivers:'} {overview?.users.active_caregivers ?? 0}
+              </p>
+            </Card>
+            <Card className="space-y-1">
               <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiBrandsLabel')}</p>
               <p className="text-2xl font-bold text-[var(--ink)]">
                 {overview?.catalog.brands ?? 0} / {overview?.catalog.generics ?? 0}
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {bn ? 'সক্রিয় ক্যাটালগ সংখ্যা' : 'Total catalog entries'}
+              </p>
+            </Card>
+            <Card className="space-y-1">
+              <p className="text-sm text-[var(--muted)]">
+                {bn ? 'যাচাইকৃত ব্র্যান্ড দাম' : 'Verified Brand Prices'}
+              </p>
+              <p className="text-2xl font-bold text-[var(--ink)]">
+                {overview?.catalog.verified_brands ?? 0} / {overview?.catalog.brands ?? 0}
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {bn ? 'বাকি ডেমো দাম:' : 'Unverified demo:'}{' '}
+                {dq?.unverified_brands_count ?? 0}
               </p>
             </Card>
             <Card className="space-y-1">
@@ -286,14 +292,21 @@ export function AdminOps() {
             </Card>
             <Card className="space-y-1">
               <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiHeartbeatLabel')}</p>
-              <p className="flex items-center gap-2 text-2xl font-bold text-[var(--ink)]">
-                <Activity className="h-5 w-5 text-[var(--safe)]" />
+              <p
+                className={`flex items-center gap-2 text-2xl font-bold ${
+                  heartbeatHealthy ? 'text-[var(--safe)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                <Activity className="h-5 w-5" />
                 <span>
-                  {overview?.worker_heartbeat_age_seconds !== null &&
-                  overview?.worker_heartbeat_age_seconds !== undefined
-                    ? `${overview.worker_heartbeat_age_seconds}s`
+                  {heartbeatAge !== null && heartbeatAge !== undefined
+                    ? `${heartbeatAge}s`
                     : 'N/A'}
                 </span>
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {bn ? 'পেন্ডিং/ব্যর্থ জব:' : 'Pending/Failed jobs:'}{' '}
+                {overview?.jobs.pending ?? 0} / {overview?.jobs.failed ?? 0}
               </p>
             </Card>
           </div>
@@ -387,7 +400,7 @@ export function AdminOps() {
                           </span>
                         </p>
                         <p className="mt-1 text-[var(--ink)]">
-                          {lang === 'bn' ? m.warning_bn : m.warning_en || m.warning_bn}
+                          {bn ? m.warning_bn : m.warning_en || m.warning_bn}
                         </p>
                       </div>
                     ))}
@@ -409,11 +422,22 @@ export function AdminOps() {
                 <span>{t(lang, 'retryFailedBtn')}</span>
               </Button>
             </div>
-            {jobs.length === 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
+                <Button
+                  key={st}
+                  variant={jobFilter === st ? 'primary' : 'secondary'}
+                  onClick={() => setJobFilter(st)}
+                >
+                  {st}
+                </Button>
+              ))}
+            </div>
+            {filteredJobs.length === 0 ? (
               <EmptyState message={t(lang, 'noJobsMsg')} />
             ) : (
               <div className="space-y-2">
-                {jobs.map((j) => (
+                {filteredJobs.map((j) => (
                   <div
                     key={j.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
@@ -426,6 +450,9 @@ export function AdminOps() {
                         {j.duration_ms !== null ? `${j.duration_ms}ms · ` : ''}
                         {new Date(j.created_at).toLocaleString()}
                       </p>
+                      {j.last_error && (
+                        <p className="text-xs text-[var(--danger)]">{j.last_error}</p>
+                      )}
                     </div>
                     {j.status === 'failed' && (
                       <Button variant="accent" disabled={busy} onClick={() => void handleRetryJob(j.id)}>
@@ -479,10 +506,23 @@ export function AdminOps() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md md:bottom-6 md:left-auto">
+        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}
     </div>
+  );
+}
+
+export function AdminOps() {
+  const { lang } = useApp();
+  return (
+    <AuthGate
+      allowedRoles={['ADMIN']}
+      title={t(lang, 'adminAccessTitle')}
+      description={t(lang, 'adminAccessDesc')}
+    >
+      <AdminOpsInner />
+    </AuthGate>
   );
 }
