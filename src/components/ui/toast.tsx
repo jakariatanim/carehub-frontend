@@ -25,7 +25,12 @@ export function Toast({ tone = 'safe', message, onClose }: ToastProps) {
       <Icon className="h-5 w-5 shrink-0" />
       <span className="flex-1 text-[var(--ink)]">{message}</span>
       {onClose && (
-        <button type="button" onClick={onClose} className="min-h-[36px] px-2 text-sm text-[var(--muted)]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-md px-2 text-base font-bold text-[var(--muted)] transition-colors hover:bg-[var(--navbar)] hover:text-[var(--ink)] active:bg-[var(--canvas)]"
+        >
           ×
         </button>
       )}

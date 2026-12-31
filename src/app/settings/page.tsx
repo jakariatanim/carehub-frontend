@@ -829,10 +829,10 @@ function SettingsInner() {
                       key={g.generic_id}
                       type="button"
                       onClick={() => setSelectedGeneric(g)}
-                      className={`min-h-[40px] rounded-lg border px-3 text-sm font-medium ${
+                      className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors ${
                         selectedGeneric?.generic_id === g.generic_id
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)]'
+                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--secondary)]'
+                          : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
                       }`}
                     >
                       {g.name_en} / {g.name_bn}

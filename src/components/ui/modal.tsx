@@ -26,7 +26,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--ink)]"
+            className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
           >
             <X className="h-5 w-5" />
           </button>

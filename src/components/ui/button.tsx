@@ -9,11 +9,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<Variant, string> = {
-  primary: 'bg-[var(--primary)] text-white hover:bg-[var(--secondary)] hover:-translate-y-0.5 active:translate-y-0',
-  accent: 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0',
-  secondary: 'bg-[var(--card)] text-[var(--ink)] border border-[var(--border-strong)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:bg-[var(--navbar)] hover:-translate-y-0.5 active:translate-y-0',
-  danger: 'bg-[var(--danger)] text-white hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0',
-  ghost: 'bg-transparent text-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--secondary)]',
+  primary: 'bg-[var(--primary)] text-white hover:bg-[var(--accent)] hover:-translate-y-0.5 active:translate-y-0',
+  accent: 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold hover:bg-[var(--primary)] hover:text-white hover:-translate-y-0.5 active:translate-y-0',
+  secondary: 'bg-[var(--card)] text-[var(--ink)] border border-[var(--border-strong)] hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white hover:-translate-y-0.5 active:translate-y-0',
+  danger: 'bg-[var(--danger)] text-white hover:bg-[var(--ink)] hover:text-white hover:-translate-y-0.5 active:translate-y-0',
+  ghost: 'bg-transparent text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white',
 };
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {

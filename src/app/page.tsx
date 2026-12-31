@@ -5,13 +5,13 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   BadgePercent,
   Bell,
   BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
+  ChevronDown,
   EyeOff,
   FileText,
   HeartHandshake,
@@ -32,7 +32,6 @@ import {
 } from 'lucide-react';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Disclaimer } from '@/components/ui/disclaimer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
@@ -147,34 +146,35 @@ export default function HomePage() {
       title: bn
         ? 'বড় লেখায় সহজ ও নিশ্চিন্ত ওষুধের রুটিন'
         : 'Simple, large-text daily routine',
+      ctaHref: '/register?role=PATIENT',
       dos: bn
         ? [
-            'সকাল থেকে রাতের ওষুধের তালিকা দেখে সহজেই “খেয়েছি” চাপুন।',
-            'প্রেসক্রিপশন, রক্তচাপ-সুগার ও জরুরি স্বাস্থ্য কার্ড সংরক্ষণ করুন।',
-            'এক ক্লিকে A4 ভিজিট কার্ড প্রিন্ট ও সাশ্রয়ী বিকল্প দেখুন।',
-            'প্রয়োজনে যেকোনো সময় কেয়ারগিভারের সংযোগ বন্ধ করুন।',
+            'প্রতিদিন নিজের ওষুধের তালিকা দেখে সহজেই “খেয়েছি” চাপুন।',
+            'রক্তচাপ-সুগার, প্রেসক্রিপশন ও জরুরি স্বাস্থ্য কার্ড রাখুন।',
+            'ডাক্তার দেখানোর আগে প্রিন্ট করা কার্ড সাথে নিন।',
+            'প্রয়োজনে সেটিংস থেকে কেয়ারগিভারের সংযোগ বন্ধ করুন।',
           ]
         : [
-            'Review morning-to-night dose slots and tap “Taken” easily.',
-            'Keep prescriptions, BP/sugar logs & emergency card together.',
-            'Print A4 doctor visit cards and check lower-cost generics.',
+            'Check your daily dose list and tap “Taken” with ease.',
+            'Log BP/sugar, prescriptions & your emergency health card.',
+            'Bring a printed visit card to every doctor appointment.',
             'Disconnect any linked caregiver anytime from Settings.',
           ],
       donts: bn
         ? [
             'ডাক্তারের পরামর্শ ছাড়া ওষুধের মাত্রা বা ব্র্যান্ড বদলাবেন না।',
-            '২০ মিনিটের মধ্যে দুবার চাপলে কখনো ডাবল ডোজ নেবেন না।',
+            'সতর্কবার্তা এলে অনুমান করে কখনো ডাবল ডোজ নেবেন না।',
           ]
         : [
             'Never change doses or brands without your doctor’s advice.',
-            'Avoid taking a double dose on 20-minute repeat warnings.',
+            'Never take a second dose on duplicate-tap warnings.',
           ],
       ctaLabel: bn ? 'রোগী হিসেবে শুরু করুন' : 'Start as a Patient',
       ctaVariant: 'accent' as const,
     },
     {
       id: 'CAREGIVER' as const,
-      anchorId: 'caregiver',
+      anchorId: undefined,
       eyebrow: 'Caregiver',
       Icon: UserCheck,
       iconClass: 'bg-[var(--primary)] text-white',
@@ -186,18 +186,19 @@ export default function HomePage() {
       title: bn
         ? 'দূর থেকেও বাবা-মায়ের যত্নে পাশে থাকুন'
         : 'Stay close to parents’ care from anywhere',
+      ctaHref: '/register?role=CAREGIVER',
       dos: bn
         ? [
-            '৬-সংখ্যার ইনভাইট কোড বা নতুন প্রোফাইল খুলে যুক্ত হোন।',
-            'ডোজ বাদ পড়লে সতর্কতা ও ৭ দিন আগের রিফিল তালিকা পান।',
+            '৬-সংখ্যার কোডে যুক্ত হন বা বাবা-মায়ের প্রোফাইল খুলে দিন।',
+            'ডোজ বাদ পড়লে ফলো-আপ করুন ও স্টক ফুরানোর আগেই কিনুন।',
             'বিদেশ থেকেও ঢাকার ও আপনার এলাকার সময় পাশাপাশি দেখুন।',
-            'একাধিক ওষুধের সম্ভাব্য বিক্রিয়া ও আনুমানিক সাশ্রয় দেখুন।',
+            'জরুরি অ্যালার্ট ও রিফিল তালিকা পরিবারে সমন্বয় করে রাখুন।',
           ]
         : [
-            'Join via a 6-digit invite code or create a parent profile.',
-            'Get missed-dose alerts and 7-day low-stock refill lists.',
+            'Join via a 6-digit code or create a parent profile directly.',
+            'Follow up on missed doses and restock before running out.',
             'View Asia/Dhaka and your local timezone side by side.',
-            'Check possible drug interactions and monthly cost savings.',
+            'Coordinate urgent alerts and refill lists for the family.',
           ],
       donts: bn
         ? [
@@ -329,8 +330,10 @@ export default function HomePage() {
         : [
             { href: '/patient/today', label: bn ? 'আজকের ওষুধ' : "Today's Medicines", Icon: CalendarClock },
             { href: '/patient/prescriptions', label: bn ? 'প্রেসক্রিপশন ও শিডিউল' : 'Prescriptions & Schedules', Icon: FileText },
-            { href: '/patient/history', label: bn ? 'হিস্ট্রি ও Vitals' : 'History & Vitals', Icon: History },
-            { href: '/patient/summary-card', label: bn ? 'ডাক্তার ভিজিট কার্ড' : 'Doctor Visit Card', Icon: FileText },
+            { href: '/patient/history', label: bn ? 'হিস্ট্রি ও রক্তচাপ' : 'History & Vitals', Icon: History },
+            { href: '/patient/summary-card', label: bn ? 'ডাক্তার ভিজিট কার্ড' : 'Doctor Visit Card', Icon: Printer },
+            { href: '/notifications', label: bn ? 'অ্যালার্ট সেন্টার' : 'Alert Center', Icon: Bell },
+            { href: '/settings', label: bn ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle', Icon: Settings },
           ];
 
   /* ---------------- Logged-in Quick Dashboard Landing ---------------- */
@@ -353,17 +356,19 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Link href={user.mustChangePassword ? '/settings' : roleHomePath(user.role)}>
-              <Button variant="accent" className="group">
-                <span>{bn ? 'আমার ড্যাশবোর্ডে যান' : 'Go to my dashboard'}</span>
-                <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
-              </Button>
+            <Link
+              href={user.mustChangePassword ? '/settings' : roleHomePath(user.role)}
+              className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-base font-semibold text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+            >
+              <span>{bn ? 'আমার ড্যাশবোর্ডে যান' : 'Go to my dashboard'}</span>
+              <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
-            <Link href="/medicines">
-              <Button variant="secondary">
-                <Pill className="h-5 w-5" />
-                <span>{bn ? 'ওষুধ ও সাশ্রয় দেখুন' : 'Explore Medicines'}</span>
-              </Button>
+            <Link
+              href="/medicines"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-5 py-2.5 text-base font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+            >
+              <Pill className="h-5 w-5" />
+              <span>{bn ? 'ওষুধ ও সাশ্রয় দেখুন' : 'Explore Medicines'}</span>
             </Link>
           </div>
 
@@ -440,18 +445,16 @@ export default function HomePage() {
               </p>
 
               <div className="ch-hero-in-delay-2 flex flex-wrap items-center gap-5 pt-1">
-                <Link href="/register" className="w-full sm:w-auto">
-                  <Button
-                    variant="accent"
-                    className="group w-full rounded-full px-8 shadow-[0_14px_30px_-12px_rgba(4,108,78,0.55)] sm:w-auto"
-                  >
-                    <span>{bn ? 'বিনামূল্যে শুরু করুন' : 'Get Started Free'}</span>
-                    <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
-                  </Button>
+                <Link
+                  href="/register"
+                  className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-8 py-2.5 text-base font-semibold text-[var(--on-accent)] shadow-[0_14px_30px_-12px_rgba(4,108,78,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0 sm:w-auto"
+                >
+                  <span>{bn ? 'বিনামূল্যে শুরু করুন' : 'Get Started Free'}</span>
+                  <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
                 <Link
                   href="/#how-it-works"
-                  className="group inline-flex min-h-[48px] items-center justify-center gap-1.5 px-2 text-base font-bold text-[var(--primary)] transition-colors hover:text-[var(--accent)]"
+                  className="group inline-flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-base font-bold text-[var(--primary)] underline-offset-4 transition-colors hover:text-[var(--accent)] hover:underline"
                 >
                   <span>{bn ? 'কীভাবে কাজ করে' : 'How it works'}</span>
                   <ArrowRight className="h-4 w-4 rotate-90 transition-transform duration-200 group-hover:translate-y-0.5" />
@@ -523,19 +526,14 @@ export default function HomePage() {
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {trustPillars.map(({ Icon, label, subLine1, subLine2, href, cardStyle, iconClass }, i) => (
+            {trustPillars.map(({ Icon, label, subLine1, subLine2, cardStyle, iconClass }, i) => (
               <ScrollReveal key={label} delay={i * 70}>
-                <Link
-                  href={href}
+                <div
                   style={cardStyle}
-                  className="group relative flex h-full cursor-pointer flex-col items-center justify-start gap-3.5 rounded-2xl border p-6 text-center transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_-16px_rgba(11,18,32,0.22)]"
+                  className="flex h-full flex-col items-center justify-start gap-3.5 rounded-2xl border p-6 text-center"
                 >
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="absolute top-3.5 right-3.5 h-4 w-4 translate-y-1 -translate-x-1 text-[var(--muted)] opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-75"
-                  />
                   <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-3 ${iconClass}`}
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${iconClass}`}
                   >
                     <Icon className="h-5 w-5 stroke-[2]" />
                   </div>
@@ -548,7 +546,7 @@ export default function HomePage() {
                       <span className="block">{subLine2}</span>
                     </p>
                   </div>
-                </Link>
+                </div>
               </ScrollReveal>
             ))}
           </div>
@@ -556,13 +554,12 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 3: Upgraded Alternating Editorial Split with Distinct Band Colors */}
-      <section id="features" className="scroll-mt-16 overflow-x-clip bg-white">
+      <section id="features" className="scroll-mt-24 overflow-x-clip bg-[var(--band-indigo)]">
         {/* Centered Header: Large Display Heading + Calm Subtitle */}
         <div
-          className="relative overflow-hidden border-b px-4 pt-12 pb-8 text-center sm:px-6 sm:pt-14 sm:pb-9"
+          className="relative overflow-hidden px-4 pt-10 pb-6 text-center sm:px-6 sm:pt-14 sm:pb-8"
           style={{
-            backgroundColor: '#F4F6FA',
-            borderColor: '#CBD5E1',
+            backgroundColor: 'var(--band-header)',
           }}
         >
           <div
@@ -582,7 +579,7 @@ export default function HomePage() {
             <h2 className="ch-font-display text-3xl font-bold leading-tight tracking-tight text-[var(--ink)] sm:text-4xl lg:text-[2.75rem]">
               {bn ? 'মূল বৈশিষ্ট্যসমূহ' : 'Core Features'}
             </h2>
-            <p className="mx-auto mt-2.5 max-w-xl text-base font-medium leading-relaxed text-[#334155] sm:text-lg">
+            <p className="mx-auto mt-2.5 max-w-xl text-base font-medium leading-relaxed text-[var(--muted)] sm:text-lg">
               {bn
                 ? 'পরিবারের প্রতিদিনের ওষুধ ব্যবস্থাপনা—এক জায়গায় পরিষ্কার ও নিরাপদ'
                 : 'Clear, safe daily medication care—all in one place for your family'}
@@ -592,10 +589,10 @@ export default function HomePage() {
 
         {/* Row 1: Alarms & Double-Tap Safety — Calm Lavender-Indigo Band */}
         <div
-          className="relative overflow-hidden border-b py-8 sm:py-11"
+          className="relative overflow-hidden border-b py-7 sm:py-11"
           style={{
-            backgroundColor: '#E8ECFA',
-            borderColor: '#C7CEEE',
+            backgroundColor: 'var(--band-indigo)',
+            borderColor: 'var(--band-indigo-border)',
           }}
         >
           <div
@@ -618,7 +615,7 @@ export default function HomePage() {
                   ? 'সময়মতো ওষুধের অ্যালার্ম ও ডাবল-ট্যাপ সুরক্ষা'
                   : 'Timely Alarms & Double-Tap Safety'}
               </h3>
-              <p className="text-base leading-relaxed text-[#1E293B]">
+              <p className="text-base leading-relaxed text-[var(--muted)]">
                 {bn
                   ? 'সঠিক সময়ে সহজ রিমাইন্ডার। ভুল করে ২০ মিনিটের মধ্যে দুইবার “খেয়েছি” চাপলে সাথে সাথে সতর্ক করে।'
                   : 'Simple on-time reminders. Warns immediately if “Taken” is tapped twice within 20 minutes.'}
@@ -626,9 +623,9 @@ export default function HomePage() {
               <ul className="space-y-2.5 pt-1">
                 {(bn
                   ? [
-                      'প্রতিদিনের ডোজ ও প্রয়োজনভিত্তিক (PRN) তালিকা',
+                      'সকাল থেকে রাত ও প্রয়োজনভিত্তিক ওষুধের তালিকা',
                       '২০ মিনিটের ডাবল-ট্যাপ সেফটি গার্ড',
-                      'ইন্টারনেট ছাড়াও কাজ করা অফলাইন অ্যালার্ম টোন',
+                      'ব্রাউজার খোলা থাকলে অফলাইন অ্যালার্ম টোন',
                     ]
                   : [
                       'Daily doses plus PRN grouping',
@@ -640,7 +637,7 @@ export default function HomePage() {
                     key={item}
                     className="group/li flex items-start gap-2.5 text-sm font-semibold text-[var(--ink)] sm:text-[0.98rem]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)] transition-transform duration-200 group-hover/li:scale-110" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -665,7 +662,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#2E2A72] p-4 text-white shadow-[0_12px_24px_-14px_rgba(46,42,114,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--primary)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(46,42,114,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <Volume2 className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -673,14 +670,14 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'অ্যালার্ম ও ভয়েস রিংটোন' : 'Alarm & Voice Tone'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
-                          ? 'ইন্টারনেট ছাড়াও ব্রাউজারে স্পষ্ট সতর্কতা'
+                          ? 'ব্রাউজার খোলা থাকলে স্পষ্ট সতর্কতা'
                           : 'Clear browser alerts even offline'}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#0F4C5C] p-4 text-white shadow-[0_12px_24px_-14px_rgba(15,76,92,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--tile-teal-dark)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(15,76,92,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -688,7 +685,7 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'ভুল ডোজ প্রতিরোধ' : 'Duplicate Dose Guard'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
                           ? '২০ মিনিটের মধ্যে দ্বিতীয় ট্যাপে সতর্কবার্তা'
                           : 'Flags a second tap within 20 minutes'}
@@ -703,10 +700,10 @@ export default function HomePage() {
 
         {/* Row 2: Interaction & Allergy Alerts — Fresh Sage-Emerald Band */}
         <div
-          className="relative overflow-hidden border-b py-8 sm:py-11"
+          className="relative overflow-hidden border-b py-7 sm:py-11"
           style={{
-            backgroundColor: '#DFF3EB',
-            borderColor: '#A9DAC6',
+            backgroundColor: 'var(--band-emerald)',
+            borderColor: 'var(--band-emerald-border)',
           }}
         >
           <div
@@ -728,7 +725,7 @@ export default function HomePage() {
                         ? 'ছেলে তার বাবার পাশে বসে দুটি ওষুধের পাতা মনোযোগ দিয়ে মিলিয়ে দেখছেন'
                         : 'Adult son carefully comparing two medicine blister packs beside his father'
                     }
-                    className="aspect-[16/10] w-full object-cover object-center transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
+                    className="aspect-[16/10] w-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
                   />
                   <div
                     aria-hidden="true"
@@ -737,7 +734,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#881337] p-4 text-white shadow-[0_12px_24px_-14px_rgba(136,19,55,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--tile-rose-dark)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(136,19,55,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -745,14 +742,14 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'বিক্রিয়া সতর্কতা' : 'Interaction Screening'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#F1F5F9]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-white/95">
                         {bn
                           ? 'একাধিক ওষুধের ঝুঁকি তাৎক্ষণিক শনাক্ত'
                           : 'Spots conflicting medicines early'}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#78350F] p-4 text-white shadow-[0_12px_24px_-14px_rgba(120,53,15,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--tile-amber-dark)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(120,53,15,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -760,7 +757,7 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'ডুপ্লিকেট জেনেরিক চেক' : 'Duplicate Generic Check'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#F8FAFC]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-white/95">
                         {bn
                           ? 'ভিন্ন ব্র্যান্ডের একই উপাদান চিহ্নিত করে'
                           : 'Detects matching active ingredients'}
@@ -783,7 +780,7 @@ export default function HomePage() {
               <h3 className="ch-font-display text-2xl font-bold leading-snug text-[var(--ink)] sm:text-[1.95rem]">
                 {bn ? 'ইন্টারঅ্যাকশন ও অ্যালার্জি সতর্কতা' : 'Interaction & Allergy Warnings'}
               </h3>
-              <p className="text-base leading-relaxed text-[#1E293B]">
+              <p className="text-base leading-relaxed text-[var(--muted)]">
                 {bn
                   ? 'একাধিক ওষুধের সম্ভাব্য বিক্রিয়া, একই জেনেরিকের ডুপ্লিকেট ব্যবহার ও পরিচিত অ্যালার্জি আগেই চিহ্নিত করে পরিবারকে জানায়।'
                   : 'Spots potential drug interactions, duplicate generics, and known allergies early to keep your family safe.'}
@@ -805,7 +802,7 @@ export default function HomePage() {
                     key={item}
                     className="group/li flex items-start gap-2.5 text-sm font-semibold text-[var(--ink)] sm:text-[0.98rem]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)] transition-transform duration-200 group-hover/li:scale-110" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -816,10 +813,10 @@ export default function HomePage() {
 
         {/* Row 3: Refill List & A4 Doctor Visit Card — Warm Rose-Blush Band */}
         <div
-          className="relative overflow-hidden border-b py-8 sm:py-11"
+          className="relative overflow-hidden border-b py-7 sm:py-11"
           style={{
-            backgroundColor: '#F8E8EC',
-            borderColor: '#DFBCC6',
+            backgroundColor: 'var(--band-rose)',
+            borderColor: 'var(--band-rose-border)',
           }}
         >
           <div
@@ -845,7 +842,7 @@ export default function HomePage() {
                   ? 'রিফিল তালিকা ও A4 ডাক্তার ভিজিট কার্ড'
                   : 'Refill List & A4 Doctor Visit Card'}
               </h3>
-              <p className="text-base leading-relaxed text-[#1E293B]">
+              <p className="text-base leading-relaxed text-[var(--muted)]">
                 {bn
                   ? 'ওষুধ ফুরানোর ৭ দিন আগেই মনে করিয়ে দেয় এবং এক ক্লিকে ডাক্তারকে দেখানোর পরিষ্কার A4 ভিজিট কার্ড তৈরি করে।'
                   : 'Reminds you 7 days before stock runs out and builds a crisp printable A4 visit card for doctor appointments.'}
@@ -867,7 +864,7 @@ export default function HomePage() {
                     key={item}
                     className="group/li flex items-start gap-2.5 text-sm font-semibold text-[var(--ink)] sm:text-[0.98rem]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--tint-rose-border)] transition-transform duration-200 group-hover/li:scale-110" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--tint-rose-border)]" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -893,7 +890,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#065F46] p-4 text-white shadow-[0_12px_24px_-14px_rgba(6,95,70,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--tile-emerald-dark)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(6,95,70,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <RefreshCw className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -901,14 +898,14 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'আগাম রিফিল নোটিফিকেশন' : 'Early Refill Notice'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
                           ? 'ওষুধ ফুরানোর ৭ দিন আগেই প্রস্তুত রাখে'
                           : 'Alerts 7 days before supply ends'}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#1E293B] p-4 text-white shadow-[0_12px_24px_-14px_rgba(30,41,59,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--muted)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(30,41,59,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <Printer className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -916,7 +913,7 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'প্রিন্টযোগ্য ভিজিট রিপোর্ট' : 'Printable Visit Report'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
                           ? 'এক ক্লিকে পরিষ্কার A4 ডক্টর কার্ড তৈরি'
                           : 'Generates a crisp A4 doctor card'}
@@ -931,8 +928,8 @@ export default function HomePage() {
 
         {/* Row 4: Same-Generic Affordable Alternatives — Warm Honey-Amber Band */}
         <div
-          className="relative overflow-hidden py-8 pb-12 sm:py-11 sm:pb-14"
-          style={{ backgroundColor: '#FBF0DB' }}
+          className="relative overflow-hidden py-7 pb-10 sm:py-11 sm:pb-14"
+          style={{ backgroundColor: 'var(--band-amber)' }}
         >
           <div
             aria-hidden="true"
@@ -962,7 +959,7 @@ export default function HomePage() {
                   />
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#334155] p-4 text-white shadow-[0_12px_24px_-14px_rgba(51,65,85,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--tile-slate-dark)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(51,65,85,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <Pill className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -970,14 +967,14 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'জেনেরিক মূল্য তুলনা' : 'Generic Price Match'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
                           ? 'একই মাত্রার ব্র্যান্ডগুলোর দাম পাশাপাশি দেখুন'
                           : 'Compare identical strengths side by side'}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3.5 rounded-2xl bg-[#046C4E] p-4 text-white shadow-[0_12px_24px_-14px_rgba(4,108,78,0.45)] transition-transform duration-300 hover:-translate-y-0.5">
+                  <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--accent)] p-4 text-white shadow-[0_12px_24px_-14px_rgba(4,108,78,0.45)]">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                       <BadgePercent className="h-5 w-5" aria-hidden="true" />
                     </span>
@@ -985,7 +982,7 @@ export default function HomePage() {
                       <p className="ch-font-display text-base font-bold leading-snug text-white">
                         {bn ? 'আনুমানিক মাসিক সাশ্রয়' : 'Monthly Cost Savings'}
                       </p>
-                      <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#E2E8F0]">
+                      <p className="mt-0.5 text-sm font-medium leading-relaxed text-[var(--on-dark-muted)]">
                         {bn
                           ? 'সাশ্রয়ী বিকল্পে সম্ভাব্য ব্যয় কমার হিসাব'
                           : 'See estimated monthly savings instantly'}
@@ -1010,7 +1007,7 @@ export default function HomePage() {
                   ? 'একই উপাদানের সাশ্রয়ী বিকল্প ও আনুমানিক সাশ্রয়'
                   : 'Same-Generic Alternatives & Savings'}
               </h3>
-              <p className="text-base leading-relaxed text-[#1E293B]">
+              <p className="text-base leading-relaxed text-[var(--muted)]">
                 {bn
                   ? 'একই জেনেরিক, মাত্রা ও রিলিজ টাইপ মিলিয়ে কম দামের ব্র্যান্ড তুলনা করে সম্ভাব্য মাসিক সাশ্রয় দেখায়।'
                   : 'Matches identical generics, strengths, and release types to compare affordable brands and estimate monthly savings.'}
@@ -1019,7 +1016,7 @@ export default function HomePage() {
                 {(bn
                   ? [
                       'হুবহু একই জেনেরিক ও মাত্রার ব্র্যান্ড তুলনা',
-                      'সংবেদনশীল (NTI) ওষুধে বাড়তি সতর্কতা চিহ্ন',
+                      'সংবেদনশীল ওষুধে বাড়তি সতর্কতা চিহ্ন',
                       'আনুমানিক মাসিক ও বার্ষিক সাশ্রয়ের হিসাব',
                     ]
                   : [
@@ -1032,18 +1029,11 @@ export default function HomePage() {
                     key={item}
                     className="group/li flex items-start gap-2.5 text-sm font-semibold text-[var(--ink)] sm:text-[0.98rem]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)] transition-transform duration-200 group-hover/li:scale-110" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
-              <Link
-                href="/medicines"
-                className="group inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-sm font-bold text-white shadow-[0_12px_24px_-12px_rgba(4,108,78,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#03543D]"
-              >
-                <span>{bn ? 'ওষুধের দাম তুলনা করুন' : 'Compare medicine prices'}</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
             </ScrollReveal>
           </div>
         </div>
@@ -1052,8 +1042,9 @@ export default function HomePage() {
       {/* SECTION 4: Unified Patient & Caregiver Roles + 3-Step Start (Deep Indigo Band) */}
       <section
         id="roles"
-        className="scroll-mt-16 relative overflow-hidden bg-[var(--primary)] py-14 text-white sm:py-20"
+        className="scroll-mt-24 relative overflow-hidden bg-[var(--primary)] py-10 text-white sm:py-18"
       >
+        <span id="caregiver" className="scroll-mt-24 block h-0 w-0" aria-hidden="true" />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-15"
@@ -1084,7 +1075,7 @@ export default function HomePage() {
               <h2 className="ch-font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
                 {bn ? 'একসাথে যত্ন, দুজনের সহজ ভূমিকা' : 'Shared Care, Two Simple Roles'}
               </h2>
-              <p className="mx-auto mt-2.5 max-w-2xl text-base font-medium leading-relaxed text-[#E2E8F0] sm:text-lg">
+              <p className="mx-auto mt-2.5 max-w-2xl text-base font-medium leading-relaxed text-[var(--on-dark-muted)] sm:text-lg">
                 {bn
                   ? 'রোগী ও কেয়ারগিভার—কে কী করবেন, আর কীভাবে ৪ ধাপে শুরু করবেন'
                   : 'Clear roles for patients and caregivers, ready in 4 easy steps'}
@@ -1108,6 +1099,7 @@ export default function HomePage() {
                   title,
                   dos,
                   donts,
+                  ctaHref,
                   ctaLabel,
                   ctaVariant,
                 },
@@ -1121,14 +1113,14 @@ export default function HomePage() {
                 >
                   <article
                     id={anchorId}
-                    className="group/card flex h-full scroll-mt-24 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--ink)] transition-transform duration-300 ease-out hover:-translate-y-1 sm:p-6"
+                    className="flex h-full scroll-mt-24 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--ink)] sm:p-6"
                   >
                     {/* Crisp Card Photo with gentle periodic sheen */}
                     <div className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-white">
                       <img
                         src={image}
                         alt={imageAlt}
-                        className="aspect-[16/10] w-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover/card:scale-[1.03]"
+                        className="aspect-[16/10] w-full object-cover object-[center_20%]"
                       />
                       <div
                         aria-hidden="true"
@@ -1140,7 +1132,7 @@ export default function HomePage() {
                     {/* Clean Upright Classical Role Heading */}
                     <div className="mt-5 flex items-center gap-3.5 md:min-h-[82px]">
                       <span
-                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover/card:scale-105 ${iconClass}`}
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${iconClass}`}
                       >
                         <Icon className="h-6 w-6" aria-hidden="true" />
                       </span>
@@ -1169,7 +1161,7 @@ export default function HomePage() {
                           {dos.map((item) => (
                             <li
                               key={item}
-                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white transition-transform duration-200 hover:translate-x-1"
+                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white"
                             >
                               <Check
                                 className="mt-[4px] h-[16px] w-[16px] shrink-0 stroke-[2.75] text-white"
@@ -1189,7 +1181,7 @@ export default function HomePage() {
                           {donts.map((item) => (
                             <li
                               key={item}
-                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white transition-transform duration-200 hover:translate-x-1"
+                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white"
                             >
                               <X
                                 className="mt-[4px] h-[16px] w-[16px] shrink-0 stroke-[2.75] text-white"
@@ -1204,14 +1196,19 @@ export default function HomePage() {
 
                     {/* Action Button */}
                     <div className="mt-5">
-                      <Link href="/register" className="block w-full">
-                        <Button variant={ctaVariant} className="group w-full">
-                          <span>{ctaLabel}</span>
-                          <ArrowRight
-                            className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
-                            aria-hidden="true"
-                          />
-                        </Button>
+                      <Link
+                        href={ctaHref}
+                        className={`group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0 ${
+                          ctaVariant === 'accent'
+                            ? 'bg-[var(--accent)] hover:bg-[var(--primary)]'
+                            : 'bg-[var(--primary)] hover:bg-[var(--accent)]'
+                        }`}
+                      >
+                        <span>{ctaLabel}</span>
+                        <ArrowRight
+                          className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </article>
@@ -1227,7 +1224,7 @@ export default function HomePage() {
                 <h3 className="ch-font-display text-2xl font-bold leading-tight text-white sm:text-3xl lg:text-[2.15rem]">
                   {bn ? 'কীভাবে শুরু করবেন?' : 'How to get started?'}
                 </h3>
-                <p className="mx-auto mt-2 max-w-xl text-base font-medium leading-relaxed text-[#E2E8F0]">
+                <p className="mx-auto mt-2 max-w-xl text-base font-medium leading-relaxed text-[var(--on-dark-muted)]">
                   {bn
                     ? 'রোগী বা কেয়ারগিভার—দুজনের জন্যই সহজ ৪টি ধাপ'
                     : 'Four easy steps designed for both patients and caregivers'}
@@ -1238,7 +1235,7 @@ export default function HomePage() {
                 {steps.map((s, i) => (
                   <ScrollReveal key={s.num} direction="up" delay={i * 80} className="h-full">
                     <div
-                      className={`flex h-full flex-col items-center rounded-2xl border p-5 text-center transition-transform duration-200 hover:-translate-y-1 sm:p-6 ${s.cardClass}`}
+                      className={`flex h-full flex-col items-center rounded-2xl border p-5 text-center sm:p-6 ${s.cardClass}`}
                     >
                       <span
                         style={{ animationDelay: `${i * 0.6}s` }}
@@ -1265,7 +1262,7 @@ export default function HomePage() {
       <section
         id="privacy"
         ref={privacySectionRef}
-        className="scroll-mt-20 bg-[var(--card)] py-16 sm:py-22"
+        className="scroll-mt-24 bg-[var(--card)] py-10 sm:py-18"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           {/* Header matching Core Features typography (short title + detailed tagline, no eyebrow) */}
@@ -1313,7 +1310,7 @@ export default function HomePage() {
                   >
                     <article
                       style={{ ...cardStyle, animationDelay: animDelay }}
-                      className="ch-privacy-float group relative flex h-full flex-col overflow-hidden rounded-2xl border-[1.5px] border-white/25 p-6 text-white shadow-[0_14px_28px_-16px_rgba(11,18,32,0.4)] transition-[border-color] duration-200 hover:border-white/75"
+                      className="ch-privacy-float relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/25 p-5 text-white sm:p-6"
                     >
                       {/* Continuous subtle diagonal sheen sweep */}
                       <div
@@ -1353,8 +1350,83 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 8: Closing Deep Emerald CTA Band & Mandatory Disclaimer */}
-      <section className="relative overflow-hidden bg-[var(--accent)] py-16 text-white sm:py-24">
+      {/* SECTION 7: Compact 3-Question FAQ Accordion */}
+      <section id="faq" className="scroll-mt-24 border-t border-[var(--border)]/45 bg-[var(--navbar)] py-10 sm:py-14">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="mb-6 text-center sm:mb-8">
+              <h2 className="ch-font-display text-2xl font-bold leading-tight text-[var(--ink)] sm:text-3xl">
+                {bn ? 'সাধারণ কিছু প্রশ্ন' : 'Common Questions'}
+              </h2>
+              <p className="mt-1.5 text-sm font-medium text-[var(--muted)] sm:text-base">
+                {bn
+                  ? 'শুরু করার আগে জরুরি তিনটি বিষয় জেনে নিন'
+                  : 'Three quick answers before you get started'}
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="space-y-3">
+            {(bn
+              ? [
+                  {
+                    q: 'CareHub কি সত্যিই বিনামূল্যে ও বিজ্ঞাপনমুক্ত?',
+                    a: 'হ্যাঁ, CareHub পুরোপুরি বিনামূল্যে ব্যবহার করা যাবে এবং এতে কোনো বিজ্ঞাপন বা গোপন ট্র্যাকার নেই।',
+                  },
+                  {
+                    q: 'ব্রাউজার বন্ধ থাকলে কি ওষুধের অ্যালার্ম বাজবে?',
+                    a: 'না, ব্রাউজার ট্যাব খোলা থাকলে অফলাইন অ্যালার্ম টোন বাজবে। ডোজ বাদ পড়লে অনুমোদিত কেয়ারগিভার ড্যাশবোর্ডে ও অ্যালার্ট সেন্টারে সতর্কবার্তা পাবেন।',
+                  },
+                  {
+                    q: 'বাবা-মায়ের স্মার্টফোন না থাকলে কী করব?',
+                    a: 'কেয়ারগিভার হিসেবে অ্যাকাউন্ট খুলে আপনি নিজেই বাবা-মায়ের প্রোফাইল তৈরি করতে পারবেন এবং দূর থেকে ওষুধ ও রিফিলের হিসাব রাখতে পারবেন।',
+                  },
+                ]
+              : [
+                  {
+                    q: 'Is CareHub really free and ad-free?',
+                    a: 'Yes. CareHub is free to use with zero ads and zero third-party trackers.',
+                  },
+                  {
+                    q: 'Will alarms ring when the browser tab is closed?',
+                    a: 'No—the offline alarm tone plays while the browser tab stays open. If a dose is missed, linked caregivers receive an alert inside the app.',
+                  },
+                  {
+                    q: 'What if my parents do not use a smartphone?',
+                    a: 'Sign up as a caregiver and create their profile directly so you can manage schedules and refills from your own phone.',
+                  },
+                ]
+            ).map(({ q, a }) => (
+              <details
+                key={q}
+                className="group rounded-xl border border-[var(--border)] bg-[var(--card)] transition-colors open:border-[var(--primary)]"
+              >
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-base font-bold text-[var(--ink)] transition-colors hover:text-[var(--primary)] [&::-webkit-details-marker]:hidden">
+                  <span>{q}</span>
+                  <ChevronDown
+                    className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 group-open:text-[var(--primary)]"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="border-t border-[var(--border)]/45 px-4 py-3.5 text-sm leading-relaxed text-[var(--muted)] sm:text-[0.95rem]">
+                  {a}
+                </p>
+              </details>
+            ))}
+          </div>
+
+          <div className="mt-7 text-center">
+            <Link
+              href="/faq"
+              className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-7 py-2.5 text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+            >
+              <span>{bn ? 'আরও প্রশ্ন জানতে এখানে ক্লিক করুন' : 'View more questions'}</span>
+              <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="relative overflow-hidden bg-[var(--accent)] py-12 text-white sm:py-20">
         {/* Subtle dot matrix texture */}
         <div
           aria-hidden="true"
@@ -1402,26 +1474,22 @@ export default function HomePage() {
 
           <ScrollReveal direction="scale" delay={100}>
             <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-              <Link href="/register" className="w-full sm:w-auto">
-                <span className="group relative inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full bg-white px-8 py-3 text-base font-bold text-[var(--accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--tint-emerald)] hover:text-[var(--safe)] focus-visible:outline-[3px] focus-visible:outline-white sm:w-auto">
-                  <span
-                    aria-hidden="true"
-                    className="ch-photo-sheen pointer-events-none absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-[var(--accent)]/15 to-transparent"
-                  />
-                  <span className="relative z-10">
-                    {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Free Account'}
-                  </span>
-                  <ArrowRight
-                    className="relative z-10 h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
-                </span>
+              <Link
+                href="/register"
+                className="group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-8 py-3 text-base font-bold text-[var(--accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto"
+              >
+                <span>{bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Free Account'}</span>
+                <ArrowRight
+                  className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
               </Link>
 
-              <Link href="/login" className="w-full sm:w-auto">
-                <span className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-white/75 bg-white/10 px-8 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/20 focus-visible:outline-[3px] focus-visible:outline-white sm:w-auto">
-                  {bn ? 'আমার অ্যাকাউন্টে লগইন' : 'Login to My Account'}
-                </span>
+              <Link
+                href="/login"
+                className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-white/80 bg-white/10 px-8 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-[var(--accent)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto"
+              >
+                {bn ? 'আমার অ্যাকাউন্টে লগইন' : 'Login to My Account'}
               </Link>
             </div>
           </ScrollReveal>
