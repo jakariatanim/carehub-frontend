@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Modal } from '@/components/ui/modal';
 import { Disclaimer } from '@/components/ui/disclaimer';
+import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { Toast } from '@/components/ui/toast';
 
 interface LinkItem {
@@ -404,53 +405,107 @@ function CaregiverDashboardInner() {
 
   return (
     <div className="space-y-6">
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-[var(--ink)]">
-              <UserCheck className="h-6 w-6 shrink-0 text-[var(--primary)]" />
-              <span>{t(lang, 'cgDashTitle')}</span>
-            </h1>
-            <p className="text-base text-[var(--muted)]">{t(lang, 'cgDashSubtitle')}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="accent"
-              onClick={() => {
-                setCreateError(null);
-                setShowCreateModal(true);
-              }}
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>{bn ? 'নতুন রোগী তৈরি করুন' : 'Assisted-Create Patient'}</span>
-            </Button>
-            <Link href="/settings">
-              <Button variant="secondary">
-                <span>{bn ? 'ইনভাইট কোড যুক্ত করুন' : 'Redeem Invite Code'}</span>
+      <ScrollReveal direction="up">
+        <section className="rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 transition-colors duration-200 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1.5">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold text-[var(--ink)] sm:text-[26px]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)]">
+                  <UserCheck className="h-5 w-5" />
+                </span>
+                <span>{t(lang, 'cgDashTitle')}</span>
+              </h1>
+              <p className="text-base text-[var(--muted)]">{t(lang, 'cgDashSubtitle')}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="accent"
+                onClick={() => {
+                  setCreateError(null);
+                  setShowCreateModal(true);
+                }}
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>{bn ? 'নতুন রোগী তৈরি করুন' : 'Assisted-Create Patient'}</span>
               </Button>
-            </Link>
+              <Link href="/settings">
+                <Button variant="secondary">
+                  <span>{bn ? 'ইনভাইট কোড যুক্ত করুন' : 'Redeem Invite Code'}</span>
+                </Button>
+              </Link>
+            </div>
           </div>
-        </div>
 
-        {/* Dual timezone clock */}
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--ink)]">
-          <Clock className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-          <span>
-            <strong>{bn ? 'আপনার সময়' : 'Your Time'}</strong> ({caregiverTz}):{' '}
-            {formatZoneClock(caregiverTz, lang, nowClock)}
-          </span>
-          {activeLink && (
-            <span className="text-[var(--muted)]">
-              |{' '}
-              <strong className="text-[var(--ink)]">
-                {activeLink.patient.name}
-              </strong>{' '}
-              ({activeLink.patient.timezone}):{' '}
-              {formatZoneClock(activeLink.patient.timezone, lang, nowClock)}
+          {/* Dual timezone clock */}
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] px-3.5 py-2.5 text-sm text-[var(--ink)]">
+            <Clock className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+            <span>
+              <strong>{bn ? 'আপনার সময়' : 'Your Time'}</strong> ({caregiverTz}):{' '}
+              {formatZoneClock(caregiverTz, lang, nowClock)}
             </span>
-          )}
-        </div>
-      </Card>
+            {activeLink && (
+              <span className="text-[var(--muted)]">
+                |{' '}
+                <strong className="text-[var(--ink)]">
+                  {activeLink.patient.name}
+                </strong>{' '}
+                ({activeLink.patient.timezone}):{' '}
+                {formatZoneClock(activeLink.patient.timezone, lang, nowClock)}
+              </span>
+            )}
+          </div>
+        </section>
+      </ScrollReveal>
+
+      {/* Distinct soft-tint KPI summary row */}
+      {!loading && !error && links.length > 0 && (
+        <ScrollReveal direction="up" delay={60}>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
+                <UserCheck className="h-4 w-4 text-[var(--primary)]" />
+                <span>{bn ? 'সংযুক্ত রোগী' : 'Linked Patients'}</span>
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--ink)]">{links.length}</p>
+            </div>
+            <div className="rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--safe)]">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
+                <Wallet className="h-4 w-4 text-[var(--safe)]" />
+                <span>{bn ? 'সম্ভাব্য সাশ্রয়/মাস' : 'Monthly Savings'}</span>
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--safe)]">
+                ৳{(savings?.total_monthly_savings_bdt ?? 0).toFixed(0)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)]">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
+                <Package className="h-4 w-4 text-[var(--primary)]" />
+                <span>{bn ? 'রিফিল বাকি (৭ দিন)' : 'Refills Due (7d)'}</span>
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--ink)]">{refills.length}</p>
+            </div>
+            <div
+              className={`rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 ${
+                patientAlerts.some((a) => a.severity === 'RED')
+                  ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)] hover:border-[var(--danger)]'
+                  : 'border-[var(--tint-amber-border)] bg-[var(--tint-amber)] hover:border-[var(--warn)]'
+              }`}
+            >
+              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
+                <Bell
+                  className={`h-4 w-4 ${
+                    patientAlerts.some((a) => a.severity === 'RED')
+                      ? 'text-[var(--danger)]'
+                      : 'text-[var(--warn)]'
+                  }`}
+                />
+                <span>{bn ? 'না-পড়া অ্যালার্ট' : 'Unread Alerts'}</span>
+              </p>
+              <p className="mt-1 text-2xl font-bold text-[var(--ink)]">{patientAlerts.length}</p>
+            </div>
+          </div>
+        </ScrollReveal>
+      )}
 
       {loading ? (
         <div className="space-y-3">
@@ -481,74 +536,82 @@ function CaregiverDashboardInner() {
       ) : (
         <div className="space-y-6">
           {/* Patient Switcher */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {links.map((link) => {
-              const isSelected = link.patient.id === selectedPatientId;
-              return (
-                <Card
-                  key={link.id}
-                  className={`space-y-3 ${isSelected ? 'border-[var(--primary)]' : ''}`}
-                >
-                  <div className="space-y-1">
-                    <p className="break-words text-[20px] font-bold text-[var(--ink)]">
-                      {link.patient.name}
-                    </p>
-                    <p className="text-sm text-[var(--muted)]">
-                      {link.patient.phone} · {link.permission}
-                      {link.patient.bloodGroup ? ` · ${link.patient.bloodGroup}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant={isSelected ? 'primary' : 'secondary'}
-                      onClick={() => setSelectedPatientId(link.patient.id)}
-                    >
-                      {isSelected ? (bn ? 'নির্বাচিত' : 'Selected') : link.patient.name}
-                    </Button>
-                    <Link href={`/caregiver/patients/${link.patient.id}`}>
-                      <Button variant="accent">
-                        <span>{t(lang, 'viewPatientBtn')}</span>
-                        <ArrowRight className="h-4 w-4" />
+          <ScrollReveal direction="up" delay={100}>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {links.map((link) => {
+                const isSelected = link.patient.id === selectedPatientId;
+                return (
+                  <Card
+                    key={link.id}
+                    className={`group space-y-3 transition-all duration-200 hover:-translate-y-0.5 ${
+                      isSelected
+                        ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)]'
+                        : 'hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p className="break-words text-[20px] font-bold text-[var(--ink)]">
+                        {link.patient.name}
+                      </p>
+                      <p className="text-sm text-[var(--muted)]">
+                        {link.patient.phone} · {link.permission}
+                        {link.patient.bloodGroup ? ` · ${link.patient.bloodGroup}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant={isSelected ? 'primary' : 'secondary'}
+                        onClick={() => setSelectedPatientId(link.patient.id)}
+                      >
+                        {isSelected ? (bn ? 'নির্বাচিত' : 'Selected') : link.patient.name}
                       </Button>
-                    </Link>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                      <Link href={`/caregiver/patients/${link.patient.id}`}>
+                        <Button variant="accent">
+                          <span>{t(lang, 'viewPatientBtn')}</span>
+                          <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </ScrollReveal>
 
           {/* Active patient unread alerts preview */}
           {patientAlerts.length > 0 && (
-            <Card className="space-y-3 border-[var(--warn)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--warn)]">
-                  <Bell className="h-5 w-5" />
-                  <span>
-                    {bn
-                      ? `${activeLink?.patient.name ?? 'রোগী'}-এর সাম্প্রতিক অ্যালার্ট (${patientAlerts.length})`
-                      : `Recent alerts for ${activeLink?.patient.name ?? 'patient'} (${patientAlerts.length})`}
-                  </span>
-                </h2>
-                <Link href="/notifications">
-                  <Button variant="secondary">{bn ? 'সব অ্যালার্ট দেখুন' : 'View All Alerts'}</Button>
-                </Link>
-              </div>
-              <div className="space-y-2">
-                {patientAlerts.map((a) => (
-                  <div
-                    key={a.id}
-                    className={`rounded-lg border bg-[var(--navbar)] p-3 text-sm ${
-                      a.severity === 'RED'
-                        ? 'border-[var(--danger)]'
-                        : 'border-[var(--warn)]'
-                    }`}
-                  >
-                    <p className="font-bold text-[var(--ink)]">{bn ? a.title_bn : a.title_en}</p>
-                    <p className="text-[var(--muted)]">{bn ? a.message_bn : a.message_en}</p>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <ScrollReveal direction="up" delay={120}>
+              <section className="space-y-3 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--warn)]">
+                    <Bell className="h-5 w-5" />
+                    <span>
+                      {bn
+                        ? `${activeLink?.patient.name ?? 'রোগী'}-এর সাম্প্রতিক অ্যালার্ট (${patientAlerts.length})`
+                        : `Recent alerts for ${activeLink?.patient.name ?? 'patient'} (${patientAlerts.length})`}
+                    </span>
+                  </h2>
+                  <Link href="/notifications">
+                    <Button variant="secondary">{bn ? 'সব অ্যালার্ট দেখুন' : 'View All Alerts'}</Button>
+                  </Link>
+                </div>
+                <div className="space-y-2">
+                  {patientAlerts.map((a) => (
+                    <div
+                      key={a.id}
+                      className={`rounded-xl border border-l-4 p-3 text-sm transition-all duration-200 hover:-translate-y-0.5 ${
+                        a.severity === 'RED'
+                          ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
+                          : 'border-[var(--border)] border-l-[var(--warn)] bg-[var(--card)]'
+                      }`}
+                    >
+                      <p className="font-bold text-[var(--ink)]">{bn ? a.title_bn : a.title_en}</p>
+                      <p className="text-[var(--muted)]">{bn ? a.message_bn : a.message_en}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </ScrollReveal>
           )}
 
           {detailLoading ? (
@@ -557,161 +620,163 @@ function CaregiverDashboardInner() {
               <Skeleton className="h-28 w-full" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              {/* Savings Summary */}
-              <Card className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-                      <Wallet className="h-5 w-5 text-[var(--safe)]" />
-                      <span>{t(lang, 'savingsTitle')}</span>
-                    </h2>
-                    <p className="text-sm text-[var(--muted)]">{t(lang, 'totalSavingsLabel')}</p>
+            <ScrollReveal direction="up" delay={150}>
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Savings Summary */}
+                <section className="space-y-4 rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--card)] p-5 transition-colors duration-200">
+                  <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-4">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
+                        <Wallet className="h-5 w-5 text-[var(--safe)]" />
+                        <span>{t(lang, 'savingsTitle')}</span>
+                      </h2>
+                      <p className="text-sm text-[var(--muted)]">{t(lang, 'totalSavingsLabel')}</p>
+                    </div>
+                    <p className="text-2xl font-bold text-[var(--safe)]">
+                      ৳{(savings?.total_monthly_savings_bdt ?? 0).toFixed(2)}
+                      <span className="text-sm font-medium text-[var(--muted)]">
+                        {t(lang, 'perMonth')}
+                      </span>
+                    </p>
                   </div>
-                  <p className="text-2xl font-bold text-[var(--safe)]">
-                    ৳{(savings?.total_monthly_savings_bdt ?? 0).toFixed(2)}
-                    <span className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'perMonth')}
-                    </span>
-                  </p>
-                </div>
 
-                {savings?.excluded_nti.map((nti) => (
-                  <div
-                    key={nti.schedule_id}
-                    className="flex items-start gap-2 rounded-lg border border-[var(--warn)] bg-[var(--navbar)] p-3 text-sm text-[var(--warn)]"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      <strong>{nti.name_en}:</strong>{' '}
-                      {bn ? nti.warning_bn : nti.warning_en}
-                    </span>
-                  </div>
-                ))}
+                  {savings?.excluded_nti.map((nti) => (
+                    <div
+                      key={nti.schedule_id}
+                      className="flex items-start gap-2 rounded-xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-3 text-sm text-[var(--warn)]"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        <strong>{nti.name_en}:</strong>{' '}
+                        {bn ? nti.warning_bn : nti.warning_en}
+                      </span>
+                    </div>
+                  ))}
 
-                {!savings || savings.items.length === 0 ? (
-                  <EmptyState message={t(lang, 'noSavingsMsg')} />
-                ) : (
-                  <div className="space-y-3">
-                    {savings.items.map((item) => (
-                      <div
-                        key={item.schedule_id}
-                        className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
-                      >
-                        <p className="text-base font-bold text-[var(--ink)]">
-                          {item.current_brand.name_en} → {item.suggested_brand.name_en}
-                        </p>
-                        <p className="text-sm text-[var(--muted)]">
-                          ৳{item.current_brand.unit_price.toFixed(2)} → ৳
-                          {item.suggested_brand.unit_price.toFixed(2)} ·{' '}
-                          <span className="font-semibold text-[var(--safe)]">
-                            ৳{item.monthly_savings_bdt.toFixed(2)}
-                            {t(lang, 'perMonth')}
-                          </span>
-                        </p>
-                        {canWriteSchedule && (
-                          <Button
-                            variant="accent"
-                            onClick={() => {
-                              setSwitchTarget(item);
-                              setNewStock('0');
-                              setConfirmed(false);
-                            }}
-                          >
-                            <Repeat2 className="h-4 w-4" />
-                            <span>{t(lang, 'switchBrandBtn')}</span>
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <Disclaimer
-                  variant="price"
-                  lastVerifiedAt={savings?.items[0]?.current_brand.last_verified_at ?? null}
-                />
-              </Card>
-
-              {/* Refill List (Next 7 days) */}
-              <Card className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-                    <Package className="h-5 w-5 text-[var(--primary)]" />
-                    <span>{t(lang, 'refillTitle')}</span>
-                  </h2>
-                  {refills.length > 0 && (
-                    <Button variant="secondary" onClick={handleCopyRefillList}>
-                      <Copy className="h-4 w-4" />
-                      <span>{bn ? 'তালিকা কপি' : 'Copy List'}</span>
-                    </Button>
-                  )}
-                </div>
-
-                {refills.length === 0 ? (
-                  <EmptyState message={t(lang, 'noRefillNeeded')} />
-                ) : (
-                  <div className="space-y-3">
-                    {refills.map((item) => (
-                      <div
-                        key={item.schedule_id}
-                        className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="break-words text-base font-bold text-[var(--ink)]">
-                              {bn ? item.medicine_name_bn : item.medicine_name_en}
-                            </p>
-                            <p className="text-sm text-[var(--muted)]">
-                              {item.stock_count} {item.dosage_unit} · {item.remaining_days}{' '}
-                              {t(lang, 'daysLeftLabel')}
-                            </p>
-                          </div>
-                          {item.estimated_cost_bdt !== null && (
-                            <p className="text-base font-bold text-[var(--ink)]">
-                              ৳{item.estimated_cost_bdt.toFixed(2)}
-                            </p>
+                  {!savings || savings.items.length === 0 ? (
+                    <EmptyState message={t(lang, 'noSavingsMsg')} />
+                  ) : (
+                    <div className="space-y-3">
+                      {savings.items.map((item) => (
+                        <div
+                          key={item.schedule_id}
+                          className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-emerald-border)]"
+                        >
+                          <p className="text-base font-bold text-[var(--ink)]">
+                            {item.current_brand.name_en} → {item.suggested_brand.name_en}
+                          </p>
+                          <p className="text-sm text-[var(--muted)]">
+                            ৳{item.current_brand.unit_price.toFixed(2)} → ৳
+                            {item.suggested_brand.unit_price.toFixed(2)} ·{' '}
+                            <span className="font-semibold text-[var(--safe)]">
+                              ৳{item.monthly_savings_bdt.toFixed(2)}
+                              {t(lang, 'perMonth')}
+                            </span>
+                          </p>
+                          {canWriteSchedule && (
+                            <Button
+                              variant="accent"
+                              onClick={() => {
+                                setSwitchTarget(item);
+                                setNewStock('0');
+                                setConfirmed(false);
+                              }}
+                            >
+                              <Repeat2 className="h-4 w-4" />
+                              <span>{t(lang, 'switchBrandBtn')}</span>
+                            </Button>
                           )}
                         </div>
+                      ))}
+                    </div>
+                  )}
 
-                        {canWriteSchedule && (
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                            <div className="min-w-0 flex-1">
-                              <Input
-                                id={`restock-${item.schedule_id}`}
-                                type="number"
-                                min={1}
-                                label={t(lang, 'addStockPrompt')}
-                                value={
-                                  restockDrafts[item.schedule_id] ??
-                                  String(Math.max(1, item.suggested_buy_qty))
-                                }
-                                onChange={(e) =>
-                                  setRestockDrafts((prev) => ({
-                                    ...prev,
-                                    [item.schedule_id]: e.target.value,
-                                  }))
-                                }
-                              />
-                            </div>
-                            <Button
-                              variant="primary"
-                              disabled={submitting}
-                              onClick={() => void handleRestock(item)}
-                            >
-                              <RefreshCw className="h-4 w-4" />
-                              <span>{t(lang, 'restockBtn')}</span>
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                  <Disclaimer
+                    variant="price"
+                    lastVerifiedAt={savings?.items[0]?.current_brand.last_verified_at ?? null}
+                  />
+                </section>
+
+                {/* Refill List (Next 7 days) */}
+                <section className="space-y-4 rounded-2xl border border-[var(--tint-teal-border)] bg-[var(--card)] p-5 transition-colors duration-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-4">
+                    <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
+                      <Package className="h-5 w-5 text-[var(--primary)]" />
+                      <span>{t(lang, 'refillTitle')}</span>
+                    </h2>
+                    {refills.length > 0 && (
+                      <Button variant="secondary" onClick={handleCopyRefillList}>
+                        <Copy className="h-4 w-4" />
+                        <span>{bn ? 'তালিকা কপি' : 'Copy List'}</span>
+                      </Button>
+                    )}
                   </div>
-                )}
 
-                <Disclaimer variant="card" />
-              </Card>
-            </div>
+                  {refills.length === 0 ? (
+                    <EmptyState message={t(lang, 'noRefillNeeded')} />
+                  ) : (
+                    <div className="space-y-3">
+                      {refills.map((item) => (
+                        <div
+                          key={item.schedule_id}
+                          className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-teal-border)]"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="break-words text-base font-bold text-[var(--ink)]">
+                                {bn ? item.medicine_name_bn : item.medicine_name_en}
+                              </p>
+                              <p className="text-sm text-[var(--muted)]">
+                                {item.stock_count} {item.dosage_unit} · {item.remaining_days}{' '}
+                                {t(lang, 'daysLeftLabel')}
+                              </p>
+                            </div>
+                            {item.estimated_cost_bdt !== null && (
+                              <p className="text-base font-bold text-[var(--ink)]">
+                                ৳{item.estimated_cost_bdt.toFixed(2)}
+                              </p>
+                            )}
+                          </div>
+
+                          {canWriteSchedule && (
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                              <div className="min-w-0 flex-1">
+                                <Input
+                                  id={`restock-${item.schedule_id}`}
+                                  type="number"
+                                  min={1}
+                                  label={t(lang, 'addStockPrompt')}
+                                  value={
+                                    restockDrafts[item.schedule_id] ??
+                                    String(Math.max(1, item.suggested_buy_qty))
+                                  }
+                                  onChange={(e) =>
+                                    setRestockDrafts((prev) => ({
+                                      ...prev,
+                                      [item.schedule_id]: e.target.value,
+                                    }))
+                                  }
+                                />
+                              </div>
+                              <Button
+                                variant="primary"
+                                disabled={submitting}
+                                onClick={() => void handleRestock(item)}
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                                <span>{t(lang, 'restockBtn')}</span>
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <Disclaimer variant="card" />
+                </section>
+              </div>
+            </ScrollReveal>
           )}
         </div>
       )}
