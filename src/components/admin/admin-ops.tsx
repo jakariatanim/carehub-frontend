@@ -4,11 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  AlertTriangle,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
-  Database,
-  FlaskConical,
   LayoutGrid,
   Lock,
   RefreshCw,
@@ -20,11 +18,8 @@ import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Toast } from '@/components/ui/toast';
-import { Disclaimer } from '@/components/ui/disclaimer';
-import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 interface OverviewData {
   users: { total: number; active_patients: number; active_caregivers: number; active_admins: number };
@@ -47,6 +42,12 @@ interface DataQualityData {
   generics_without_brands_count: number;
 }
 
+interface UserSummaryItem {
+  id: string;
+  is_active: boolean;
+  locked_until: string | null;
+}
+
 interface JobItem {
   id: string;
   trigger: string;
@@ -67,20 +68,131 @@ interface AuditItem {
   created_at: string;
 }
 
-interface GenericOption {
-  id: string;
-  name_en: string;
-  name_bn: string;
+function fmtNum(val: number, bn: boolean): string {
+  try {
+    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
+  } catch {
+    return String(val);
+  }
 }
 
-interface SimMatch {
-  id: string;
-  generic_a: { name_en: string };
-  generic_b: { name_en: string };
-  severity: 'RED' | 'YELLOW';
-  warning_bn: string;
-  warning_en: string | null;
-  review_status: 'draft' | 'verified';
+function fmtBdt(val: number, bn: boolean): string {
+  try {
+    return `৳${new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(val)}`;
+  } catch {
+    return `৳${val}`;
+  }
+}
+
+function fmtHeartbeat(age: number | null | undefined, bn: boolean): string {
+  if (age === null || age === undefined) return bn ? 'তথ্য নেই' : 'No data';
+  if (age < 60) return bn ? `${fmtNum(age, bn)} সেকেন্ড আগে` : `${fmtNum(age, bn)}s ago`;
+  const mins = Math.round(age / 60);
+  if (mins < 60) return bn ? `${fmtNum(mins, bn)} মিনিট আগে` : `${fmtNum(mins, bn)}m ago`;
+  const hrs = Math.round(mins / 60);
+  return bn ? `${fmtNum(hrs, bn)} ঘণ্টা আগে` : `${fmtNum(hrs, bn)}h ago`;
+}
+
+function fmtJobTrigger(trigger: string, bn: boolean): string {
+  const map: Record<string, [string, string]> = {
+    schedule_created: ['নতুন শিডিউল তৈরি', 'Schedule created'],
+    schedule_updated: ['শিডিউল পরিবর্তন', 'Schedule updated'],
+    schedule_deleted: ['শিডিউল মুছে ফেলা', 'Schedule deleted'],
+    brand_switched: ['ব্র্যান্ড পরিবর্তন', 'Brand switched'],
+    rule_updated: ['ইন্টারঅ্যাকশন রুল আপডেট', 'Interaction rule updated'],
+    manual_retry: ['পুনরায় চেষ্টা', 'Manual retry'],
+  };
+  const found = map[trigger];
+  if (found) return bn ? found[0] : found[1];
+  return trigger.replace(/_/g, ' ');
+}
+
+function fmtAuditAction(action: string, bn: boolean): string {
+  const map: Record<string, [string, string]> = {
+    GENERIC_CREATED: ['নতুন জেনেরিক যোগ', 'Generic created'],
+    GENERIC_UPDATED: ['জেনেরিক আপডেট', 'Generic updated'],
+    BRAND_CREATED: ['নতুন ব্র্যান্ড যোগ', 'Brand created'],
+    BRAND_UPDATED: ['ব্র্যান্ড আপডেট', 'Brand updated'],
+    INTERACTION_CREATED: ['ইন্টারঅ্যাকশন রুল তৈরি', 'Interaction rule created'],
+    INTERACTION_UPDATED: ['ইন্টারঅ্যাকশন রুল আপডেট', 'Interaction rule updated'],
+    INTERACTION_DELETED: ['ইন্টারঅ্যাকশন রুল মুছে ফেলা', 'Interaction rule deleted'],
+    USER_STATUS_UPDATED: ['ইউজার অবস্থা পরিবর্তন', 'User status updated'],
+    USER_UNLOCKED: ['ইউজার আনলক', 'User unlocked'],
+    USER_PASSWORD_RESET: ['পাসওয়ার্ড রিসেট', 'Password reset'],
+    JOB_RETRIED: ['জব রিট্রাই', 'Job retried'],
+    JOBS_BULK_RETRIED: ['ব্যর্থ জবগুলো রিট্রাই', 'Failed jobs retried'],
+  };
+  const found = map[action];
+  if (found) return bn ? found[0] : found[1];
+  return action.replace(/_/g, ' ').toLowerCase();
+}
+
+function fmtRole(role: string, bn: boolean): string {
+  if (role === 'ADMIN') return bn ? 'অ্যাডমিন' : 'Admin';
+  if (role === 'CAREGIVER') return bn ? 'কেয়ারগিভার' : 'Caregiver';
+  if (role === 'PATIENT') return bn ? 'রোগী' : 'Patient';
+  return role;
+}
+
+function fmtDiffItems(diff: Record<string, unknown>, bn: boolean): string[] {
+  const labels: Record<string, [string, string]> = {
+    name_en: ['নাম', 'Name'],
+    name_bn: ['বাংলা নাম', 'Bangla name'],
+    company: ['কোম্পানি', 'Company'],
+    unit_price: ['দাম', 'Price'],
+    is_nti: ['NTI', 'NTI'],
+    is_active: ['সক্রিয়', 'Active'],
+    review_status: ['অবস্থা', 'Status'],
+    severity: ['ঝুঁকি', 'Severity'],
+    pill_color: ['পিলের রঙ', 'Pill color'],
+    pill_shape: ['পিলের আকৃতি', 'Pill shape'],
+    last_verified_at: ['যাচাই সময়', 'Verified at'],
+    retried_count: ['রিট্রাই সংখ্যা', 'Retried'],
+    failed_login_count: ['ব্যর্থ চেষ্টা', 'Failed logins'],
+  };
+
+  return Object.entries(diff)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .slice(0, 6)
+    .map(([key, value]) => {
+      const label = labels[key] ? (bn ? labels[key][0] : labels[key][1]) : key.replace(/_/g, ' ');
+      let formatted: string;
+      if (typeof value === 'boolean') {
+        formatted = value ? (bn ? 'হ্যাঁ' : 'Yes') : bn ? 'না' : 'No';
+      } else if (key === 'unit_price' && typeof value === 'number') {
+        formatted = fmtBdt(value, bn);
+      } else if (key === 'review_status') {
+        formatted =
+          value === 'verified'
+            ? bn
+              ? 'যাচাইকৃত'
+              : 'Verified'
+            : bn
+              ? 'ড্রাফট'
+              : 'Draft';
+      } else if (key === 'severity') {
+        formatted =
+          value === 'RED'
+            ? bn
+              ? 'লাল (গুরুতর)'
+              : 'Red'
+            : bn
+              ? 'হলুদ (সতর্কতা)'
+              : 'Yellow';
+      } else if (typeof value === 'number') {
+        formatted = fmtNum(value, bn);
+      } else if (typeof value === 'string' && key === 'last_verified_at') {
+        formatted = value.slice(0, 10);
+      } else if (typeof value === 'string') {
+        formatted = value.length > 48 ? `${value.slice(0, 48)}...` : value;
+      } else {
+        formatted = String(value);
+      }
+      return `${label}: ${formatted}`;
+    });
 }
 
 function AdminOpsInner() {
@@ -90,20 +202,23 @@ function AdminOpsInner() {
   langRef.current = lang;
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'danger' } | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [dq, setDq] = useState<DataQualityData | null>(null);
+  const [lockedUsersCount, setLockedUsersCount] = useState(0);
+  const [inactiveUsersCount, setInactiveUsersCount] = useState(0);
   const [jobs, setJobs] = useState<JobItem[]>([]);
-  const [jobFilter, setJobFilter] = useState<'all' | 'pending' | 'processing' | 'done' | 'failed'>('all');
+  const [jobFilter, setJobFilter] = useState<'all' | 'pending' | 'processing' | 'done' | 'failed'>(
+    'all',
+  );
+  const [showJobsPanel, setShowJobsPanel] = useState(false);
+  const [showAllJobs, setShowAllJobs] = useState(false);
   const [audits, setAudits] = useState<AuditItem[]>([]);
-  const [generics, setGenerics] = useState<GenericOption[]>([]);
-  const [busy, setBusy] = useState(false);
-
-  // Simulator state
-  const [selectedGenIds, setSelectedGenIds] = useState<string[]>([]);
-  const [simResults, setSimResults] = useState<SimMatch[] | null>(null);
+  const [showAllAudits, setShowAllAudits] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -111,467 +226,533 @@ function AdminOpsInner() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const loadAll = useCallback(async () => {
-    if (!user || user.role !== 'ADMIN' || user.mustChangePassword) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const [ovRes, dqRes, jobsRes, auditRes, genRes] = await Promise.all([
-        apiFetch<{ success: true; data: OverviewData }>('/api/v1/admin/overview'),
-        apiFetch<{ success: true; data: DataQualityData }>('/api/v1/admin/data-quality'),
-        apiFetch<{ success: true; data: { items: JobItem[] } }>('/api/v1/admin/jobs'),
-        apiFetch<{ success: true; data: { items: AuditItem[] } }>('/api/v1/admin/audit-logs'),
-        apiFetch<{ success: true; data: { items: GenericOption[] } }>('/api/v1/admin/generics'),
-      ]);
-      setOverview(ovRes.data);
-      setDq(dqRes.data);
-      setJobs(jobsRes.data.items);
-      setAudits(auditRes.data.items);
-      setGenerics(genRes.data.items);
-    } catch (err) {
-      const l = langRef.current;
-      setError(
-        err instanceof ApiError
-          ? l === 'bn'
-            ? err.messageBn
-            : err.messageEn
-          : t(l, 'errorGeneric'),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+  const userId = user?.id ?? null;
+  const userRole = user?.role ?? null;
+  const userMustChangePw = Boolean(user?.mustChangePassword);
+
+  const showApiError = useCallback((err: unknown) => {
+    const l = langRef.current;
+    const msg =
+      err instanceof ApiError
+        ? l === 'bn'
+          ? err.messageBn
+          : err.messageEn
+        : t(l, 'errorGeneric');
+    setToast({ message: msg, tone: 'danger' });
+  }, []);
+
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!userId || userRole !== 'ADMIN' || userMustChangePw) {
+        setLoading(false);
+        return;
+      }
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+
+      try {
+        const [ovRes, dqRes, usersRes, jobsRes, auditRes] = await Promise.all([
+          apiFetch<{ success: true; data: OverviewData }>('/api/v1/admin/overview', {
+            signal: controller.signal,
+          }),
+          apiFetch<{ success: true; data: DataQualityData }>('/api/v1/admin/data-quality', {
+            signal: controller.signal,
+          }),
+          apiFetch<{ success: true; data: { items: UserSummaryItem[] } }>('/api/v1/admin/users', {
+            signal: controller.signal,
+          }),
+          apiFetch<{ success: true; data: { items: JobItem[] } }>('/api/v1/admin/jobs', {
+            signal: controller.signal,
+          }),
+          apiFetch<{ success: true; data: { items: AuditItem[] } }>('/api/v1/admin/audit-logs', {
+            signal: controller.signal,
+          }),
+        ]);
+        const nowMs = Date.now();
+        const locked = usersRes.data.items.filter(
+          (u) => u.locked_until !== null && new Date(u.locked_until).getTime() > nowMs,
+        ).length;
+        const inactive = usersRes.data.items.filter((u) => !u.is_active).length;
+
+        setOverview(ovRes.data);
+        setDq(dqRes.data);
+        setLockedUsersCount(locked);
+        setInactiveUsersCount(inactive);
+        setJobs(jobsRes.data.items);
+        setAudits(auditRes.data.items);
+        if (!silent && ovRes.data.jobs.failed > 0) {
+          setShowJobsPanel(true);
+          setJobFilter('failed');
+        }
+      } catch (err) {
+        const l = langRef.current;
+        const msg =
+          err instanceof DOMException && err.name === 'AbortError'
+            ? l === 'bn'
+              ? 'সার্ভার থেকে সাড়া পেতে বেশি সময় লাগছে। আবার চেষ্টা করুন।'
+              : 'Request timed out. Please try again.'
+            : err instanceof ApiError
+              ? l === 'bn'
+                ? err.messageBn
+                : err.messageEn
+              : t(l, 'errorGeneric');
+        if (silent) setToast({ message: msg, tone: 'danger' });
+        else setError(msg);
+      } finally {
+        window.clearTimeout(timer);
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [userId, userRole, userMustChangePw],
+  );
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   const handleRetryJob = async (id: string) => {
-    setBusy(true);
+    if (busyKey) return;
+    setBusyKey(`job:${id}`);
     try {
       await apiFetch(`/api/v1/admin/jobs/${id}/retry`, { method: 'POST' });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
-    } catch {
-      setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
+      void loadAll(true);
+    } catch (err) {
+      showApiError(err);
     } finally {
-      setBusy(false);
+      setBusyKey(null);
     }
   };
 
   const handleRetryAllFailed = async () => {
-    setBusy(true);
+    if (busyKey) return;
+    setBusyKey('retry-all');
     try {
       await apiFetch('/api/v1/admin/jobs/retry-failed', { method: 'POST' });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
-    } catch {
-      setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
+      void loadAll(true);
+    } catch (err) {
+      showApiError(err);
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleGenericSelection = (id: string) => {
-    setSelectedGenIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const handleSimulate = async () => {
-    if (selectedGenIds.length < 2) return;
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ success: true; data: { matches: SimMatch[] } }>(
-        '/api/v1/admin/interactions/simulate',
-        { method: 'POST', body: JSON.stringify({ generic_ids: selectedGenIds }) },
-      );
-      setSimResults(res.data.matches);
-    } catch {
-      setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
-    } finally {
-      setBusy(false);
+      setBusyKey(null);
     }
   };
 
   const filteredJobs = jobFilter === 'all' ? jobs : jobs.filter((j) => j.status === jobFilter);
+  const visibleJobs = showAllJobs ? filteredJobs : filteredJobs.slice(0, 8);
+  const visibleAudits = showAllAudits ? audits : audits.slice(0, 5);
+
+  const failedJobsCount = overview?.jobs.failed ?? 0;
   const heartbeatAge = overview?.worker_heartbeat_age_seconds;
-  const heartbeatHealthy = heartbeatAge !== null && heartbeatAge !== undefined && heartbeatAge < 300;
+  const heartbeatHealthy =
+    heartbeatAge !== null && heartbeatAge !== undefined && heartbeatAge < 300;
+  const heartbeatMissing = heartbeatAge === null || heartbeatAge === undefined;
+
+  const jobStatusLabel = (st: JobItem['status'] | 'all') => {
+    if (st === 'all') return t(lang, 'allFilterLabel');
+    if (st === 'pending') return t(lang, 'jobPending');
+    if (st === 'processing') return t(lang, 'jobProcessing');
+    if (st === 'done') return t(lang, 'jobDone');
+    return t(lang, 'jobFailed');
+  };
+
+  const softCard =
+    'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
 
   return (
     <div className="space-y-6">
-      <ScrollReveal>
-        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] shadow-sm">
-                <Shield className="h-6 w-6" />
+      {/* Slim, clean CareHub-matched hero band */}
+      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-6 sm:px-8 sm:py-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+                <Shield className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <div className="space-y-1">
-                <h1 className="text-2xl font-bold text-[var(--ink)]">
-                  {t(lang, 'adminOpsTitle')}
-                </h1>
-                <p className="text-base text-[var(--muted)]">{t(lang, 'adminOpsSubtitle')}</p>
-              </div>
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+                {t(lang, 'roleAdmin')}
+              </span>
             </div>
-            <Link href="/admin/catalog" className="group">
-              <Button
-                variant="accent"
-                className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <LayoutGrid className="h-4 w-4 transition-transform duration-200 group-hover:scale-105" />
-                <span>{t(lang, 'openCatalogBtn')}</span>
-              </Button>
+            <div className="space-y-1">
+              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
+                {t(lang, 'adminOpsTitle')}
+              </h1>
+              <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] sm:text-sm">
+                <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span>{t(lang, 'catalogPrivacyNote')}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={loading || refreshing}
+              onClick={() => void loadAll(true)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)] disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-4 w-4 text-[var(--primary)] ${refreshing ? 'animate-spin' : ''}`}
+                strokeWidth={1.75}
+              />
+              <span>{t(lang, 'refreshBtn')}</span>
+            </button>
+            <Link
+              href="/admin/catalog"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+            >
+              <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />
+              <span>{t(lang, 'openCatalogBtn')}</span>
             </Link>
           </div>
-          <p className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm font-medium text-[var(--muted)]">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
-            <span>{t(lang, 'catalogPrivacyNote')}</span>
-          </p>
-        </section>
-      </ScrollReveal>
+        </div>
+
+        {/* 4 action-first clickable jewel KPI tiles */}
+        {!loading && !error && overview && (
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Link
+              href="/admin/catalog?tab=users"
+              className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+            >
+              <p className="text-xs font-medium text-white/80">{t(lang, 'kpiUsersLabel')}</p>
+              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+                {fmtNum(overview.users.total, bn)}
+              </p>
+              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+                {t(lang, 'rolePatient')} {fmtNum(overview.users.active_patients, bn)} ·{' '}
+                {t(lang, 'roleCaregiver')} {fmtNum(overview.users.active_caregivers, bn)}
+              </p>
+            </Link>
+
+            <Link
+              href={
+                lockedUsersCount > 0
+                  ? '/admin/catalog?tab=users&filter=locked'
+                  : inactiveUsersCount > 0
+                    ? '/admin/catalog?tab=users&filter=inactive'
+                    : '/admin/catalog?tab=users'
+              }
+              className={`rounded-2xl px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90 ${
+                lockedUsersCount > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-emerald)]'
+              }`}
+            >
+              <p className="text-xs font-medium text-white/80">
+                {bn ? 'লকড অ্যাকাউন্ট' : 'Locked accounts'}
+              </p>
+              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+                {fmtNum(lockedUsersCount, bn)}
+              </p>
+              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+                {t(lang, 'inactiveBadge')}: {fmtNum(inactiveUsersCount, bn)}
+              </p>
+            </Link>
+
+            <Link
+              href="/admin/catalog?tab=brands&filter=draft"
+              className="rounded-2xl bg-[var(--jewel-amber)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+            >
+              <p className="text-xs font-medium text-white/80">
+                {bn ? 'যাচাই বাকি ব্র্যান্ড' : 'Unverified brands'}
+              </p>
+              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+                {fmtNum(dq?.unverified_brands_count ?? 0, bn)}
+              </p>
+              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+                {bn ? 'মোট ব্র্যান্ড' : 'Total brands'}: {fmtNum(overview.catalog.brands, bn)}
+              </p>
+            </Link>
+
+            <Link
+              href="/admin/catalog?tab=interactions&filter=draft"
+              className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+            >
+              <p className="text-xs font-medium text-white/80">{t(lang, 'dqDraftRules')}</p>
+              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+                {fmtNum(dq?.draft_interactions_count ?? 0, bn)}
+              </p>
+              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+                {t(lang, 'verifiedBadge')}: {fmtNum(overview.catalog.verified_interactions, bn)}
+              </p>
+            </Link>
+          </div>
+        )}
+      </section>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div
-              key={i}
-              className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm"
-            >
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-8 w-2/3" />
-            </div>
-          ))}
+        <div className="space-y-4">
+          <Skeleton className="h-16 w-full rounded-3xl" />
+          <Skeleton className="h-52 w-full rounded-3xl" />
         </div>
       ) : error ? (
         <ErrorState message={error} retryLabel={t(lang, 'retry')} onRetry={() => void loadAll()} />
       ) : (
         <div className="space-y-6">
-          {/* 6 Privacy-safe KPI cards per spec */}
-          <ScrollReveal delay={40}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiUsersLabel')}</p>
-                <p className="text-2xl font-bold text-[var(--ink)]">{overview?.users.total ?? 0}</p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  P: {overview?.users.active_patients ?? 0} · C:{' '}
-                  {overview?.users.active_caregivers ?? 0} · A: {overview?.users.active_admins ?? 0}
-                </p>
-              </div>
-              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <p className="text-sm font-semibold text-[var(--muted)]">
-                  {bn ? 'সক্রিয় রোগী ও কেয়ারগিভার' : 'Active Patients & Caregivers'}
-                </p>
-                <p className="text-2xl font-bold text-[var(--ink)]">
-                  {(overview?.users.active_patients ?? 0) + (overview?.users.active_caregivers ?? 0)}
-                </p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  {bn ? 'রোগী:' : 'Patients:'} {overview?.users.active_patients ?? 0} ·{' '}
-                  {bn ? 'কেয়ারগিভার:' : 'Caregivers:'} {overview?.users.active_caregivers ?? 0}
-                </p>
-              </div>
-              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiBrandsLabel')}</p>
-                <p className="text-2xl font-bold text-[var(--ink)]">
-                  {overview?.catalog.brands ?? 0} / {overview?.catalog.generics ?? 0}
-                </p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  {bn ? 'সক্রিয় ক্যাটালগ সংখ্যা' : 'Total catalog entries'}
-                </p>
-              </div>
-              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-                <p className="text-sm font-semibold text-[var(--muted)]">
-                  {bn ? 'যাচাইকৃত ব্র্যান্ড দাম' : 'Verified Brand Prices'}
-                </p>
-                <p className="text-2xl font-bold text-[var(--ink)]">
-                  {overview?.catalog.verified_brands ?? 0} / {overview?.catalog.brands ?? 0}
-                </p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  {bn ? 'বাকি ডেমো দাম:' : 'Unverified demo:'}{' '}
-                  {dq?.unverified_brands_count ?? 0}
-                </p>
-              </div>
-              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--card)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md">
-                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiRulesLabel')}</p>
-                <p className="text-2xl font-bold text-[var(--ink)]">
-                  {overview?.catalog.interactions ?? 0}
-                </p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  draft: {overview?.catalog.draft_interactions ?? 0} · verified:{' '}
-                  {overview?.catalog.verified_interactions ?? 0}
-                </p>
-              </div>
-              <div
-                className={`space-y-1.5 rounded-2xl border p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                  heartbeatHealthy
-                    ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)]'
-                    : 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)]'
-                }`}
-              >
-                <p className="text-sm font-semibold text-[var(--muted)]">
-                  {t(lang, 'kpiHeartbeatLabel')}
-                </p>
-                <p
-                  className={`flex items-center gap-2 text-2xl font-bold ${
-                    heartbeatHealthy ? 'text-[var(--safe)]' : 'text-[var(--danger)]'
-                  }`}
-                >
-                  <Activity className="h-5 w-5" />
+          {/* Compact 1-line System Health Bar (expands Jobs Queue only when needed) */}
+          <section className={softCard}>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink)]">
+                  <span
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                      heartbeatMissing
+                        ? 'bg-[var(--muted)]'
+                        : heartbeatHealthy
+                          ? 'bg-[var(--safe)]'
+                          : 'bg-[var(--danger)]'
+                    }`}
+                  />
                   <span>
-                    {heartbeatAge !== null && heartbeatAge !== undefined
-                      ? `${heartbeatAge}s`
-                      : 'N/A'}
+                    {bn ? 'ওয়ার্কার:' : 'Worker:'}{' '}
+                    {heartbeatMissing
+                      ? t(lang, 'noHeartbeatLabel')
+                      : heartbeatHealthy
+                        ? t(lang, 'healthyLabel')
+                        : t(lang, 'delayedLabel')}
                   </span>
-                </p>
-                <p className="text-xs font-medium text-[var(--muted)]">
-                  {bn ? 'পেন্ডিং/ব্যর্থ জব:' : 'Pending/Failed jobs:'}{' '}
-                  {overview?.jobs.pending ?? 0} / {overview?.jobs.failed ?? 0}
-                </p>
+                </span>
+                <span className="text-xs text-[var(--muted)] tabular-nums">
+                  {fmtHeartbeat(heartbeatAge, bn)}
+                </span>
+                <span className="text-xs font-semibold tabular-nums">
+                  <span
+                    className={
+                      failedJobsCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--muted)]'
+                    }
+                  >
+                    {t(lang, 'jobFailed')}: {fmtNum(failedJobsCount, bn)}
+                  </span>
+                </span>
+                {(dq?.generics_without_brands_count ?? 0) > 0 && (
+                  <Link
+                    href="/admin/catalog?tab=generics&filter=empty"
+                    className="text-xs font-medium text-[var(--primary)] underline underline-offset-4 hover:opacity-80"
+                  >
+                    {t(lang, 'dqEmptyGenerics')}: {fmtNum(dq?.generics_without_brands_count ?? 0, bn)}
+                  </Link>
+                )}
+                {(dq?.brands_missing_pill_info_count ?? 0) > 0 && (
+                  <Link
+                    href="/admin/catalog?tab=brands&filter=missing-pill"
+                    className="text-xs font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                  >
+                    {t(lang, 'dqMissingPill')}: {fmtNum(dq?.brands_missing_pill_info_count ?? 0, bn)}
+                  </Link>
+                )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowJobsPanel((v) => !v)}
+                aria-expanded={showJobsPanel}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+              >
+                <Activity className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
+                <span>{showJobsPanel ? (bn ? 'জব কিউ লুকান' : 'Hide jobs') : t(lang, 'jobsTitle')}</span>
+                {showJobsPanel ? (
+                  <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+              </button>
             </div>
-          </ScrollReveal>
 
-          {/* Data Quality + Simulator */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <ScrollReveal delay={60}>
-              <section className="h-full space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] text-[var(--primary)]">
-                    <Database className="h-5 w-5" />
-                  </span>
-                  <span>{t(lang, 'dqTitle')}</span>
-                </h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
-                    <p className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'dqUnverifiedBrands')}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-[var(--warn)]">
-                      {dq?.unverified_brands_count ?? 0}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
-                    <p className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'dqDraftRules')}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-[var(--danger)]">
-                      {dq?.draft_interactions_count ?? 0}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
-                    <p className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'dqMissingPill')}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-[var(--ink)]">
-                      {dq?.brands_missing_pill_info_count ?? 0}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
-                    <p className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'dqEmptyGenerics')}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-[var(--ink)]">
-                      {dq?.generics_without_brands_count ?? 0}
-                    </p>
-                  </div>
-                </div>
-              </section>
-            </ScrollReveal>
-
-            <ScrollReveal delay={100}>
-              <section className="h-full space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--card)] p-5 shadow-sm">
-                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]">
-                    <FlaskConical className="h-5 w-5" />
-                  </span>
-                  <span>{t(lang, 'simTitle')}</span>
-                </h2>
-                <p className="text-sm text-[var(--muted)]">{t(lang, 'simDesc')}</p>
-                <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3">
-                  {generics.map((g) => {
-                    const selected = selectedGenIds.includes(g.id);
-                    return (
+            {showJobsPanel && (
+              <div className="border-t border-[var(--border)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navbar)] px-6 py-3">
+                  <div className="flex flex-wrap gap-2">
+                    {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
                       <button
-                        key={g.id}
+                        key={st}
                         type="button"
-                        onClick={() => toggleGenericSelection(g.id)}
-                        className={`min-h-[40px] rounded-lg border px-3 py-1 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${
-                          selected
-                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm'
-                            : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--tint-indigo-border)] hover:bg-[var(--tint-indigo)]'
+                        onClick={() => {
+                          setJobFilter(st);
+                          setShowAllJobs(false);
+                        }}
+                        className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                          jobFilter === st
+                            ? 'bg-[var(--jewel-indigo)] text-white shadow-sm'
+                            : 'bg-[var(--card)] text-[var(--muted)] shadow-sm hover:text-[var(--ink)]'
                         }`}
                       >
-                        {g.name_en}
+                        {jobStatusLabel(st)}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="min-h-[34px] rounded-full px-3.5 text-xs"
+                    disabled={busyKey !== null || failedJobsCount === 0}
+                    onClick={() => void handleRetryAllFailed()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{t(lang, 'retryFailedBtn')}</span>
+                  </Button>
                 </div>
-                <Button
-                  variant="primary"
-                  disabled={busy || selectedGenIds.length < 2}
-                  onClick={() => void handleSimulate()}
-                  className="transition-all duration-200 hover:-translate-y-0.5"
-                >
-                  {t(lang, 'simRunBtn')} ({selectedGenIds.length})
-                </Button>
-                {simResults !== null &&
-                  (simResults.length === 0 ? (
-                    <div className="rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-3">
-                      <EmptyState message={t(lang, 'simNoMatch')} />
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {simResults.map((m) => (
+
+                {filteredJobs.length === 0 ? (
+                  <p className="px-6 py-6 text-center text-sm text-[var(--muted)]">
+                    {t(lang, 'noJobsMsg')}
+                  </p>
+                ) : (
+                  <>
+                    <div className="divide-y divide-[var(--border)]">
+                      {visibleJobs.map((j) => (
                         <div
-                          key={m.id}
-                          className={`rounded-xl border border-l-4 p-3.5 text-sm shadow-sm ${
-                            m.severity === 'RED'
-                              ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)] text-[var(--danger)]'
-                              : 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)] text-[var(--warn)]'
-                          }`}
+                          key={j.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-sm transition-colors hover:bg-[var(--navbar)]"
                         >
-                          <p className="flex items-center gap-1.5 font-bold">
-                            <AlertTriangle className="h-4 w-4 shrink-0" />
-                            <span>
-                              {m.generic_a.name_en} + {m.generic_b.name_en} ({m.severity} ·{' '}
-                              {m.review_status})
+                          <div className="flex min-w-0 items-start gap-3">
+                            <span
+                              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                                j.status === 'done'
+                                  ? 'bg-[var(--safe)]'
+                                  : j.status === 'failed'
+                                    ? 'bg-[var(--danger)]'
+                                    : 'bg-[var(--warn)]'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[var(--ink)]">
+                                {fmtJobTrigger(j.trigger, bn)}
+                              </p>
+                              <p className="text-xs text-[var(--muted)] tabular-nums">
+                                {t(lang, 'attemptsLabel')}: {fmtNum(j.attempts, bn)}
+                                {j.duration_ms !== null
+                                  ? bn
+                                    ? ` · ${fmtNum(j.duration_ms, bn)} মি.সে.`
+                                    : ` · ${fmtNum(j.duration_ms, bn)} ms`
+                                  : ''}
+                                {' · '}
+                                {new Date(j.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
+                              </p>
+                              {j.last_error && (
+                                <p className="mt-1 text-xs font-medium text-[var(--danger)]">
+                                  {j.last_error}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {j.status === 'failed' ? (
+                            <Button
+                              variant="accent"
+                              className="min-h-[34px] rounded-full px-4 text-xs"
+                              disabled={busyKey !== null}
+                              onClick={() => void handleRetryJob(j.id)}
+                            >
+                              {t(lang, 'retryJobBtn')}
+                            </Button>
+                          ) : (
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                j.status === 'done'
+                                  ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                                  : 'bg-[var(--tint-amber)] text-[var(--warn)]'
+                              }`}
+                            >
+                              {jobStatusLabel(j.status)}
                             </span>
-                          </p>
-                          <p className="mt-1 font-medium text-[var(--ink)]">
-                            {bn ? m.warning_bn : m.warning_en || m.warning_bn}
-                          </p>
+                          )}
                         </div>
                       ))}
                     </div>
-                  ))}
-                <Disclaimer variant="card" />
-              </section>
-            </ScrollReveal>
-          </div>
+                    {filteredJobs.length > 8 && (
+                      <div className="border-t border-[var(--border)] px-6 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllJobs((v) => !v)}
+                          className="cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
+                        >
+                          {showAllJobs
+                            ? bn
+                              ? 'কম দেখুন'
+                              : 'Show less'
+                            : bn
+                              ? `আরও দেখুন (${fmtNum(filteredJobs.length - 8, bn)})`
+                              : `Show more (${fmtNum(filteredJobs.length - 8, bn)})`}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </section>
 
-          {/* Jobs Queue */}
-          <ScrollReveal delay={60}>
-            <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]">
-                    <Activity className="h-5 w-5" />
-                  </span>
-                  <span>{t(lang, 'jobsTitle')}</span>
-                </h2>
-                <Button
-                  variant="secondary"
-                  disabled={busy || (overview?.jobs.failed ?? 0) === 0}
-                  onClick={() => void handleRetryAllFailed()}
-                  className="transition-all duration-200 hover:-translate-y-0.5"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>{t(lang, 'retryFailedBtn')}</span>
-                </Button>
-              </div>
-              <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-2">
-                {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
-                  <Button
-                    key={st}
-                    variant={jobFilter === st ? 'primary' : 'secondary'}
-                    onClick={() => setJobFilter(st)}
-                    className="transition-all duration-200 hover:-translate-y-0.5"
-                  >
-                    {st}
-                  </Button>
-                ))}
-              </div>
-              {filteredJobs.length === 0 ? (
-                <EmptyState message={t(lang, 'noJobsMsg')} />
-              ) : (
-                <div className="space-y-2.5">
-                  {filteredJobs.map((j) => {
-                    const jobTone =
-                      j.status === 'done'
-                        ? 'border-[var(--tint-emerald-border)] border-l-[var(--safe)] bg-[var(--tint-emerald)]'
-                        : j.status === 'failed'
-                          ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
-                          : 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)]';
+          {/* Recent Audit Logs (last 5 by default) */}
+          <section className={softCard}>
+            <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white shadow-sm">
+                <ClipboardList className="h-4 w-4" strokeWidth={1.75} />
+              </span>
+              <h2 className="text-[17px] font-bold text-[var(--ink)]">{t(lang, 'auditTitle')}</h2>
+            </div>
+            {audits.length === 0 ? (
+              <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
+                {t(lang, 'noAuditMsg')}
+              </p>
+            ) : (
+              <>
+                <div className="divide-y divide-[var(--border)]">
+                  {visibleAudits.map((a) => {
+                    const diffItems = a.diff_json ? fmtDiffItems(a.diff_json, bn) : [];
                     return (
                       <div
-                        key={j.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${jobTone}`}
+                        key={a.id}
+                        className="space-y-1.5 px-6 py-4 text-sm transition-colors hover:bg-[var(--navbar)]"
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-[var(--ink)]">
-                            {j.trigger} · {j.status} · attempts: {j.attempts}
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="font-semibold text-[var(--ink)]">
+                            {fmtAuditAction(a.action, bn)}
                           </p>
-                          <p className="text-xs font-medium text-[var(--muted)]">
-                            {j.duration_ms !== null ? `${j.duration_ms}ms · ` : ''}
-                            {new Date(j.created_at).toLocaleString()}
-                          </p>
-                          {j.last_error && (
-                            <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
-                              {j.last_error}
-                            </p>
-                          )}
-                        </div>
-                        {j.status === 'failed' && (
-                          <Button
-                            variant="accent"
-                            disabled={busy}
-                            onClick={() => void handleRetryJob(j.id)}
-                          >
-                            {t(lang, 'retryJobBtn')}
-                          </Button>
-                        )}
-                        {j.status === 'done' && (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--card)] px-2.5 py-1 text-sm font-semibold text-[var(--safe)]">
-                            <CheckCircle2 className="h-4 w-4" />
-                            <span>done</span>
+                          <span className="text-xs text-[var(--muted)] tabular-nums">
+                            {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
                           </span>
+                        </div>
+                        <p className="text-xs text-[var(--muted)]">
+                          {a.actor.name} · {fmtRole(a.actor.role, bn)}
+                        </p>
+                        {diffItems.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {diffItems.map((item) => (
+                              <span
+                                key={item}
+                                className="rounded-full bg-[var(--navbar)] px-3 py-1 text-xs font-medium text-[var(--muted)] tabular-nums"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
                     );
                   })}
                 </div>
-              )}
-            </section>
-          </ScrollReveal>
-
-          {/* Audit Logs */}
-          <ScrollReveal delay={80}>
-            <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-              <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]">
-                  <ClipboardList className="h-5 w-5" />
-                </span>
-                <span>{t(lang, 'auditTitle')}</span>
-              </h2>
-              {audits.length === 0 ? (
-                <EmptyState message={t(lang, 'noAuditMsg')} />
-              ) : (
-                <div className="space-y-2.5">
-                  {audits.map((a) => (
-                    <div
-                      key={a.id}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3.5 text-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-teal-border)] hover:bg-[var(--tint-teal)]"
+                {audits.length > 5 && (
+                  <div className="border-t border-[var(--border)] px-6 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllAudits((v) => !v)}
+                      className="cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
                     >
-                      <p className="font-bold text-[var(--ink)]">
-                        {a.action} · {a.entity_type}
-                      </p>
-                      <p className="text-xs font-medium text-[var(--muted)]">
-                        {a.actor.name} ({a.actor.role}) · {new Date(a.created_at).toLocaleString()}
-                      </p>
-                      {a.diff_json && (
-                        <pre className="mt-1.5 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--muted)]">
-                          {JSON.stringify(a.diff_json)}
-                        </pre>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </ScrollReveal>
+                      {showAllAudits
+                        ? bn
+                          ? 'কম দেখুন'
+                          : 'Show less'
+                        : bn
+                          ? `আরও দেখুন (${fmtNum(audits.length - 5, bn)})`
+                          : `Show more (${fmtNum(audits.length - 5, bn)})`}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
         </div>
       )}
 

@@ -187,6 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           : '';
 
   const isLandingPage = pathname === '/' && (!authReady || !user);
+  const isLoginPage = pathname === '/login' && (!authReady || !user);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -210,33 +211,35 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </Link>
 
-          {/* Center: Clean text-only nav links on desktop (logged-out); icons only for logged-in role nav */}
-          <nav aria-label="Primary Navigation" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
-            {desktopNav.map(({ href, label, Icon, badge }) => {
-              const active = !href.includes('#') && isRouteActive(href);
-              const showIcon = Boolean(role);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  data-active={active ? 'true' : 'false'}
-                  className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-3.5 xl:text-sm ${
-                    active
-                      ? 'font-bold text-[var(--primary)]'
-                      : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
-                  }`}
-                >
-                  {showIcon && <Icon className="h-4 w-4 shrink-0" />}
-                  <span>{label}</span>
-                  {badge !== undefined && badge > 0 && (
-                    <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
-                      {badge > 99 ? '99+' : badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+          {/* Center: Clean text-only nav links on desktop (hidden on /login for zero distraction) */}
+          {!isLoginPage && (
+            <nav aria-label="Primary Navigation" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
+              {desktopNav.map(({ href, label, Icon, badge }) => {
+                const active = !href.includes('#') && isRouteActive(href);
+                const showIcon = Boolean(role);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    data-active={active ? 'true' : 'false'}
+                    className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-3.5 xl:text-sm ${
+                      active
+                        ? 'font-bold text-[var(--primary)]'
+                        : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
+                    }`}
+                  >
+                    {showIcon && <Icon className="h-4 w-4 shrink-0" />}
+                    <span>{label}</span>
+                    {badge !== undefined && badge > 0 && (
+                      <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
+                        {badge > 99 ? '99+' : badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Right: Quiet utilities + divider + ghost Login + solid Emerald Register */}
           <div className="flex shrink-0 items-center gap-1.5 xl:gap-2.5">
@@ -304,8 +307,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               {lang === 'bn' ? 'বাং | EN' : 'EN | বাং'}
             </button>
 
-            {/* Desktop auth/user controls */}
-            {!user && (
+            {/* Desktop auth/user controls (hidden on /login to keep focus on the sign-in card) */}
+            {!user && !isLoginPage && (
               <div className="hidden items-center gap-2 lg:flex">
                 <span aria-hidden="true" className="hidden h-5 w-px bg-[var(--border)]/70 xl:block" />
                 <Link
@@ -378,7 +381,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={
           isLandingPage
             ? 'w-full flex-1'
-            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-10 lg:pb-8'
+            : isLoginPage
+              ? 'mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-8'
+              : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-10 lg:pb-8'
         }
       >
         {children}
@@ -652,11 +657,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile & Tablet bottom navigation (4 items per role) */}
-      <nav
-        aria-label="Bottom Navigation"
-        className="no-print fixed right-0 bottom-0 left-0 z-30 h-16 border-t border-[var(--border)] bg-[var(--navbar)] lg:hidden"
-      >
+      {/* Mobile & Tablet bottom navigation (hidden on /login for zero distraction) */}
+      {!isLoginPage && (
+        <nav
+          aria-label="Bottom Navigation"
+          className="no-print fixed right-0 bottom-0 left-0 z-30 h-16 border-t border-[var(--border)] bg-[var(--navbar)] lg:hidden"
+        >
         <div className="grid h-full grid-cols-4">
           {mobileNav.map(({ href, label, Icon, badge }) => {
             const active = isRouteActive(href);
@@ -696,7 +702,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           )}
         </div>
-      </nav>
+        </nav>
+      )}
 
       {/* Slide-up "More" menu drawer for mobile & tablet logged-in users */}
       {moreOpen && role && (
