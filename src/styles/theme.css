@@ -1,20 +1,22 @@
 /* CareHub Calm Emerald theme tokens. Import once in the root layout. */
 :root {
-  /* Soft eye-comfortable off-white / calm mist surfaces (avoids harsh pure-white glare) */
-  --canvas:#D8E2E7; --card:#EDF2F5; --navbar:#E2EAF0;
+  /* Airy sunlit surfaces matching the CareHub homepage design language */
+  --canvas:#F1F5F9; --card:#FFFFFF; --navbar:#F8FAFC;
   --primary:#2E2A72; --secondary:#4338CA; --accent:#046C4E; --on-accent:#FFFFFF;
   /* Crisp high-contrast text (never faded or low-opacity) */
-  --ink:#0B1220; --muted:#1E293B;
-  --safe:#14532D; --warn:#92400E; --danger:#B91C1C;
-  /* Clearly visible structural borders (WCAG 1.4.11 >= 3:1 on all surfaces) */
-  --border:#64748B; --border-strong:#475569; --input-border:#334155; --focus:#2E2A72;
-  /* Soft harmonious healthcare tint tokens for distinct feature boxes */
-  --tint-emerald:#C7E8DC; --tint-emerald-border:#2D8A6B;
-  --tint-indigo:#D3DAF5; --tint-indigo-border:#5258B8;
-  --tint-amber:#F2E1BE; --tint-amber-border:#A66A14;
-  --tint-teal:#C9E3EC; --tint-teal-border:#2E728C;
-  --tint-rose:#F0D4DA; --tint-rose-border:#B04860;
-  /* Editorial landing band & high-contrast callout tokens */
+  --ink:#0B1220; --muted:#334155;
+  --safe:#046C4E; --warn:#92400E; --danger:#991B1B;
+  /* Whisper-soft hairlines (stronger under high-contrast mode) */
+  --border:color-mix(in srgb, var(--ink) 9%, transparent); --border-strong:color-mix(in srgb, var(--ink) 16%, transparent); --input-border:color-mix(in srgb, var(--ink) 22%, transparent); --focus:#2E2A72;
+  /* Airy soft section wash tokens (matching homepage bands) */
+  --tint-emerald:#EAF7F1; --tint-emerald-border:color-mix(in srgb, #046C4E 20%, transparent);
+  --tint-indigo:#EEF0FB; --tint-indigo-border:color-mix(in srgb, #2E2A72 18%, transparent);
+  --tint-amber:#FDF6E9; --tint-amber-border:color-mix(in srgb, #92400E 20%, transparent);
+  --tint-teal:#EBF5F8; --tint-teal-border:color-mix(in srgb, #155E75 18%, transparent);
+  --tint-rose:#FBF0F2; --tint-rose-border:color-mix(in srgb, #881337 18%, transparent);
+  /* Rich jewel highlight surfaces matching homepage bottom callout cards */
+  --jewel-indigo:#2E2A72; --jewel-emerald:#046C4E; --jewel-teal:#134E5E; --jewel-rose:#881337; --jewel-amber:#7C3A10;
+  /* Editorial landing band & high-contrast callout tokens (from Zakaria PRs #18-#21) */
   --band-header:#F4F6FA; --band-header-border:#CBD5E1;
   --band-indigo:#E8ECFA; --band-indigo-border:#C7CEEE;
   --band-emerald:#DFF3EB; --band-emerald-border:#A9DAC6;
@@ -31,6 +33,6 @@ html[data-large="true"] { --font-base:19px; }
 html[data-font-scale="0"] { --font-base:17px; }
 html[data-font-scale="1"] { --font-base:19px; }
 html[data-font-scale="2"] { --font-base:21px; }
-html[data-contrast="high"] { --muted:#0B1220; --border:#475569; --border-strong:#1E293B; --safe:#14532D; --warn:#78350F; --danger:#991B1B; }
+html[data-contrast="high"] { --muted:#0B1220; --border:#475569; --border-strong:#1E293B; --input-border:#1E293B; --safe:#14532D; --warn:#78350F; --danger:#991B1B; }
 body { background:var(--canvas); color:var(--ink); }
 :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }

@@ -16,7 +16,7 @@ export function Input({ label, error, id, className = '', ...props }: InputProps
       <input
         id={id}
         {...props}
-        className={`min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 py-2 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] ${className}`}
+        className={`min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 py-2 text-base text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] ${className}`}
       />
       {error && <p className="text-sm font-medium text-[var(--danger)]">{error}</p>}
     </div>

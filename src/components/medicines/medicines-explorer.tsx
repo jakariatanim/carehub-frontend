@@ -1,26 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  Info,
-  Pill,
-  Search,
-  Tag,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, Pill, Search } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { t, type Lang } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Disclaimer } from '@/components/ui/disclaimer';
-import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { Toast } from '@/components/ui/toast';
 
 interface IngredientItem {
@@ -82,6 +72,21 @@ interface AlternativesResponse {
   };
 }
 
+function fmtNum(val: number, bn: boolean, maxFrac = 0): string {
+  try {
+    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', {
+      maximumFractionDigits: maxFrac,
+      minimumFractionDigits: maxFrac > 0 ? maxFrac : 0,
+    }).format(val);
+  } catch {
+    return String(val);
+  }
+}
+
+function fmtBdt(val: number, bn: boolean, maxFrac = 2): string {
+  return `৳${fmtNum(val, bn, maxFrac)}`;
+}
+
 function formatUnit(lang: Lang, unit: MedicineBrand['price_unit']): string {
   switch (unit) {
     case 'piece':
@@ -97,6 +102,7 @@ function formatUnit(lang: Lang, unit: MedicineBrand['price_unit']): string {
 
 function MedicinesExplorerInner() {
   const { user, lang } = useApp();
+  const bn = lang === 'bn';
   const langRef = useRef(lang);
   langRef.current = lang;
 
@@ -119,9 +125,12 @@ function MedicinesExplorerInner() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const userId = user?.id ?? null;
+  const userMustChangePw = Boolean(user?.mustChangePassword);
+
   const loadMedicines = useCallback(
     async (searchText: string) => {
-      if (!user || user.mustChangePassword) {
+      if (!userId || userMustChangePw) {
         setLoading(false);
         return;
       }
@@ -147,7 +156,7 @@ function MedicinesExplorerInner() {
         setLoading(false);
       }
     },
-    [user],
+    [userId, userMustChangePw],
   );
 
   useEffect(() => {
@@ -206,51 +215,86 @@ function MedicinesExplorerInner() {
     void loadMedicines(query);
   };
 
+  const softCard = 'bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+
   return (
     <div className="space-y-6">
-      <ScrollReveal direction="up">
-        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 transition-colors duration-200 sm:p-6">
-          <div className="space-y-1.5">
-            <h1 className="flex items-center gap-2.5 text-2xl font-bold text-[var(--ink)] sm:text-[26px]">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)]">
-                <Pill className="h-5 w-5" />
+      {/* Airy emerald-wash hero header matching CareHub homepage */}
+      <section className="space-y-6 rounded-3xl bg-[var(--tint-emerald)] px-6 py-7 sm:px-8 sm:py-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white shadow-sm">
+                <Pill className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span>{t(lang, 'medicinesTitle')}</span>
-            </h1>
-            <p className="text-base text-[var(--muted)]">{t(lang, 'medicinesSubtitle')}</p>
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--accent)] shadow-sm">
+                {bn ? 'ওষুধ ও সাশ্রয়' : 'Medicines & savings'}
+              </span>
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
+                {bn ? 'একই উপাদানের সাশ্রয়ী বিকল্প' : 'Same-composition alternatives'}
+              </h1>
+              <p className="max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
+                {bn
+                  ? 'ব্র্যান্ড বা জেনেরিক নাম দিয়ে খুঁজে দাম ও নিরাপদ বিকল্প সহজেই তুলনা করুন।'
+                  : 'Search by brand or generic name to compare prices and safer alternatives.'}
+              </p>
+            </div>
           </div>
 
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 sm:flex-row sm:items-end"
-          >
-            <div className="min-w-0 flex-1">
-              <Input
-                id="medicine-search-input"
-                label={t(lang, 'searchLabel')}
-                placeholder={t(lang, 'searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-            <Button type="submit" variant="accent" className="w-full sm:w-auto">
-              <Search className="h-5 w-5" />
-              <span>{t(lang, 'searchButton')}</span>
-            </Button>
-          </form>
-        </section>
-      </ScrollReveal>
+          {!loading && items.length > 0 && (
+            <span className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm tabular-nums">
+              {fmtNum(items.length, bn)} {t(lang, 'resultsCount')}
+            </span>
+          )}
+        </div>
 
+        {/* Clean elevated search bar inside hero band */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-col gap-2.5 rounded-2xl bg-[var(--card)] p-2 shadow-[0_8px_24px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center"
+        >
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+              strokeWidth={1.75}
+            />
+            <input
+              id="medicine-search-input"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                bn
+                  ? 'ব্র্যান্ড বা জেনেরিক নাম লিখুন (যেমন: Napa)'
+                  : 'Search brand or generic name (e.g. Napa)'
+              }
+              aria-label={t(lang, 'searchLabel')}
+              className="min-h-[48px] w-full rounded-xl bg-transparent py-2.5 pr-4 pl-11 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="accent"
+            className="min-h-[48px] rounded-xl px-6 sm:w-auto"
+          >
+            {t(lang, 'searchButton')}
+          </Button>
+        </form>
+      </section>
+
+      {/* Pure white borderless-feel medicine catalog sheet */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="space-y-3">
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </Card>
-          ))}
+        <div className={`overflow-hidden rounded-3xl ${softCard}`}>
+          <div className="divide-y divide-[var(--border)]">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="space-y-2 p-6">
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="h-4 w-2/3" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : error ? (
         <ErrorState
@@ -259,108 +303,126 @@ function MedicinesExplorerInner() {
           onRetry={() => void loadMedicines(query)}
         />
       ) : items.length === 0 ? (
-        <Card>
-          <EmptyState message={t(lang, 'noMedicinesFound')} />
-        </Card>
+        <div className={`rounded-3xl p-12 text-center text-sm text-[var(--muted)] ${softCard}`}>
+          {t(lang, 'noMedicinesFound')}
+        </div>
       ) : (
-        <ScrollReveal direction="up" delay={60}>
-          <div className="space-y-4">
-            <p className="inline-flex items-center gap-2 rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] px-3.5 py-2 text-sm font-semibold text-[var(--ink)]">
-              <Pill className="h-4 w-4 text-[var(--primary)]" />
-              <span>
-                {items.length} {t(lang, 'resultsCount')}
-              </span>
-            </p>
+        <div className="space-y-4">
+          <section className={`overflow-hidden rounded-3xl ${softCard}`}>
+            <div className="hidden grid-cols-12 gap-4 border-b border-[var(--border)] bg-[var(--navbar)] px-6 py-3 text-xs font-semibold text-[var(--muted)] lg:grid">
+              <div className="col-span-5">{bn ? 'ওষুধ ও জেনেরিক' : 'Medicine & generic'}</div>
+              <div className="col-span-3">{bn ? 'কোম্পানি ও ধরন' : 'Company & form'}</div>
+              <div className="col-span-2 text-right">{bn ? 'একক দাম' : 'Unit price'}</div>
+              <div className="col-span-2 text-right">{bn ? 'বিকল্প' : 'Alternatives'}</div>
+            </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="divide-y divide-[var(--border)]">
               {items.map((brand) => {
                 const isSelected = selectedBrandId === brand.id;
+                const primaryName = bn ? brand.name_bn || brand.name_en : brand.name_en;
+                const secondaryName = bn ? brand.name_en : brand.name_bn;
                 const genericText = brand.ingredients
                   .map(
                     (ing) =>
-                      `${lang === 'bn' ? ing.name_bn : ing.name_en} ${ing.strength_value}${ing.strength_unit}`,
+                      `${bn ? ing.name_bn : ing.name_en} ${fmtNum(
+                        ing.strength_value,
+                        bn,
+                        ing.strength_value % 1 !== 0 ? 1 : 0,
+                      )}${ing.strength_unit}`,
                   )
                   .join(' + ');
 
                 return (
-                  <Card
-                    key={brand.id}
-                    className={`flex flex-col gap-4 transition-all duration-200 hover:-translate-y-0.5 ${
-                      isSelected
-                        ? 'border-[var(--tint-emerald-border)] bg-[var(--card)]'
-                        : 'hover:border-[var(--border-strong)]'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-1">
-                        <h2 className="flex items-start gap-2 break-words text-[20px] font-bold text-[var(--ink)]">
-                          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]">
-                            <Pill className="h-4 w-4" />
-                          </span>
-                          <span>
-                            {brand.name_en} / {brand.name_bn}
-                          </span>
-                        </h2>
-                        <p className="text-sm text-[var(--muted)]">
-                          {t(lang, 'companyLabel')}: {brand.company} · {brand.dosage_form} ·{' '}
-                          {brand.release_type}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] px-3.5 py-2 text-right">
-                        <p className="text-lg font-bold text-[var(--ink)]">
-                          ৳{brand.unit_price.toFixed(2)}
-                        </p>
-                        <p className="text-xs text-[var(--muted)]">
-                          {t(lang, 'perUnitLabel')} {formatUnit(lang, brand.price_unit)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 text-base">
-                      <p className="text-[var(--ink)]">
-                        <span className="font-semibold">{t(lang, 'genericLabel')}: </span>
-                        {genericText}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {brand.pill_color && brand.pill_shape && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--navbar)] px-2.5 py-1 text-sm text-[var(--muted)]">
-                            <Tag className="h-4 w-4 shrink-0" />
-                            <span>
-                              {brand.pill_color} · {brand.pill_shape}
-                            </span>
-                          </span>
-                        )}
-                        {brand.is_nti && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
-                            <AlertTriangle className="h-4 w-4 shrink-0" />
-                            <span>{t(lang, 'ntiBadge')}</span>
-                          </span>
-                        )}
-                        {!brand.price_trackable && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-medium text-[var(--muted)]">
-                            <Info className="h-4 w-4 shrink-0" />
-                            <span>{t(lang, 'nonTrackableBadge')}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <Disclaimer variant="price" lastVerifiedAt={brand.last_verified_at} />
-
-                    <Button
-                      variant={isSelected ? 'secondary' : 'accent'}
-                      onClick={() => handleToggleAlternatives(brand.id)}
-                      className="w-full"
+                  <div key={brand.id}>
+                    <div
+                      className={`grid grid-cols-1 gap-3 px-6 py-4 transition-colors duration-150 lg:grid-cols-12 lg:items-center lg:gap-4 ${
+                        isSelected ? 'bg-[var(--tint-emerald)]/60' : 'hover:bg-[var(--navbar)]'
+                      }`}
                     >
-                      <span>
-                        {isSelected ? t(lang, 'hideAlternatives') : t(lang, 'viewAlternatives')}
-                      </span>
-                    </Button>
+                      <div className="flex min-w-0 items-start gap-3.5 lg:col-span-5">
+                        <span
+                          className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
+                            brand.is_nti ? 'bg-[var(--jewel-amber)]' : 'bg-[var(--jewel-teal)]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <Pill className="h-4 w-4" strokeWidth={1.75} />
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <h2 className="text-[16px] font-bold text-[var(--ink)]">
+                              {primaryName}
+                            </h2>
+                            {secondaryName && secondaryName !== primaryName && (
+                              <span className="text-sm text-[var(--muted)]">{secondaryName}</span>
+                            )}
+                            {brand.is_nti && (
+                              <span className="rounded-full bg-[var(--tint-amber)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warn)]">
+                                NTI
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-[var(--muted)]">{genericText}</p>
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 pl-13 text-sm text-[var(--muted)] lg:col-span-3 lg:pl-0">
+                        <p className="truncate font-medium text-[var(--ink)]">{brand.company}</p>
+                        <p className="text-xs">
+                          {brand.dosage_form} · {brand.release_type}
+                          {brand.pill_color && brand.pill_shape
+                            ? ` · ${brand.pill_color}, ${brand.pill_shape}`
+                            : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-baseline justify-between pl-13 lg:col-span-2 lg:block lg:pl-0 lg:text-right">
+                        <span className="text-xs text-[var(--muted)] lg:hidden">
+                          {bn ? 'একক দাম' : 'Unit price'}
+                        </span>
+                        <div className="tabular-nums">
+                          <p className="text-[16px] font-bold text-[var(--ink)]">
+                            {fmtBdt(brand.unit_price, bn)}
+                          </p>
+                          <p className="text-xs text-[var(--muted)]">
+                            / {formatUnit(lang, brand.price_unit)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pl-13 lg:col-span-2 lg:flex lg:justify-end lg:pl-0">
+                        <button
+                          type="button"
+                          aria-expanded={isSelected}
+                          onClick={() => handleToggleAlternatives(brand.id)}
+                          className={`inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors duration-150 lg:w-auto ${
+                            isSelected
+                              ? 'bg-[var(--primary)] text-white shadow-sm'
+                              : 'bg-[var(--tint-emerald)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'
+                          }`}
+                        >
+                          <span>
+                            {isSelected
+                              ? bn
+                                ? 'লুকান'
+                                : 'Hide'
+                              : bn
+                                ? 'বিকল্প দেখুন'
+                                : 'Compare'}
+                          </span>
+                          {isSelected ? (
+                            <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
 
                     {isSelected && (
-                      <div className="space-y-3 rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--navbar)] p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                          <div className="min-w-0 flex-1">
+                      <div className="space-y-4 border-t border-[var(--border)] bg-[var(--tint-emerald)]/50 px-6 py-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                          <div className="max-w-xs flex-1">
                             <Input
                               id={`weekly-units-${brand.id}`}
                               type="number"
@@ -374,17 +436,17 @@ function MedicinesExplorerInner() {
                           </div>
                           <Button
                             variant="primary"
+                            className="min-h-[48px] rounded-full px-5 sm:w-auto"
                             onClick={() => void loadAlternatives(brand.id, weeklyUnits, true)}
-                            className="w-full sm:w-auto"
                           >
-                            {t(lang, 'searchButton')}
+                            {bn ? 'হিসাব আপডেট' : 'Recalculate'}
                           </Button>
                         </div>
 
                         {altLoading ? (
                           <div className="space-y-2">
-                            <Skeleton className="h-14 w-full" />
-                            <Skeleton className="h-14 w-full" />
+                            <Skeleton className="h-12 w-full rounded-xl" />
+                            <Skeleton className="h-12 w-full rounded-xl" />
                           </div>
                         ) : altError ? (
                           <ErrorState
@@ -394,63 +456,52 @@ function MedicinesExplorerInner() {
                           />
                         ) : altData ? (
                           <div className="space-y-3">
-                            <h3 className="text-base font-bold text-[var(--ink)]">
-                              {t(lang, 'alternativesTitle')} ({altData.alternatives.length})
-                            </h3>
+                            <p className="text-sm font-bold text-[var(--ink)] tabular-nums">
+                              {t(lang, 'alternativesTitle')} ({fmtNum(altData.alternatives.length, bn)})
+                            </p>
 
                             {(altData.savings_warning_bn || altData.savings_warning_en) && (
-                              <div className="flex items-start gap-2 rounded-xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-3 text-sm font-medium text-[var(--warn)]">
-                                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-                                <span>
-                                  {lang === 'bn'
-                                    ? altData.savings_warning_bn
-                                    : altData.savings_warning_en}
-                                </span>
-                              </div>
+                              <p className="rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-sm font-medium text-white shadow-sm">
+                                {bn ? altData.savings_warning_bn : altData.savings_warning_en}
+                              </p>
                             )}
 
                             {altData.alternatives.length === 0 ? (
-                              <EmptyState message={t(lang, 'noAlternativesFound')} />
+                              <p className="rounded-2xl bg-[var(--card)] px-4 py-6 text-center text-sm text-[var(--muted)] shadow-sm">
+                                {t(lang, 'noAlternativesFound')}
+                              </p>
                             ) : (
-                              <div className="space-y-2">
+                              <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl bg-[var(--card)] shadow-sm">
                                 {altData.alternatives.map((alt) => (
                                   <div
                                     key={alt.id}
-                                    className={`flex flex-col gap-2 rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between ${
-                                      alt.is_cheaper && !alt.savings_excluded
-                                        ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)]'
-                                        : 'border-[var(--border)] bg-[var(--card)]'
-                                    }`}
+                                    className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                                   >
                                     <div className="min-w-0">
-                                      <p className="break-words text-base font-bold text-[var(--ink)]">
-                                        {alt.name_en} / {alt.name_bn}
+                                      <p className="text-[15px] font-bold text-[var(--ink)]">
+                                        {bn ? alt.name_bn || alt.name_en : alt.name_en}
+                                        <span className="ml-2 text-xs font-normal text-[var(--muted)]">
+                                          {alt.company}
+                                        </span>
                                       </p>
-                                      <p className="text-sm text-[var(--muted)]">
-                                        {alt.company} · ৳{alt.unit_price.toFixed(2)}/
-                                        {formatUnit(lang, alt.price_unit)}
+                                      <p className="text-sm text-[var(--muted)] tabular-nums">
+                                        {fmtBdt(alt.unit_price, bn)} / {formatUnit(lang, alt.price_unit)}
                                       </p>
                                     </div>
 
-                                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                                    <div className="text-left tabular-nums sm:text-right">
                                       {alt.is_cheaper ? (
-                                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--tint-emerald-border)] bg-[var(--card)] px-2 py-0.5 text-sm font-semibold text-[var(--safe)]">
-                                          <ArrowDownRight className="h-4 w-4 shrink-0" />
-                                          <span>{t(lang, 'cheaperBadge')}</span>
+                                        <span className="inline-flex items-center rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+                                          {t(lang, 'cheaperBadge')}
+                                          {!alt.savings_excluded &&
+                                          alt.monthly_savings_bdt !== null
+                                            ? ` · ${fmtBdt(alt.monthly_savings_bdt, bn, 0)}${t(lang, 'perMonth')}`
+                                            : ''}
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 text-sm font-medium text-[var(--muted)]">
-                                          <Info className="h-4 w-4 shrink-0" />
-                                          <span>{t(lang, 'sameOrHigherBadge')}</span>
+                                        <span className="text-xs font-medium text-[var(--muted)]">
+                                          {t(lang, 'sameOrHigherBadge')}
                                         </span>
-                                      )}
-
-                                      {!alt.savings_excluded && alt.monthly_savings_bdt !== null && (
-                                        <p className="text-sm font-bold text-[var(--safe)]">
-                                          {t(lang, 'estimatedMonthlySavings')}: ৳
-                                          {alt.monthly_savings_bdt.toFixed(2)}
-                                          {t(lang, 'perMonth')}
-                                        </p>
                                       )}
                                     </div>
                                   </div>
@@ -458,17 +509,25 @@ function MedicinesExplorerInner() {
                               </div>
                             )}
 
-                            <Disclaimer variant="card" />
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <Disclaimer
+                                variant="price"
+                                lastVerifiedAt={brand.last_verified_at}
+                              />
+                              <Disclaimer variant="card" />
+                            </div>
                           </div>
                         ) : null}
                       </div>
                     )}
-                  </Card>
+                  </div>
                 );
               })}
             </div>
-          </div>
-        </ScrollReveal>
+          </section>
+
+          <Disclaimer variant="price" />
+        </div>
       )}
 
       {toast && (
@@ -483,10 +542,7 @@ function MedicinesExplorerInner() {
 export function MedicinesExplorer() {
   const { lang } = useApp();
   return (
-    <AuthGate
-      title={t(lang, 'loginRequiredTitle')}
-      description={t(lang, 'loginRequiredDesc')}
-    >
+    <AuthGate title={t(lang, 'loginRequiredTitle')} description={t(lang, 'loginRequiredDesc')}>
       <MedicinesExplorerInner />
     </AuthGate>
   );

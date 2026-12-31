@@ -35,8 +35,8 @@ export function Disclaimer({
   }
 
   return (
-    <p className={`flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--muted)] ${className}`}>
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+    <p className={`flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--muted)] ${className}`}>
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.5} />
       <span>{text}</span>
     </p>
   );

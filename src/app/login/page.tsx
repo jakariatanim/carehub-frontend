@@ -3,9 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
 import { apiFetch, ApiError } from '@/lib/api';
@@ -35,6 +33,7 @@ function LoginFormContent() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -89,16 +88,16 @@ function LoginFormContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4">
-      <Card className="space-y-5 p-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-[var(--primary)]">
-            {bn ? 'লগইন' : 'Login'}
+    <div className="mx-auto w-full max-w-[480px] py-4 sm:py-8">
+      <section className="space-y-6 rounded-3xl bg-[var(--card)] p-6 shadow-[0_12px_36px_rgba(15,23,42,0.07)] sm:p-8">
+        <div className="space-y-2 text-center sm:text-left">
+          <h1 className="text-[28px] leading-tight font-bold text-[var(--primary)] sm:text-[30px]">
+            {bn ? 'আপনার অ্যাকাউন্টে প্রবেশ করুন' : 'Sign in to your account'}
           </h1>
-          <p className="text-base text-[var(--muted)]">
+          <p className="text-[17px] leading-relaxed text-[var(--muted)]">
             {bn
-              ? 'রোগী, কেয়ারগিভার বা অ্যাডমিন—আপনার মোবাইল নম্বর অথবা ইমেইল দিয়ে প্রবেশ করুন।'
-              : 'Sign in as patient, caregiver, or admin using your phone number or email.'}
+              ? 'মোবাইল নম্বর এবং পাসওয়ার্ড দিয়ে নিচে লগইন করুন।'
+              : 'Enter your mobile number and password below to log in.'}
           </p>
         </div>
 
@@ -106,44 +105,86 @@ function LoginFormContent() {
           <Toast tone="danger" message={errorMsg} onClose={() => setErrorMsg(null)} />
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            id="identifier"
-            label={bn ? 'মোবাইল নম্বর বা ইমেইল' : 'Mobile number or Email'}
-            placeholder={bn ? '017XXXXXXXX অথবা +88017...' : '017XXXXXXXX or email@example.com'}
-            autoComplete="username"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            required
-          />
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <label
+              htmlFor="identifier"
+              className="block text-[18px] font-semibold text-[var(--ink)]"
+            >
+              {bn ? 'মোবাইল নম্বর (অথবা ইমেইল)' : 'Mobile number (or Email)'}
+            </label>
+            <input
+              id="identifier"
+              type="text"
+              autoComplete="username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              required
+              className="min-h-[56px] w-full rounded-2xl border border-[var(--input-border)] bg-[var(--card)] px-4 py-3 text-[18px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--tint-indigo)]"
+            />
+            <p className="text-[16px] font-medium text-[var(--muted)]">
+              {bn ? 'উদাহরণ: 01712345678' : 'Example: 01712345678'}
+            </p>
+          </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-sm font-medium text-[var(--ink)]">
+          <div className="space-y-2">
+            <label
+              htmlFor="password"
+              className="block text-[18px] font-semibold text-[var(--ink)]"
+            >
               {bn ? 'পাসওয়ার্ড' : 'Password'}
             </label>
             <div className="flex gap-2">
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
-                placeholder={bn ? 'আপনার পাসওয়ার্ড দিন' : 'Enter your password'}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 py-2 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                className="min-h-[56px] min-w-0 flex-1 rounded-2xl border border-[var(--input-border)] bg-[var(--card)] px-4 py-3 text-[18px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--tint-indigo)]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-[var(--input-border)] bg-[var(--card)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
+                aria-pressed={showPassword}
+                className="inline-flex min-h-[56px] min-w-[88px] shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-[var(--canvas)] px-4 text-[17px] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                {showPassword ? (bn ? 'লুকান' : 'Hide') : bn ? 'দেখুন' : 'Show'}
               </button>
+            </div>
+
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowForgotHelp((v) => !v)}
+                aria-expanded={showForgotHelp}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-left text-[16px] font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors duration-200 hover:text-[var(--accent)]"
+              >
+                <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {bn
+                    ? 'পাসওয়ার্ড ভুলে গেছেন? এখানে সাহায্য নিন'
+                    : 'Forgot your password? Get help here'}
+                </span>
+              </button>
+
+              {showForgotHelp && (
+                <div className="mt-2 rounded-2xl bg-[var(--tint-amber)] p-4 text-[16px] leading-relaxed font-medium text-[var(--ink)]">
+                  {bn
+                    ? 'নিরাপত্তার জন্য এখন নিজে নিজে পাসওয়ার্ড রিসেট করা যায় না। অনুগ্রহ করে আপনার পরিবারের কেয়ারগিভার অথবা CareHub অ্যাডমিনের সাথে যোগাযোগ করুন—তারা আপনাকে একটি নতুন অস্থায়ী পাসওয়ার্ড দেবেন। লগইন করার পর আপনি নিজের পছন্দমতো নতুন পাসওয়ার্ড দিতে পারবেন।'
+                    : 'Self-service password reset is not available right now. Please contact your family caregiver or a CareHub admin so they can set a temporary password for you. After logging in, you can choose your own new password.'}
+                </div>
+              )}
             </div>
           </div>
 
-          <Button type="submit" variant="accent" className="w-full" disabled={submitting}>
+          <Button
+            type="submit"
+            variant="accent"
+            className="min-h-[56px] w-full rounded-full text-[18px] font-bold shadow-sm transition-opacity hover:opacity-90"
+            disabled={submitting}
+          >
             {submitting
               ? bn
                 ? 'যাচাই হচ্ছে...'
@@ -154,16 +195,18 @@ function LoginFormContent() {
           </Button>
         </form>
 
-        <p className="text-center text-base text-[var(--muted)]">
-          {bn ? 'অ্যাকাউন্ট নেই?' : "Don't have an account?"}{' '}
+        <div className="space-y-3 border-t border-[var(--border)] pt-6 text-center">
+          <p className="text-[17px] font-medium text-[var(--muted)]">
+            {bn ? 'আপনার কি এখনো অ্যাকাউন্ট নেই?' : "Don't have an account yet?"}
+          </p>
           <Link
             href="/register"
-            className="font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
+            className="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[var(--tint-indigo)] px-4 text-[17px] font-bold text-[var(--primary)] transition-colors hover:bg-[var(--canvas)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
           >
-            {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
+            {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create New Account'}
           </Link>
-        </p>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }
