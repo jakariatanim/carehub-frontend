@@ -26,7 +26,6 @@ import { VitalsPanel } from '@/components/vitals';
 import { PrescriptionWizard } from '@/components/prescription';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
@@ -34,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Disclaimer } from '@/components/ui/disclaimer';
+import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { Toast } from '@/components/ui/toast';
 
 interface LinkItem {
@@ -436,58 +436,69 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
 
   return (
     <div className="space-y-6">
-      <Card className="space-y-3">
-        <Link href="/caregiver/dashboard" className="inline-block">
-          <Button variant="secondary">
-            <ArrowLeft className="h-4 w-4" />
-            <span>{t(lang, 'backToDashboard')}</span>
-          </Button>
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-[var(--ink)]">
-              {link ? link.patient.name : t(lang, 'patientDetailTitle')}
-            </h1>
-            {link && (
-              <p className="text-sm text-[var(--muted)]">
-                {link.patient.phone} · {link.permission} · {link.patient.timezone}
-                {patientCard?.bloodGroup ? ` · ${patientCard.bloodGroup}` : ''}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {link && (
-              <a
-                href={`tel:${patientCard?.emergencyContactPhone || link.patient.phone}`}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--safe)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--safe)]"
-              >
-                <Phone className="h-4 w-4" />
-                <span>{bn ? 'কল' : 'Call'}</span>
-              </a>
-            )}
-            {isPrimary && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setGeneratedPin(null);
-                    setShowPinModal(true);
-                  }}
+      <ScrollReveal direction="up">
+        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 transition-colors duration-200 sm:p-6">
+          <Link href="/caregiver/dashboard" className="group inline-block">
+            <Button variant="secondary">
+              <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
+              <span>{t(lang, 'backToDashboard')}</span>
+            </Button>
+          </Link>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-bold text-[var(--ink)] sm:text-[26px]">
+                {link ? link.patient.name : t(lang, 'patientDetailTitle')}
+              </h1>
+              {link && (
+                <p className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] px-3 py-1 text-sm font-medium text-[var(--ink)]">
+                  <span>{link.patient.phone}</span>
+                  <span>·</span>
+                  <span>{link.permission}</span>
+                  <span>·</span>
+                  <span>{link.patient.timezone}</span>
+                  {patientCard?.bloodGroup ? (
+                    <>
+                      <span>·</span>
+                      <strong>{patientCard.bloodGroup}</strong>
+                    </>
+                  ) : null}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {link && (
+                <a
+                  href={`tel:${patientCard?.emergencyContactPhone || link.patient.phone}`}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-4 py-2 text-base font-semibold text-[var(--safe)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--safe)]"
                 >
-                  <KeyRound className="h-4 w-4" />
-                  <span>{bn ? 'PIN রিসেট' : 'Reset PIN'}</span>
-                </Button>
-                <Button variant="accent" onClick={() => setShowWizard((v) => !v)}>
-                  <Plus className="h-4 w-4" />
-                  <span>
-                    {showWizard ? t(lang, 'hidePrescriptionBtn') : t(lang, 'addPrescriptionBtn')}
-                  </span>
-                </Button>
-              </>
-            )}
+                  <Phone className="h-4 w-4" />
+                  <span>{bn ? 'কল' : 'Call'}</span>
+                </a>
+              )}
+              {isPrimary && (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setGeneratedPin(null);
+                      setShowPinModal(true);
+                    }}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span>{bn ? 'PIN রিসেট' : 'Reset PIN'}</span>
+                  </Button>
+                  <Button variant="accent" onClick={() => setShowWizard((v) => !v)}>
+                    <Plus className="h-4 w-4" />
+                    <span>
+                      {showWizard ? t(lang, 'hidePrescriptionBtn') : t(lang, 'addPrescriptionBtn')}
+                    </span>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </Card>
+        </section>
+      </ScrollReveal>
 
       {loading ? (
         <div className="space-y-3">
@@ -500,36 +511,39 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
         <div className="space-y-6">
           {/* Today summary bar */}
           {summary && (
-            <Card className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="text-sm text-[var(--muted)]">
-                  {bn ? 'আজকের অগ্রগতি' : "Today's Progress"}
-                </p>
-                <p className="text-2xl font-bold text-[var(--ink)]">
-                  {summary.taken} / {summary.total}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Flame className="h-6 w-6 text-[var(--accent)]" />
-                <div>
-                  <p className="text-sm text-[var(--muted)]">{bn ? 'স্ট্রিক' : 'Streak'}</p>
-                  <p className="text-xl font-bold text-[var(--ink)]">
-                    {summary.streakDays} {bn ? 'দিন' : 'days'}
+            <ScrollReveal direction="up" delay={60}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--safe)]">
+                  <p className="text-sm font-medium text-[var(--muted)]">
+                    {bn ? 'আজকের অগ্রগতি' : "Today's Progress"}
+                  </p>
+                  <p className="mt-1 text-2xl font-bold text-[var(--safe)]">
+                    {summary.taken} / {summary.total}
                   </p>
                 </div>
+                <div className="flex items-center gap-3 rounded-xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--warn)]">
+                  <Flame className="h-7 w-7 shrink-0 text-[var(--warn)]" />
+                  <div>
+                    <p className="text-sm font-medium text-[var(--muted)]">{bn ? 'স্ট্রিক' : 'Streak'}</p>
+                    <p className="text-xl font-bold text-[var(--ink)]">
+                      {summary.streakDays} {bn ? 'দিন' : 'days'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-4 text-sm text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5">
+                  <span>
+                    {bn ? 'বাকি:' : 'Pending:'} <strong>{summary.pending}</strong>
+                  </span>
+                  <span>
+                    {bn ? 'মিসড:' : 'Missed:'}{' '}
+                    <strong className="text-[var(--danger)]">{summary.missed}</strong>
+                  </span>
+                  <span>
+                    {bn ? 'বাদ:' : 'Skipped:'} <strong>{summary.skipped}</strong>
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--ink)]">
-                <span>
-                  {bn ? 'বাকি:' : 'Pending:'} <strong>{summary.pending}</strong>
-                </span>
-                <span>
-                  {bn ? 'মিসড:' : 'Missed:'} <strong>{summary.missed}</strong>
-                </span>
-                <span>
-                  {bn ? 'বাদ:' : 'Skipped:'} <strong>{summary.skipped}</strong>
-                </span>
-              </div>
-            </Card>
+            </ScrollReveal>
           )}
 
           {/* Zakaria's reusable PrescriptionWizard */}
@@ -546,25 +560,36 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
           )}
 
           {/* Today's Doses */}
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-              <CalendarClock className="h-5 w-5 text-[var(--primary)]" />
-              <span>{t(lang, 'todayDosesTitle')}</span>
-            </h2>
+          <ScrollReveal direction="up" delay={100}>
+            <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
+              <div className="flex items-center gap-2 rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-4 py-3">
+                <CalendarClock className="h-5 w-5 text-[var(--primary)]" />
+                <h2 className="text-[20px] font-bold text-[var(--ink)]">
+                  {t(lang, 'todayDosesTitle')}
+                </h2>
+              </div>
 
-            {doses.length === 0 ? (
-              <EmptyState message={t(lang, 'noDosesToday')} />
-            ) : (
-              <div className="space-y-3">
-                {doses.map((d) => {
-                  const name = bn
-                    ? d.schedule?.nameBn || d.schedule?.nameEn || 'ওষুধ'
-                    : d.schedule?.nameEn || d.schedule?.nameBn || 'Medicine';
-                  return (
-                    <div
-                      key={d.id}
-                      className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
-                    >
+              {doses.length === 0 ? (
+                <EmptyState message={t(lang, 'noDosesToday')} />
+              ) : (
+                <div className="space-y-3">
+                  {doses.map((d) => {
+                    const name = bn
+                      ? d.schedule?.nameBn || d.schedule?.nameEn || 'ওষুধ'
+                      : d.schedule?.nameEn || d.schedule?.nameBn || 'Medicine';
+                    const tintBorder =
+                      d.status === 'taken'
+                        ? 'border-[var(--tint-emerald-border)] border-l-[var(--safe)] bg-[var(--tint-emerald)]'
+                        : d.status === 'missed'
+                          ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
+                          : d.status === 'taken_late'
+                            ? 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)]'
+                            : 'border-[var(--border)] border-l-[var(--primary)] bg-[var(--navbar)]';
+                    return (
+                      <div
+                        key={d.id}
+                        className={`space-y-3 rounded-xl border border-l-4 p-3.5 transition-all duration-200 hover:-translate-y-0.5 ${tintBorder}`}
+                      >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="break-words text-base font-bold text-[var(--ink)]">
@@ -652,14 +677,16 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
               </div>
             )}
             <Disclaimer variant="card" />
-          </Card>
+          </section>
+          </ScrollReveal>
 
           {/* Active Schedules & Restock */}
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-              <PackagePlus className="h-5 w-5 text-[var(--primary)]" />
-              <span>{bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & Stock'}</span>
-            </h2>
+          <ScrollReveal direction="up" delay={140}>
+            <section className="space-y-4 rounded-2xl border border-[var(--tint-teal-border)] bg-[var(--card)] p-5">
+              <h2 className="flex items-center gap-2 rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] px-4 py-3 text-[20px] font-bold text-[var(--ink)]">
+                <PackagePlus className="h-5 w-5 text-[var(--primary)]" />
+                <span>{bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & Stock'}</span>
+              </h2>
             {schedules.length === 0 ? (
               <EmptyState message={bn ? 'কোনো শিডিউল এখনো যোগ করা হয়নি।' : 'No schedules yet.'} />
             ) : (
@@ -699,13 +726,15 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 })}
               </div>
             )}
-          </Card>
+          </section>
+          </ScrollReveal>
 
           {/* Allergies */}
-          <Card className="space-y-4">
-            <h2 className="text-[20px] font-bold text-[var(--danger)]">
-              {bn ? 'ওষুধের অ্যালার্জি' : 'Drug Allergies'}
-            </h2>
+          <ScrollReveal direction="up" delay={170}>
+            <section className="space-y-4 rounded-2xl border border-[var(--tint-rose-border)] bg-[var(--card)] p-5">
+              <h2 className="rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 py-3 text-[20px] font-bold text-[var(--danger)]">
+                {bn ? 'ওষুধের অ্যালার্জি' : 'Drug Allergies'}
+              </h2>
 
             {isPrimary && (
               <div className="space-y-3">
@@ -795,10 +824,13 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 ))}
               </div>
             )}
-          </Card>
+          </section>
+          </ScrollReveal>
 
           {/* Zakaria's reusable VitalsPanel */}
-          <VitalsPanel patientId={patientId} readOnly={isViewer} />
+          <ScrollReveal direction="up" delay={200}>
+            <VitalsPanel patientId={patientId} readOnly={isViewer} />
+          </ScrollReveal>
         </div>
       )}
 

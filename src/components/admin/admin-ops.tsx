@@ -18,12 +18,13 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Toast } from '@/components/ui/toast';
+import { Disclaimer } from '@/components/ui/disclaimer';
+import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 interface OverviewData {
   users: { total: number; active_patients: number; active_caregivers: number; active_admins: number };
@@ -202,35 +203,47 @@ function AdminOpsInner() {
 
   return (
     <div className="space-y-6">
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-[var(--ink)]">
-              <Shield className="h-6 w-6 shrink-0 text-[var(--primary)]" />
-              <span>{t(lang, 'adminOpsTitle')}</span>
-            </h1>
-            <p className="text-base text-[var(--muted)]">{t(lang, 'adminOpsSubtitle')}</p>
+      <ScrollReveal>
+        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] shadow-sm">
+                <Shield className="h-6 w-6" />
+              </span>
+              <div className="space-y-1">
+                <h1 className="text-2xl font-bold text-[var(--ink)]">
+                  {t(lang, 'adminOpsTitle')}
+                </h1>
+                <p className="text-base text-[var(--muted)]">{t(lang, 'adminOpsSubtitle')}</p>
+              </div>
+            </div>
+            <Link href="/admin/catalog" className="group">
+              <Button
+                variant="accent"
+                className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <LayoutGrid className="h-4 w-4 transition-transform duration-200 group-hover:scale-105" />
+                <span>{t(lang, 'openCatalogBtn')}</span>
+              </Button>
+            </Link>
           </div>
-          <Link href="/admin/catalog">
-            <Button variant="accent">
-              <LayoutGrid className="h-4 w-4" />
-              <span>{t(lang, 'openCatalogBtn')}</span>
-            </Button>
-          </Link>
-        </div>
-        <p className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--muted)]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
-          <span>{t(lang, 'catalogPrivacyNote')}</span>
-        </p>
-      </Card>
+          <p className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm font-medium text-[var(--muted)]">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+            <span>{t(lang, 'catalogPrivacyNote')}</span>
+          </p>
+        </section>
+      </ScrollReveal>
 
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Card key={i} className="space-y-2">
+            <div
+              key={i}
+              className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm"
+            >
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-8 w-2/3" />
-            </Card>
+            </div>
           ))}
         </div>
       ) : error ? (
@@ -238,270 +251,327 @@ function AdminOpsInner() {
       ) : (
         <div className="space-y-6">
           {/* 6 Privacy-safe KPI cards per spec */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiUsersLabel')}</p>
-              <p className="text-2xl font-bold text-[var(--ink)]">{overview?.users.total ?? 0}</p>
-              <p className="text-xs text-[var(--muted)]">
-                P: {overview?.users.active_patients ?? 0} · C:{' '}
-                {overview?.users.active_caregivers ?? 0} · A: {overview?.users.active_admins ?? 0}
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">
-                {bn ? 'সক্রিয় রোগী ও কেয়ারগিভার' : 'Active Patients & Caregivers'}
-              </p>
-              <p className="text-2xl font-bold text-[var(--ink)]">
-                {(overview?.users.active_patients ?? 0) + (overview?.users.active_caregivers ?? 0)}
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                {bn ? 'রোগী:' : 'Patients:'} {overview?.users.active_patients ?? 0} ·{' '}
-                {bn ? 'কেয়ারগিভার:' : 'Caregivers:'} {overview?.users.active_caregivers ?? 0}
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiBrandsLabel')}</p>
-              <p className="text-2xl font-bold text-[var(--ink)]">
-                {overview?.catalog.brands ?? 0} / {overview?.catalog.generics ?? 0}
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                {bn ? 'সক্রিয় ক্যাটালগ সংখ্যা' : 'Total catalog entries'}
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">
-                {bn ? 'যাচাইকৃত ব্র্যান্ড দাম' : 'Verified Brand Prices'}
-              </p>
-              <p className="text-2xl font-bold text-[var(--ink)]">
-                {overview?.catalog.verified_brands ?? 0} / {overview?.catalog.brands ?? 0}
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                {bn ? 'বাকি ডেমো দাম:' : 'Unverified demo:'}{' '}
-                {dq?.unverified_brands_count ?? 0}
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiRulesLabel')}</p>
-              <p className="text-2xl font-bold text-[var(--ink)]">
-                {overview?.catalog.interactions ?? 0}
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                draft: {overview?.catalog.draft_interactions ?? 0} · verified:{' '}
-                {overview?.catalog.verified_interactions ?? 0}
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-sm text-[var(--muted)]">{t(lang, 'kpiHeartbeatLabel')}</p>
-              <p
-                className={`flex items-center gap-2 text-2xl font-bold ${
-                  heartbeatHealthy ? 'text-[var(--safe)]' : 'text-[var(--danger)]'
+          <ScrollReveal delay={40}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiUsersLabel')}</p>
+                <p className="text-2xl font-bold text-[var(--ink)]">{overview?.users.total ?? 0}</p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  P: {overview?.users.active_patients ?? 0} · C:{' '}
+                  {overview?.users.active_caregivers ?? 0} · A: {overview?.users.active_admins ?? 0}
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <p className="text-sm font-semibold text-[var(--muted)]">
+                  {bn ? 'সক্রিয় রোগী ও কেয়ারগিভার' : 'Active Patients & Caregivers'}
+                </p>
+                <p className="text-2xl font-bold text-[var(--ink)]">
+                  {(overview?.users.active_patients ?? 0) + (overview?.users.active_caregivers ?? 0)}
+                </p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  {bn ? 'রোগী:' : 'Patients:'} {overview?.users.active_patients ?? 0} ·{' '}
+                  {bn ? 'কেয়ারগিভার:' : 'Caregivers:'} {overview?.users.active_caregivers ?? 0}
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiBrandsLabel')}</p>
+                <p className="text-2xl font-bold text-[var(--ink)]">
+                  {overview?.catalog.brands ?? 0} / {overview?.catalog.generics ?? 0}
+                </p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  {bn ? 'সক্রিয় ক্যাটালগ সংখ্যা' : 'Total catalog entries'}
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <p className="text-sm font-semibold text-[var(--muted)]">
+                  {bn ? 'যাচাইকৃত ব্র্যান্ড দাম' : 'Verified Brand Prices'}
+                </p>
+                <p className="text-2xl font-bold text-[var(--ink)]">
+                  {overview?.catalog.verified_brands ?? 0} / {overview?.catalog.brands ?? 0}
+                </p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  {bn ? 'বাকি ডেমো দাম:' : 'Unverified demo:'}{' '}
+                  {dq?.unverified_brands_count ?? 0}
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--card)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md">
+                <p className="text-sm font-semibold text-[var(--muted)]">{t(lang, 'kpiRulesLabel')}</p>
+                <p className="text-2xl font-bold text-[var(--ink)]">
+                  {overview?.catalog.interactions ?? 0}
+                </p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  draft: {overview?.catalog.draft_interactions ?? 0} · verified:{' '}
+                  {overview?.catalog.verified_interactions ?? 0}
+                </p>
+              </div>
+              <div
+                className={`space-y-1.5 rounded-2xl border p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                  heartbeatHealthy
+                    ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)]'
+                    : 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)]'
                 }`}
               >
-                <Activity className="h-5 w-5" />
-                <span>
-                  {heartbeatAge !== null && heartbeatAge !== undefined
-                    ? `${heartbeatAge}s`
-                    : 'N/A'}
-                </span>
-              </p>
-              <p className="text-xs text-[var(--muted)]">
-                {bn ? 'পেন্ডিং/ব্যর্থ জব:' : 'Pending/Failed jobs:'}{' '}
-                {overview?.jobs.pending ?? 0} / {overview?.jobs.failed ?? 0}
-              </p>
-            </Card>
-          </div>
+                <p className="text-sm font-semibold text-[var(--muted)]">
+                  {t(lang, 'kpiHeartbeatLabel')}
+                </p>
+                <p
+                  className={`flex items-center gap-2 text-2xl font-bold ${
+                    heartbeatHealthy ? 'text-[var(--safe)]' : 'text-[var(--danger)]'
+                  }`}
+                >
+                  <Activity className="h-5 w-5" />
+                  <span>
+                    {heartbeatAge !== null && heartbeatAge !== undefined
+                      ? `${heartbeatAge}s`
+                      : 'N/A'}
+                  </span>
+                </p>
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  {bn ? 'পেন্ডিং/ব্যর্থ জব:' : 'Pending/Failed jobs:'}{' '}
+                  {overview?.jobs.pending ?? 0} / {overview?.jobs.failed ?? 0}
+                </p>
+              </div>
+            </div>
+          </ScrollReveal>
 
           {/* Data Quality + Simulator */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="space-y-3">
-              <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-                <Database className="h-5 w-5 text-[var(--primary)]" />
-                <span>{t(lang, 'dqTitle')}</span>
-              </h2>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3">
-                  <p className="text-sm text-[var(--muted)]">{t(lang, 'dqUnverifiedBrands')}</p>
-                  <p className="text-xl font-bold text-[var(--warn)]">
-                    {dq?.unverified_brands_count ?? 0}
-                  </p>
+            <ScrollReveal delay={60}>
+              <section className="h-full space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] text-[var(--primary)]">
+                    <Database className="h-5 w-5" />
+                  </span>
+                  <span>{t(lang, 'dqTitle')}</span>
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'dqUnverifiedBrands')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--warn)]">
+                      {dq?.unverified_brands_count ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'dqDraftRules')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--danger)]">
+                      {dq?.draft_interactions_count ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'dqMissingPill')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--ink)]">
+                      {dq?.brands_missing_pill_info_count ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'dqEmptyGenerics')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--ink)]">
+                      {dq?.generics_without_brands_count ?? 0}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3">
-                  <p className="text-sm text-[var(--muted)]">{t(lang, 'dqDraftRules')}</p>
-                  <p className="text-xl font-bold text-[var(--warn)]">
-                    {dq?.draft_interactions_count ?? 0}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3">
-                  <p className="text-sm text-[var(--muted)]">{t(lang, 'dqMissingPill')}</p>
-                  <p className="text-xl font-bold text-[var(--ink)]">
-                    {dq?.brands_missing_pill_info_count ?? 0}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3">
-                  <p className="text-sm text-[var(--muted)]">{t(lang, 'dqEmptyGenerics')}</p>
-                  <p className="text-xl font-bold text-[var(--ink)]">
-                    {dq?.generics_without_brands_count ?? 0}
-                  </p>
-                </div>
-              </div>
-            </Card>
+              </section>
+            </ScrollReveal>
 
-            <Card className="space-y-3">
-              <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-                <FlaskConical className="h-5 w-5 text-[var(--primary)]" />
-                <span>{t(lang, 'simTitle')}</span>
-              </h2>
-              <p className="text-sm text-[var(--muted)]">{t(lang, 'simDesc')}</p>
-              <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-2">
-                {generics.map((g) => {
-                  const selected = selectedGenIds.includes(g.id);
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => toggleGenericSelection(g.id)}
-                      className={`min-h-[40px] rounded-md border px-3 py-1 text-sm font-medium ${
-                        selected
-                          ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                          : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)]'
-                      }`}
-                    >
-                      {g.name_en}
-                    </button>
-                  );
-                })}
-              </div>
-              <Button
-                variant="primary"
-                disabled={busy || selectedGenIds.length < 2}
-                onClick={() => void handleSimulate()}
-              >
-                {t(lang, 'simRunBtn')} ({selectedGenIds.length})
-              </Button>
-              {simResults !== null &&
-                (simResults.length === 0 ? (
-                  <EmptyState message={t(lang, 'simNoMatch')} />
-                ) : (
-                  <div className="space-y-2">
-                    {simResults.map((m) => (
-                      <div
-                        key={m.id}
-                        className={`rounded-lg border bg-[var(--card)] p-3 text-sm ${
-                          m.severity === 'RED'
-                            ? 'border-[var(--danger)] text-[var(--danger)]'
-                            : 'border-[var(--warn)] text-[var(--warn)]'
+            <ScrollReveal delay={100}>
+              <section className="h-full space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--card)] p-5 shadow-sm">
+                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]">
+                    <FlaskConical className="h-5 w-5" />
+                  </span>
+                  <span>{t(lang, 'simTitle')}</span>
+                </h2>
+                <p className="text-sm text-[var(--muted)]">{t(lang, 'simDesc')}</p>
+                <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3">
+                  {generics.map((g) => {
+                    const selected = selectedGenIds.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => toggleGenericSelection(g.id)}
+                        className={`min-h-[40px] rounded-lg border px-3 py-1 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 ${
+                          selected
+                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white shadow-sm'
+                            : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--tint-indigo-border)] hover:bg-[var(--tint-indigo)]'
                         }`}
                       >
-                        <p className="flex items-center gap-1 font-bold">
-                          <AlertTriangle className="h-4 w-4 shrink-0" />
-                          <span>
-                            {m.generic_a.name_en} + {m.generic_b.name_en} ({m.severity} ·{' '}
-                            {m.review_status})
-                          </span>
-                        </p>
-                        <p className="mt-1 text-[var(--ink)]">
-                          {bn ? m.warning_bn : m.warning_en || m.warning_bn}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-            </Card>
+                        {g.name_en}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  variant="primary"
+                  disabled={busy || selectedGenIds.length < 2}
+                  onClick={() => void handleSimulate()}
+                  className="transition-all duration-200 hover:-translate-y-0.5"
+                >
+                  {t(lang, 'simRunBtn')} ({selectedGenIds.length})
+                </Button>
+                {simResults !== null &&
+                  (simResults.length === 0 ? (
+                    <div className="rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-3">
+                      <EmptyState message={t(lang, 'simNoMatch')} />
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {simResults.map((m) => (
+                        <div
+                          key={m.id}
+                          className={`rounded-xl border border-l-4 p-3.5 text-sm shadow-sm ${
+                            m.severity === 'RED'
+                              ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)] text-[var(--danger)]'
+                              : 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)] text-[var(--warn)]'
+                          }`}
+                        >
+                          <p className="flex items-center gap-1.5 font-bold">
+                            <AlertTriangle className="h-4 w-4 shrink-0" />
+                            <span>
+                              {m.generic_a.name_en} + {m.generic_b.name_en} ({m.severity} ·{' '}
+                              {m.review_status})
+                            </span>
+                          </p>
+                          <p className="mt-1 font-medium text-[var(--ink)]">
+                            {bn ? m.warning_bn : m.warning_en || m.warning_bn}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                <Disclaimer variant="card" />
+              </section>
+            </ScrollReveal>
           </div>
 
           {/* Jobs Queue */}
-          <Card className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[20px] font-bold text-[var(--ink)]">{t(lang, 'jobsTitle')}</h2>
-              <Button
-                variant="secondary"
-                disabled={busy || (overview?.jobs.failed ?? 0) === 0}
-                onClick={() => void handleRetryAllFailed()}
-              >
-                <RefreshCw className="h-4 w-4" />
-                <span>{t(lang, 'retryFailedBtn')}</span>
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
+          <ScrollReveal delay={60}>
+            <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]">
+                    <Activity className="h-5 w-5" />
+                  </span>
+                  <span>{t(lang, 'jobsTitle')}</span>
+                </h2>
                 <Button
-                  key={st}
-                  variant={jobFilter === st ? 'primary' : 'secondary'}
-                  onClick={() => setJobFilter(st)}
+                  variant="secondary"
+                  disabled={busy || (overview?.jobs.failed ?? 0) === 0}
+                  onClick={() => void handleRetryAllFailed()}
+                  className="transition-all duration-200 hover:-translate-y-0.5"
                 >
-                  {st}
+                  <RefreshCw className="h-4 w-4" />
+                  <span>{t(lang, 'retryFailedBtn')}</span>
                 </Button>
-              ))}
-            </div>
-            {filteredJobs.length === 0 ? (
-              <EmptyState message={t(lang, 'noJobsMsg')} />
-            ) : (
-              <div className="space-y-2">
-                {filteredJobs.map((j) => (
-                  <div
-                    key={j.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
+              </div>
+              <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-2">
+                {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
+                  <Button
+                    key={st}
+                    variant={jobFilter === st ? 'primary' : 'secondary'}
+                    onClick={() => setJobFilter(st)}
+                    className="transition-all duration-200 hover:-translate-y-0.5"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[var(--ink)]">
-                        {j.trigger} · {j.status} · attempts: {j.attempts}
-                      </p>
-                      <p className="text-xs text-[var(--muted)]">
-                        {j.duration_ms !== null ? `${j.duration_ms}ms · ` : ''}
-                        {new Date(j.created_at).toLocaleString()}
-                      </p>
-                      {j.last_error && (
-                        <p className="text-xs text-[var(--danger)]">{j.last_error}</p>
-                      )}
-                    </div>
-                    {j.status === 'failed' && (
-                      <Button variant="accent" disabled={busy} onClick={() => void handleRetryJob(j.id)}>
-                        {t(lang, 'retryJobBtn')}
-                      </Button>
-                    )}
-                    {j.status === 'done' && (
-                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--safe)]">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>done</span>
-                      </span>
-                    )}
-                  </div>
+                    {st}
+                  </Button>
                 ))}
               </div>
-            )}
-          </Card>
+              {filteredJobs.length === 0 ? (
+                <EmptyState message={t(lang, 'noJobsMsg')} />
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredJobs.map((j) => {
+                    const jobTone =
+                      j.status === 'done'
+                        ? 'border-[var(--tint-emerald-border)] border-l-[var(--safe)] bg-[var(--tint-emerald)]'
+                        : j.status === 'failed'
+                          ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
+                          : 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)]';
+                    return (
+                      <div
+                        key={j.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${jobTone}`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[var(--ink)]">
+                            {j.trigger} · {j.status} · attempts: {j.attempts}
+                          </p>
+                          <p className="text-xs font-medium text-[var(--muted)]">
+                            {j.duration_ms !== null ? `${j.duration_ms}ms · ` : ''}
+                            {new Date(j.created_at).toLocaleString()}
+                          </p>
+                          {j.last_error && (
+                            <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
+                              {j.last_error}
+                            </p>
+                          )}
+                        </div>
+                        {j.status === 'failed' && (
+                          <Button
+                            variant="accent"
+                            disabled={busy}
+                            onClick={() => void handleRetryJob(j.id)}
+                          >
+                            {t(lang, 'retryJobBtn')}
+                          </Button>
+                        )}
+                        {j.status === 'done' && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--card)] px-2.5 py-1 text-sm font-semibold text-[var(--safe)]">
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>done</span>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </ScrollReveal>
 
           {/* Audit Logs */}
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-[20px] font-bold text-[var(--ink)]">
-              <ClipboardList className="h-5 w-5 text-[var(--primary)]" />
-              <span>{t(lang, 'auditTitle')}</span>
-            </h2>
-            {audits.length === 0 ? (
-              <EmptyState message={t(lang, 'noAuditMsg')} />
-            ) : (
-              <div className="space-y-2">
-                {audits.map((a) => (
-                  <div
-                    key={a.id}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3 text-sm"
-                  >
-                    <p className="font-bold text-[var(--ink)]">
-                      {a.action} · {a.entity_type}
-                    </p>
-                    <p className="text-xs text-[var(--muted)]">
-                      {a.actor.name} ({a.actor.role}) · {new Date(a.created_at).toLocaleString()}
-                    </p>
-                    {a.diff_json && (
-                      <pre className="mt-1 overflow-x-auto text-xs text-[var(--muted)]">
-                        {JSON.stringify(a.diff_json)}
-                      </pre>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          <ScrollReveal delay={80}>
+            <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+              <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[var(--ink)]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]">
+                  <ClipboardList className="h-5 w-5" />
+                </span>
+                <span>{t(lang, 'auditTitle')}</span>
+              </h2>
+              {audits.length === 0 ? (
+                <EmptyState message={t(lang, 'noAuditMsg')} />
+              ) : (
+                <div className="space-y-2.5">
+                  {audits.map((a) => (
+                    <div
+                      key={a.id}
+                      className="rounded-xl border border-[var(--border)] bg-[var(--navbar)] p-3.5 text-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-teal-border)] hover:bg-[var(--tint-teal)]"
+                    >
+                      <p className="font-bold text-[var(--ink)]">
+                        {a.action} · {a.entity_type}
+                      </p>
+                      <p className="text-xs font-medium text-[var(--muted)]">
+                        {a.actor.name} ({a.actor.role}) · {new Date(a.created_at).toLocaleString()}
+                      </p>
+                      {a.diff_json && (
+                        <pre className="mt-1.5 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--muted)]">
+                          {JSON.stringify(a.diff_json)}
+                        </pre>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </ScrollReveal>
         </div>
       )}
 

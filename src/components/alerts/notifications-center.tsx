@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Disclaimer } from '@/components/ui/disclaimer';
+import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { Toast } from '@/components/ui/toast';
 
 interface AlertItem {
@@ -183,44 +184,48 @@ function NotificationsCenterInner() {
 
   return (
     <div className="space-y-6">
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-[var(--ink)]">
-              <Bell className="h-6 w-6 shrink-0 text-[var(--primary)]" />
-              <span>
-                {t(lang, 'alertsTitle')}
-                {unreadCount > 0 ? ` (${unreadCount})` : ''}
-              </span>
-            </h1>
-            <p className="text-base text-[var(--muted)]">{t(lang, 'alertsSubtitle')}</p>
+      <ScrollReveal direction="up">
+        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 transition-colors duration-200 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold text-[var(--ink)] sm:text-[26px]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)]">
+                  <Bell className="h-5 w-5" />
+                </span>
+                <span>
+                  {t(lang, 'alertsTitle')}
+                  {unreadCount > 0 ? ` (${unreadCount})` : ''}
+                </span>
+              </h1>
+              <p className="text-base text-[var(--muted)]">{t(lang, 'alertsSubtitle')}</p>
+            </div>
+
+            <Button
+              variant="secondary"
+              disabled={busyId === 'all' || unreadCount === 0}
+              onClick={() => void handleMarkAllRead()}
+            >
+              <CheckCheck className="h-4 w-4" />
+              <span>{t(lang, 'markAllReadBtn')}</span>
+            </Button>
           </div>
 
-          <Button
-            variant="secondary"
-            disabled={busyId === 'all' || unreadCount === 0}
-            onClick={() => void handleMarkAllRead()}
-          >
-            <CheckCheck className="h-4 w-4" />
-            <span>{t(lang, 'markAllReadBtn')}</span>
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant={!unreadOnly ? 'primary' : 'secondary'}
-            onClick={() => setUnreadOnly(false)}
-          >
-            {t(lang, 'allAlertsLabel')}
-          </Button>
-          <Button
-            variant={unreadOnly ? 'primary' : 'secondary'}
-            onClick={() => setUnreadOnly(true)}
-          >
-            {t(lang, 'unreadOnlyLabel')}
-          </Button>
-        </div>
-      </Card>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={!unreadOnly ? 'primary' : 'secondary'}
+              onClick={() => setUnreadOnly(false)}
+            >
+              {t(lang, 'allAlertsLabel')}
+            </Button>
+            <Button
+              variant={unreadOnly ? 'primary' : 'secondary'}
+              onClick={() => setUnreadOnly(true)}
+            >
+              {t(lang, 'unreadOnlyLabel')}
+            </Button>
+          </div>
+        </section>
+      </ScrollReveal>
 
       {loading ? (
         <div className="space-y-3">
@@ -243,109 +248,118 @@ function NotificationsCenterInner() {
           <EmptyState message={t(lang, 'noAlertsMsg')} />
         </Card>
       ) : (
-        <div className="space-y-3">
-          {items.map((a) => {
-            const severityStyle =
-              a.severity === 'RED'
-                ? 'border-[var(--danger)] text-[var(--danger)]'
-                : a.severity === 'YELLOW'
-                  ? 'border-[var(--warn)] text-[var(--warn)]'
-                  : 'border-[var(--primary)] text-[var(--primary)]';
-            const severityLabel =
-              a.severity === 'RED'
-                ? t(lang, 'severityRed')
-                : a.severity === 'YELLOW'
-                  ? t(lang, 'severityYellow')
-                  : t(lang, 'alertInfoBadge');
-            const SeverityIcon = a.severity === 'INFO' ? Info : AlertTriangle;
-            const patientContact = phoneByPatient[a.patient_id];
+        <ScrollReveal direction="up" delay={60}>
+          <div className="space-y-3">
+            {items.map((a) => {
+              const severityStyle =
+                a.severity === 'RED'
+                  ? 'border-[var(--tint-rose-border)] text-[var(--danger)] bg-[var(--tint-rose)]'
+                  : a.severity === 'YELLOW'
+                    ? 'border-[var(--tint-amber-border)] text-[var(--warn)] bg-[var(--tint-amber)]'
+                    : 'border-[var(--tint-teal-border)] text-[var(--primary)] bg-[var(--tint-teal)]';
+              const cardTint = a.resolved_at
+                ? 'border-[var(--tint-emerald-border)] border-l-[var(--safe)] bg-[var(--card)]'
+                : a.severity === 'RED'
+                  ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
+                  : a.severity === 'YELLOW'
+                    ? 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)]'
+                    : 'border-[var(--tint-teal-border)] border-l-[var(--primary)] bg-[var(--tint-teal)]';
+              const severityLabel =
+                a.severity === 'RED'
+                  ? t(lang, 'severityRed')
+                  : a.severity === 'YELLOW'
+                    ? t(lang, 'severityYellow')
+                    : t(lang, 'alertInfoBadge');
+              const SeverityIcon = a.severity === 'INFO' ? Info : AlertTriangle;
+              const patientContact = phoneByPatient[a.patient_id];
 
-            return (
-              <Card
-                key={a.id}
-                className={`space-y-3 ${!a.is_read ? 'border-[var(--primary)]' : ''}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <h2 className="break-words text-[20px] font-bold text-[var(--ink)]">
-                      {bn ? a.title_bn : a.title_en}
-                    </h2>
-                    <p className="text-sm text-[var(--muted)]">
-                      {patientContact ? `${patientContact.name} · ` : ''}
-                      {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
-                    </p>
+              return (
+                <section
+                  key={a.id}
+                  className={`space-y-3 rounded-2xl border border-l-4 p-5 transition-all duration-200 hover:-translate-y-0.5 ${cardTint}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <h2 className="break-words text-[20px] font-bold text-[var(--ink)]">
+                        {bn ? a.title_bn : a.title_en}
+                      </h2>
+                      <p className="text-sm text-[var(--muted)]">
+                        {patientContact ? `${patientContact.name} · ` : ''}
+                        {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-sm font-semibold ${severityStyle}`}
+                      >
+                        <SeverityIcon className="h-4 w-4 shrink-0" />
+                        <span>{severityLabel}</span>
+                      </span>
+                      {a.resolved_at ? (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-2.5 py-1 text-sm font-semibold text-[var(--safe)]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>{t(lang, 'resolvedBadge')}</span>
+                        </span>
+                      ) : !a.is_read ? (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--tint-indigo-border)] bg-[var(--card)] px-2.5 py-1 text-sm font-semibold text-[var(--primary)]">
+                          {t(lang, 'newBadge')}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-sm text-[var(--muted)]">
+                          {t(lang, 'readBadge')}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold ${severityStyle}`}
-                    >
-                      <SeverityIcon className="h-4 w-4 shrink-0" />
-                      <span>{severityLabel}</span>
-                    </span>
-                    {a.resolved_at ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--safe)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--safe)]">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>{t(lang, 'resolvedBadge')}</span>
-                      </span>
-                    ) : !a.is_read ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--primary)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--primary)]">
-                        {t(lang, 'newBadge')}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--navbar)] px-2.5 py-1 text-sm text-[var(--muted)]">
-                        {t(lang, 'readBadge')}
-                      </span>
-                    )}
-                  </div>
-                </div>
 
-                <p className="text-base text-[var(--ink)]">
-                  {bn ? a.message_bn : a.message_en}
-                </p>
-
-                {a.resolved_note && a.resolved_note !== 'resolved_by_user' && (
-                  <p className="rounded-md border border-[var(--border)] bg-[var(--navbar)] px-3 py-1.5 text-sm text-[var(--muted)]">
-                    {bn ? 'সমাধানের নোট:' : 'Resolution note:'} {a.resolved_note}
+                  <p className="text-base text-[var(--ink)]">
+                    {bn ? a.message_bn : a.message_en}
                   </p>
-                )}
 
-                {!a.resolved_at && (
-                  <div className="flex flex-wrap gap-2">
-                    {patientContact && (
-                      <a
-                        href={`tel:${patientContact.phone}`}
-                        className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--safe)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--safe)] hover:bg-[var(--navbar)]"
-                      >
-                        <Phone className="h-4 w-4 shrink-0" />
-                        <span>{bn ? 'কল করুন' : 'Call'}</span>
-                      </a>
-                    )}
-                    {!a.acknowledged_at && (
+                  {a.resolved_note && a.resolved_note !== 'resolved_by_user' && (
+                    <p className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm text-[var(--muted)]">
+                      {bn ? 'সমাধানের নোট:' : 'Resolution note:'} {a.resolved_note}
+                    </p>
+                  )}
+
+                  {!a.resolved_at && (
+                    <div className="flex flex-wrap gap-2">
+                      {patientContact && (
+                        <a
+                          href={`tel:${patientContact.phone}`}
+                          className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-4 py-2 text-base font-semibold text-[var(--safe)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--safe)]"
+                        >
+                          <Phone className="h-4 w-4 shrink-0" />
+                          <span>{bn ? 'কল করুন' : 'Call'}</span>
+                        </a>
+                      )}
+                      {!a.acknowledged_at && (
+                        <Button
+                          variant="secondary"
+                          disabled={busyId === a.id}
+                          onClick={() => void handleAcknowledge(a.id)}
+                        >
+                          {t(lang, 'ackBtn')}
+                        </Button>
+                      )}
                       <Button
-                        variant="secondary"
+                        variant="accent"
                         disabled={busyId === a.id}
-                        onClick={() => void handleAcknowledge(a.id)}
+                        onClick={() => {
+                          setResolveTarget(a);
+                          setResolveNote('');
+                        }}
                       >
-                        {t(lang, 'ackBtn')}
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{t(lang, 'resolveBtn')}</span>
                       </Button>
-                    )}
-                    <Button
-                      variant="accent"
-                      disabled={busyId === a.id}
-                      onClick={() => {
-                        setResolveTarget(a);
-                        setResolveNote('');
-                      }}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>{t(lang, 'resolveBtn')}</span>
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
-        </div>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </ScrollReveal>
       )}
 
       <Disclaimer variant="card" />

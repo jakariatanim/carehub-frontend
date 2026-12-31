@@ -9,6 +9,7 @@ import {
   Lock,
   Pill,
   Plus,
+  Search,
   Shield,
   Trash2,
   Unlock,
@@ -18,7 +19,6 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,6 +27,7 @@ import { ErrorState } from '@/components/ui/error';
 import { Modal } from '@/components/ui/modal';
 import { Toast } from '@/components/ui/toast';
 import { Disclaimer } from '@/components/ui/disclaimer';
+import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 type TabKey = 'generics' | 'brands' | 'interactions' | 'users';
 
@@ -134,6 +135,15 @@ function CatalogManagerInner() {
   // Password reset modal
   const [resetTarget, setResetTarget] = useState<AdminUserItem | null>(null);
   const [tempPassword, setTempPassword] = useState('');
+
+  // Client-side search & filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [genericFilter, setGenericFilter] = useState<'all' | 'nti'>('all');
+  const [brandFilter, setBrandFilter] = useState<'all' | 'verified' | 'draft'>('all');
+  const [ruleFilter, setRuleFilter] = useState<'all' | 'draft' | 'verified' | 'RED' | 'YELLOW'>(
+    'all',
+  );
+  const [userFilter, setUserFilter] = useState<'all' | 'active' | 'inactive' | 'locked'>('all');
 
   useEffect(() => {
     if (!toast) return;
@@ -455,6 +465,53 @@ function CatalogManagerInner() {
     }
   };
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredGenerics = generics.filter((g) => {
+    if (genericFilter === 'nti' && !g.is_nti) return false;
+    if (!q) return true;
+    return (
+      g.name_en.toLowerCase().includes(q) ||
+      g.name_bn.toLowerCase().includes(q) ||
+      g.category.toLowerCase().includes(q)
+    );
+  });
+  const filteredBrands = brands.filter((b) => {
+    if (brandFilter === 'verified' && !b.last_verified_at) return false;
+    if (brandFilter === 'draft' && b.last_verified_at) return false;
+    if (!q) return true;
+    return (
+      b.name_en.toLowerCase().includes(q) ||
+      b.name_bn.toLowerCase().includes(q) ||
+      b.company.toLowerCase().includes(q) ||
+      b.medicine_code.toLowerCase().includes(q)
+    );
+  });
+  const filteredInteractions = interactions.filter((r) => {
+    if (ruleFilter === 'draft' && r.review_status !== 'draft') return false;
+    if (ruleFilter === 'verified' && r.review_status !== 'verified') return false;
+    if (ruleFilter === 'RED' && r.severity !== 'RED') return false;
+    if (ruleFilter === 'YELLOW' && r.severity !== 'YELLOW') return false;
+    if (!q) return true;
+    return (
+      r.generic_a.name_en.toLowerCase().includes(q) ||
+      r.generic_b.name_en.toLowerCase().includes(q) ||
+      r.warning_bn.toLowerCase().includes(q) ||
+      (r.warning_en ?? '').toLowerCase().includes(q)
+    );
+  });
+  const filteredUsers = users.filter((u) => {
+    const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
+    if (userFilter === 'active' && !u.is_active) return false;
+    if (userFilter === 'inactive' && u.is_active) return false;
+    if (userFilter === 'locked' && !isLocked) return false;
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.phone.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q)
+    );
+  });
+
   const tabs: Array<{ key: TabKey; label: string; Icon: typeof Pill }> = [
     { key: 'generics', label: t(lang, 'tabGenerics'), Icon: Pill },
     { key: 'brands', label: t(lang, 'tabBrands'), Icon: Pill },
@@ -464,39 +521,58 @@ function CatalogManagerInner() {
 
   return (
     <div className="space-y-6">
-      <Card className="space-y-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-[var(--ink)]">
-          <Shield className="h-6 w-6 shrink-0 text-[var(--primary)]" />
-          <span>{t(lang, 'catalogTitle')}</span>
-        </h1>
-        <p className="text-base text-[var(--muted)]">{t(lang, 'catalogSubtitle')}</p>
-        <p className="flex items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-sm text-[var(--muted)]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
-          <span>{t(lang, 'catalogPrivacyNote')}</span>
-        </p>
+      <ScrollReveal>
+        <section className="space-y-4 rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-5 shadow-sm sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] shadow-sm">
+              <Shield className="h-6 w-6" />
+            </span>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold text-[var(--ink)]">{t(lang, 'catalogTitle')}</h1>
+              <p className="text-base text-[var(--muted)]">{t(lang, 'catalogSubtitle')}</p>
+            </div>
+          </div>
+          <p className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm font-medium text-[var(--muted)]">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--primary)]" />
+            <span>{t(lang, 'catalogPrivacyNote')}</span>
+          </p>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {tabs.map(({ key, label, Icon }) => (
-            <Button
-              key={key}
-              variant={tab === key ? 'primary' : 'secondary'}
-              onClick={() => setTab(key)}
-              className="w-full"
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{label}</span>
-            </Button>
-          ))}
-        </div>
-      </Card>
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1.5 sm:grid-cols-4">
+            {tabs.map(({ key, label, Icon }) => {
+              const active = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setTab(key);
+                    setSearchQuery('');
+                  }}
+                  className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 ${
+                    active
+                      ? 'bg-[var(--primary)] text-white shadow-sm'
+                      : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </ScrollReveal>
 
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((n) => (
-            <Card key={n} className="space-y-2">
+            <div
+              key={n}
+              className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm"
+            >
               <Skeleton className="h-6 w-1/2" />
               <Skeleton className="h-4 w-2/3" />
-            </Card>
+            </div>
           ))}
         </div>
       ) : error ? (
@@ -506,71 +582,118 @@ function CatalogManagerInner() {
           onRetry={() => void loadTab(tab)}
         />
       ) : tab === 'generics' ? (
-        <div className="space-y-4">
-          <Card className="space-y-4">
-            <h2 className="text-[20px] font-bold text-[var(--ink)]">{t(lang, 'addGenericTitle')}</h2>
-            <form
-              onSubmit={handleAddGeneric}
-              className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end"
-            >
-              <Input
-                id="g-name-en"
-                label={t(lang, 'nameEnLabel')}
-                value={gNameEn}
-                onChange={(e) => setGNameEn(e.target.value)}
-                required
-              />
-              <Input
-                id="g-name-bn"
-                label={t(lang, 'nameBnLabel')}
-                value={gNameBn}
-                onChange={(e) => setGNameBn(e.target.value)}
-                required
-              />
-              <Input
-                id="g-cat"
-                label={t(lang, 'categoryLabel')}
-                value={gCategory}
-                onChange={(e) => setGCategory(e.target.value)}
-                required
-              />
-              <div className="flex flex-col gap-2">
-                <label className="flex min-h-[40px] items-center gap-2 text-sm text-[var(--ink)]">
-                  <input
-                    type="checkbox"
-                    checked={gIsNti}
-                    onChange={(e) => setGIsNti(e.target.checked)}
-                    className="h-5 w-5"
-                  />
-                  <span>{t(lang, 'ntiCheckboxLabel')}</span>
-                </label>
-                <Button type="submit" variant="accent" disabled={saving}>
-                  <Plus className="h-4 w-4" />
-                  <span>{t(lang, 'saveBtn')}</span>
-                </Button>
-              </div>
-            </form>
-          </Card>
+        <div className="space-y-5">
+          <ScrollReveal delay={40}>
+            <section className="space-y-4 rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-5 shadow-sm">
+              <h2 className="text-[20px] font-bold text-[var(--ink)]">
+                {t(lang, 'addGenericTitle')}
+              </h2>
+              <form
+                onSubmit={handleAddGeneric}
+                className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end"
+              >
+                <Input
+                  id="g-name-en"
+                  label={t(lang, 'nameEnLabel')}
+                  value={gNameEn}
+                  onChange={(e) => setGNameEn(e.target.value)}
+                  required
+                />
+                <Input
+                  id="g-name-bn"
+                  label={t(lang, 'nameBnLabel')}
+                  value={gNameBn}
+                  onChange={(e) => setGNameBn(e.target.value)}
+                  required
+                />
+                <Input
+                  id="g-cat"
+                  label={t(lang, 'categoryLabel')}
+                  value={gCategory}
+                  onChange={(e) => setGCategory(e.target.value)}
+                  required
+                />
+                <div className="flex flex-col gap-2">
+                  <label className="flex min-h-[40px] items-center gap-2 text-sm font-medium text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={gIsNti}
+                      onChange={(e) => setGIsNti(e.target.checked)}
+                      className="h-5 w-5"
+                    />
+                    <span>{t(lang, 'ntiCheckboxLabel')}</span>
+                  </label>
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    disabled={saving}
+                    className="transition-all duration-200 hover:-translate-y-0.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{t(lang, 'saveBtn')}</span>
+                  </Button>
+                </div>
+              </form>
+            </section>
+          </ScrollReveal>
 
-          {generics.length === 0 ? (
-            <Card>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={bn ? 'জেনেরিক খুঁজুন...' : 'Search generics...'}
+                aria-label={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
+                className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'nti'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setGenericFilter(f)}
+                  className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                    genericFilter === f
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-amber)]'
+                  }`}
+                >
+                  {f === 'all' ? (bn ? 'সব' : 'All') : 'NTI'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredGenerics.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
               <EmptyState message={t(lang, 'emptyTabData')} />
-            </Card>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {generics.map((g) => (
-                <Card key={g.id} className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-[20px] font-bold text-[var(--ink)]">
-                      {g.name_en} / {g.name_bn}
-                    </p>
-                    <p className="text-sm text-[var(--muted)]">
-                      {g.category} · {g.brand_ingredient_count} brands
-                    </p>
+              {filteredGenerics.map((g) => (
+                <div
+                  key={g.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-indigo-border)] hover:shadow-md"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] text-[var(--primary)]">
+                      <Pill className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="break-words text-[20px] font-bold text-[var(--ink)]">
+                        {g.name_en} / {g.name_bn}
+                      </p>
+                      <p className="text-sm font-medium text-[var(--muted)]">
+                        {g.category} · {g.brand_ingredient_count} brands
+                      </p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {g.is_nti && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
                         <AlertTriangle className="h-4 w-4" />
                         <span>{t(lang, 'ntiBadge')}</span>
                       </span>
@@ -583,207 +706,256 @@ function CatalogManagerInner() {
                       {g.is_nti ? (bn ? 'NTI সরান' : 'Unset NTI') : bn ? 'NTI করুন' : 'Mark NTI'}
                     </Button>
                   </div>
-                </Card>
+                </div>
               ))}
             </div>
           )}
         </div>
       ) : tab === 'brands' ? (
-        <div className="space-y-4">
-          <Card className="space-y-4">
-            <h2 className="text-[20px] font-bold text-[var(--ink)]">
-              {bn ? 'নতুন ব্র্যান্ড যোগ করুন' : 'Add New Brand'}
-            </h2>
-            <form onSubmit={handleAddBrand} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Input
-                id="b-code"
-                label="Medicine Code"
-                placeholder="BD-PAR-500-NEW"
-                value={bCode}
-                onChange={(e) => setBCode(e.target.value)}
-                required
-              />
-              <Input
-                id="b-name-en"
-                label={t(lang, 'nameEnLabel')}
-                value={bNameEn}
-                onChange={(e) => setBNameEn(e.target.value)}
-                required
-              />
-              <Input
-                id="b-name-bn"
-                label={t(lang, 'nameBnLabel')}
-                value={bNameBn}
-                onChange={(e) => setBNameBn(e.target.value)}
-                required
-              />
-              <Input
-                id="b-company"
-                label={t(lang, 'companyLabel')}
-                value={bCompany}
-                onChange={(e) => setBCompany(e.target.value)}
-                required
-              />
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor="b-generic" className="text-sm font-medium text-[var(--ink)]">
-                  {t(lang, 'genericLabel')}
-                </label>
-                <select
-                  id="b-generic"
-                  value={bGenericId}
-                  onChange={(e) => setBGenericId(e.target.value)}
+        <div className="space-y-5">
+          <ScrollReveal delay={40}>
+            <section className="space-y-4 rounded-2xl border border-[var(--tint-teal-border)] bg-[var(--tint-teal)] p-5 shadow-sm">
+              <h2 className="text-[20px] font-bold text-[var(--ink)]">
+                {bn ? 'নতুন ব্র্যান্ড যোগ করুন' : 'Add New Brand'}
+              </h2>
+              <form
+                onSubmit={handleAddBrand}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <Input
+                  id="b-code"
+                  label="Medicine Code"
+                  placeholder="BD-PAR-500-NEW"
+                  value={bCode}
+                  onChange={(e) => setBCode(e.target.value)}
                   required
-                  className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  <option value="">{bn ? 'জেনেরিক বেছে নিন' : 'Select generic'}</option>
-                  {generics.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name_en} ({g.name_bn})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                <div className="min-w-0">
-                  <Input
-                    id="b-str"
-                    type="number"
-                    step="any"
-                    min="0.01"
-                    label={bn ? 'মাত্রা' : 'Strength'}
-                    value={bStrength}
-                    onChange={(e) => setBStrength(e.target.value)}
-                    required
-                  />
-                </div>
+                />
+                <Input
+                  id="b-name-en"
+                  label={t(lang, 'nameEnLabel')}
+                  value={bNameEn}
+                  onChange={(e) => setBNameEn(e.target.value)}
+                  required
+                />
+                <Input
+                  id="b-name-bn"
+                  label={t(lang, 'nameBnLabel')}
+                  value={bNameBn}
+                  onChange={(e) => setBNameBn(e.target.value)}
+                  required
+                />
+                <Input
+                  id="b-company"
+                  label={t(lang, 'companyLabel')}
+                  value={bCompany}
+                  onChange={(e) => setBCompany(e.target.value)}
+                  required
+                />
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="b-unit" className="text-sm font-medium text-[var(--ink)]">
-                    {bn ? 'একক' : 'Unit'}
+                  <label htmlFor="b-generic" className="text-sm font-medium text-[var(--ink)]">
+                    {t(lang, 'genericLabel')}
                   </label>
                   <select
-                    id="b-unit"
-                    value={bUnit}
-                    onChange={(e) => setBUnit(e.target.value as typeof bUnit)}
-                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                    id="b-generic"
+                    value={bGenericId}
+                    onChange={(e) => setBGenericId(e.target.value)}
+                    required
+                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
                   >
-                    {['mg', 'mcg', 'g', 'IU', 'ml'].map((u) => (
-                      <option key={u} value={u}>
-                        {u}
+                    <option value="">{bn ? 'জেনেরিক বেছে নিন' : 'Select generic'}</option>
+                    {generics.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name_en} ({g.name_bn})
                       </option>
                     ))}
                   </select>
                 </div>
-              </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="b-form" className="text-sm font-medium text-[var(--ink)]">
-                    {bn ? 'ফর্ম' : 'Form'}
-                  </label>
-                  <select
-                    id="b-form"
-                    value={bForm}
-                    onChange={(e) => setBForm(e.target.value as typeof bForm)}
-                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
-                  >
-                    {['tablet', 'capsule', 'sachet', 'syrup', 'inhaler', 'injection', 'drops'].map(
-                      (f) => (
-                        <option key={f} value={f}>
-                          {f}
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <Input
+                      id="b-str"
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      label={bn ? 'মাত্রা' : 'Strength'}
+                      value={bStrength}
+                      onChange={(e) => setBStrength(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="b-unit" className="text-sm font-medium text-[var(--ink)]">
+                      {bn ? 'একক' : 'Unit'}
+                    </label>
+                    <select
+                      id="b-unit"
+                      value={bUnit}
+                      onChange={(e) => setBUnit(e.target.value as typeof bUnit)}
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                    >
+                      {['mg', 'mcg', 'g', 'IU', 'ml'].map((u) => (
+                        <option key={u} value={u}>
+                          {u}
                         </option>
-                      ),
-                    )}
-                  </select>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="b-rel" className="text-sm font-medium text-[var(--ink)]">
-                    {bn ? 'রিলিজ' : 'Release'}
-                  </label>
-                  <select
-                    id="b-rel"
-                    value={bRelease}
-                    onChange={(e) => setBRelease(e.target.value as typeof bRelease)}
-                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
-                  >
-                    {['IR', 'SR', 'XR', 'MR', 'ER', 'DR'].map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="b-form" className="text-sm font-medium text-[var(--ink)]">
+                      {bn ? 'ফর্ম' : 'Form'}
+                    </label>
+                    <select
+                      id="b-form"
+                      value={bForm}
+                      onChange={(e) => setBForm(e.target.value as typeof bForm)}
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                    >
+                      {['tablet', 'capsule', 'sachet', 'syrup', 'inhaler', 'injection', 'drops'].map(
+                        (f) => (
+                          <option key={f} value={f}>
+                            {f}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="b-rel" className="text-sm font-medium text-[var(--ink)]">
+                      {bn ? 'রিলিজ' : 'Release'}
+                    </label>
+                    <select
+                      id="b-rel"
+                      value={bRelease}
+                      onChange={(e) => setBRelease(e.target.value as typeof bRelease)}
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                    >
+                      {['IR', 'SR', 'XR', 'MR', 'ER', 'DR'].map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                <div className="min-w-0">
-                  <Input
-                    id="b-price"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    label={t(lang, 'priceLabel')}
-                    value={bPrice}
-                    onChange={(e) => setBPrice(e.target.value)}
-                    required
-                  />
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <Input
+                      id="b-price"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      label={t(lang, 'priceLabel')}
+                      value={bPrice}
+                      onChange={(e) => setBPrice(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="b-punit" className="text-sm font-medium text-[var(--ink)]">
+                      {bn ? 'দাম একক' : 'Price unit'}
+                    </label>
+                    <select
+                      id="b-punit"
+                      value={bPriceUnit}
+                      onChange={(e) => setBPriceUnit(e.target.value as typeof bPriceUnit)}
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                    >
+                      {['piece', 'sachet', 'bottle', 'device'].map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="b-punit" className="text-sm font-medium text-[var(--ink)]">
-                    {bn ? 'দাম একক' : 'Price unit'}
-                  </label>
-                  <select
-                    id="b-punit"
-                    value={bPriceUnit}
-                    onChange={(e) => setBPriceUnit(e.target.value as typeof bPriceUnit)}
-                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
-                  >
-                    {['piece', 'sachet', 'bottle', 'device'].map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
-                {hashPreview ? (
-                  <p className="flex min-w-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-xs text-[var(--muted)]">
-                    <Hash className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                    <span className="truncate font-mono">composition_hash: {hashPreview}</span>
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <Button type="submit" variant="accent" disabled={saving}>
-                  <Plus className="h-4 w-4" />
-                  <span>{bn ? 'ব্র্যান্ড যোগ করুন' : 'Create Brand'}</span>
-                </Button>
-              </div>
-            </form>
-          </Card>
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
+                  {hashPreview ? (
+                    <p className="flex min-w-0 items-center gap-2 rounded-lg border border-[var(--tint-indigo-border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--muted)]">
+                      <Hash className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                      <span className="truncate font-mono">composition_hash: {hashPreview}</span>
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    disabled={saving}
+                    className="transition-all duration-200 hover:-translate-y-0.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{bn ? 'ব্র্যান্ড যোগ করুন' : 'Create Brand'}</span>
+                  </Button>
+                </div>
+              </form>
+            </section>
+          </ScrollReveal>
 
-          {brands.length === 0 ? (
-            <Card>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={bn ? 'ব্র্যান্ড, কোম্পানি বা কোড খুঁজুন...' : 'Search brands, company or code...'}
+                aria-label={bn ? 'ব্র্যান্ড খুঁজুন' : 'Search brands'}
+                className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'verified', 'draft'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setBrandFilter(f)}
+                  className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                    brandFilter === f
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-emerald)]'
+                  }`}
+                >
+                  {f === 'all'
+                    ? bn
+                      ? 'সব'
+                      : 'All'
+                    : f === 'verified'
+                      ? t(lang, 'verifiedBadge')
+                      : t(lang, 'draftBadge')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredBrands.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
               <EmptyState message={t(lang, 'emptyTabData')} />
-            </Card>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {brands.map((b) => (
-                <Card key={b.id} className="space-y-3">
+              {filteredBrands.map((b) => (
+                <div
+                  key={b.id}
+                  className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-emerald-border)] hover:shadow-md"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="break-words text-[20px] font-bold text-[var(--ink)]">
                         {b.name_en} / {b.name_bn}
                       </p>
-                      <p className="text-sm text-[var(--muted)]">
+                      <p className="text-sm font-medium text-[var(--muted)]">
                         {b.medicine_code} · {b.company} · {b.dosage_form} · {b.release_type}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2 py-0.5 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
                           b.last_verified_at
-                            ? 'border-[var(--safe)] text-[var(--safe)]'
-                            : 'border-[var(--border-strong)] text-[var(--muted)]'
+                            ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]'
+                            : 'border-[var(--tint-amber-border)] bg-[var(--tint-amber)] text-[var(--warn)]'
                         }`}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -792,7 +964,7 @@ function CatalogManagerInner() {
                         </span>
                       </span>
                       {b.active_schedule_count > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2 py-0.5 text-xs font-semibold text-[var(--warn)]">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-2.5 py-0.5 text-xs font-semibold text-[var(--danger)]">
                           <Lock className="h-3.5 w-3.5" />
                           <span>
                             {t(lang, 'activeInUseBadge')} ({b.active_schedule_count})
@@ -834,217 +1006,328 @@ function CatalogManagerInner() {
                       <span>{bn ? 'দাম যাচাই' : 'Verify Price'}</span>
                     </Button>
                   </div>
-                </Card>
+                </div>
               ))}
             </div>
           )}
         </div>
       ) : tab === 'interactions' ? (
-        <div className="space-y-4">
-          <Card className="space-y-4">
-            <h2 className="text-[20px] font-bold text-[var(--ink)]">
-              {bn ? 'নতুন ইন্টারঅ্যাকশন রুল যোগ করুন' : 'Create Interaction Rule'}
-            </h2>
-            <form onSubmit={handleAddInteraction} className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="i-gen-a" className="text-sm font-medium text-[var(--ink)]">
-                  {bn ? 'জেনেরিক A' : 'Generic A'}
-                </label>
-                <select
-                  id="i-gen-a"
-                  value={iGenA}
-                  onChange={(e) => setIGenA(e.target.value)}
+        <div className="space-y-5">
+          <ScrollReveal delay={40}>
+            <section className="space-y-4 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] p-5 shadow-sm">
+              <h2 className="text-[20px] font-bold text-[var(--ink)]">
+                {bn ? 'নতুন ইন্টারঅ্যাকশন রুল যোগ করুন' : 'Create Interaction Rule'}
+              </h2>
+              <form onSubmit={handleAddInteraction} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="i-gen-a" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'জেনেরিক A' : 'Generic A'}
+                  </label>
+                  <select
+                    id="i-gen-a"
+                    value={iGenA}
+                    onChange={(e) => setIGenA(e.target.value)}
+                    required
+                    className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  >
+                    <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
+                    {generics.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name_en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="i-gen-b" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'জেনেরিক B' : 'Generic B'}
+                  </label>
+                  <select
+                    id="i-gen-b"
+                    value={iGenB}
+                    onChange={(e) => setIGenB(e.target.value)}
+                    required
+                    className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  >
+                    <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
+                    {generics.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name_en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="i-sev" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
+                  </label>
+                  <select
+                    id="i-sev"
+                    value={iSeverity}
+                    onChange={(e) => setISeverity(e.target.value as 'YELLOW' | 'RED')}
+                    className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  >
+                    <option value="YELLOW">{t(lang, 'severityYellow')}</option>
+                    <option value="RED">{t(lang, 'severityRed')}</option>
+                  </select>
+                </div>
+                <Input
+                  id="i-warn-bn"
+                  label={bn ? 'সতর্কবার্তা (বাংলা)' : 'Warning (Bangla)'}
+                  value={iWarnBn}
+                  onChange={(e) => setIWarnBn(e.target.value)}
                   required
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
-                  {generics.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name_en}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="i-gen-b" className="text-sm font-medium text-[var(--ink)]">
-                  {bn ? 'জেনেরিক B' : 'Generic B'}
-                </label>
-                <select
-                  id="i-gen-b"
-                  value={iGenB}
-                  onChange={(e) => setIGenB(e.target.value)}
+                  minLength={5}
+                />
+                <Input
+                  id="i-warn-en"
+                  label={bn ? 'সতর্কবার্তা (English, ঐচ্ছিক)' : 'Warning (English, optional)'}
+                  value={iWarnEn}
+                  onChange={(e) => setIWarnEn(e.target.value)}
+                />
+                <Input
+                  id="i-rec-bn"
+                  label={bn ? 'পরামর্শ (বাংলা)' : 'Recommendation (Bangla)'}
+                  value={iRecBn}
+                  onChange={(e) => setIRecBn(e.target.value)}
                   required
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
-                  {generics.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name_en}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="i-sev" className="text-sm font-medium text-[var(--ink)]">
-                  {bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
-                </label>
-                <select
-                  id="i-sev"
-                  value={iSeverity}
-                  onChange={(e) => setISeverity(e.target.value as 'YELLOW' | 'RED')}
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  <option value="YELLOW">{t(lang, 'severityYellow')}</option>
-                  <option value="RED">{t(lang, 'severityRed')}</option>
-                </select>
-              </div>
-              <Input
-                id="i-warn-bn"
-                label={bn ? 'সতর্কবার্তা (বাংলা)' : 'Warning (Bangla)'}
-                value={iWarnBn}
-                onChange={(e) => setIWarnBn(e.target.value)}
-                required
-                minLength={5}
-              />
-              <Input
-                id="i-warn-en"
-                label={bn ? 'সতর্কবার্তা (English, ঐচ্ছিক)' : 'Warning (English, optional)'}
-                value={iWarnEn}
-                onChange={(e) => setIWarnEn(e.target.value)}
-              />
-              <Input
-                id="i-rec-bn"
-                label={bn ? 'পরামর্শ (বাংলা)' : 'Recommendation (Bangla)'}
-                value={iRecBn}
-                onChange={(e) => setIRecBn(e.target.value)}
-                required
-                minLength={5}
-              />
-              <div className="md:col-span-3">
-                <Button type="submit" variant="accent" disabled={saving || !iGenA || iGenA === iGenB}>
-                  <Plus className="h-4 w-4" />
-                  <span>{bn ? 'রুল যোগ করুন (draft)' : 'Create Rule (draft)'}</span>
-                </Button>
-              </div>
-            </form>
-          </Card>
+                  minLength={5}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-3">
+                  <Disclaimer variant="card" />
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    disabled={saving || !iGenA || iGenA === iGenB}
+                    className="transition-all duration-200 hover:-translate-y-0.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{bn ? 'রুল যোগ করুন (draft)' : 'Create Rule (draft)'}</span>
+                  </Button>
+                </div>
+              </form>
+            </section>
+          </ScrollReveal>
 
-          {interactions.length === 0 ? (
-            <Card>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={bn ? 'জেনেরিক বা সতর্কবার্তা খুঁজুন...' : 'Search interactions...'}
+                aria-label={bn ? 'ইন্টারঅ্যাকশন খুঁজুন' : 'Search interactions'}
+                className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'draft', 'verified', 'RED', 'YELLOW'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setRuleFilter(f)}
+                  className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                    ruleFilter === f
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-amber)]'
+                  }`}
+                >
+                  {f === 'all'
+                    ? bn
+                      ? 'সব'
+                      : 'All'
+                    : f === 'draft'
+                      ? t(lang, 'draftBadge')
+                      : f === 'verified'
+                        ? t(lang, 'verifiedBadge')
+                        : f === 'RED'
+                          ? t(lang, 'severityRed')
+                          : t(lang, 'severityYellow')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredInteractions.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
               <EmptyState message={t(lang, 'emptyTabData')} />
-            </Card>
+            </div>
           ) : (
-            interactions.map((r) => (
-              <Card key={r.id} className="space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="text-[20px] font-bold text-[var(--ink)]">
-                    {r.generic_a.name_en} + {r.generic_b.name_en}
+            <div className="space-y-3">
+              {filteredInteractions.map((r) => (
+                <div
+                  key={r.id}
+                  className={`space-y-3 rounded-2xl border border-l-4 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                    r.severity === 'RED'
+                      ? 'border-[var(--tint-rose-border)] border-l-[var(--danger)] bg-[var(--tint-rose)]'
+                      : 'border-[var(--tint-amber-border)] border-l-[var(--warn)] bg-[var(--tint-amber)]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="text-[20px] font-bold text-[var(--ink)]">
+                      {r.generic_a.name_en} + {r.generic_b.name_en}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border bg-[var(--card)] px-2.5 py-1 text-sm font-semibold ${
+                          r.severity === 'RED'
+                            ? 'border-[var(--danger)] text-[var(--danger)]'
+                            : 'border-[var(--warn)] text-[var(--warn)]'
+                        }`}
+                      >
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>
+                          {r.severity === 'RED' ? t(lang, 'severityRed') : t(lang, 'severityYellow')}
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-sm font-semibold ${
+                          r.review_status === 'verified'
+                            ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]'
+                            : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--muted)]'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>
+                          {r.review_status === 'verified'
+                            ? t(lang, 'verifiedBadge')
+                            : t(lang, 'draftBadge')}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <p className="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-base text-[var(--ink)]">
+                    {bn ? r.warning_bn : r.warning_en || r.warning_bn}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold ${
-                        r.severity === 'RED'
-                          ? 'border-[var(--danger)] text-[var(--danger)]'
-                          : 'border-[var(--warn)] text-[var(--warn)]'
-                      }`}
-                    >
-                      <AlertTriangle className="h-4 w-4" />
-                      <span>
-                        {r.severity === 'RED' ? t(lang, 'severityRed') : t(lang, 'severityYellow')}
-                      </span>
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold ${
-                        r.review_status === 'verified'
-                          ? 'border-[var(--safe)] text-[var(--safe)]'
-                          : 'border-[var(--border-strong)] text-[var(--muted)]'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>
-                        {r.review_status === 'verified'
-                          ? t(lang, 'verifiedBadge')
-                          : t(lang, 'draftBadge')}
-                      </span>
-                    </span>
+                    <Button variant="secondary" onClick={() => void handleToggleRuleStatus(r)}>
+                      {t(lang, 'verifyToggleBtn')}
+                    </Button>
+                    <Button variant="danger" onClick={() => void handleDeleteRule(r.id)}>
+                      <Trash2 className="h-4 w-4" />
+                      <span>{t(lang, 'deleteBtn')}</span>
+                    </Button>
                   </div>
                 </div>
-                <p className="text-base text-[var(--ink)]">
-                  {bn ? r.warning_bn : r.warning_en || r.warning_bn}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => void handleToggleRuleStatus(r)}>
-                    {t(lang, 'verifyToggleBtn')}
-                  </Button>
-                  <Button variant="danger" onClick={() => void handleDeleteRule(r.id)}>
-                    <Trash2 className="h-4 w-4" />
-                    <span>{t(lang, 'deleteBtn')}</span>
-                  </Button>
-                </div>
-              </Card>
-            ))
+              ))}
+            </div>
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {users.length === 0 ? (
-            <Card>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={bn ? 'নাম, ফোন বা রোল খুঁজুন...' : 'Search users...'}
+                aria-label={bn ? 'ব্যবহারকারী খুঁজুন' : 'Search users'}
+                className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'active', 'inactive', 'locked'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setUserFilter(f)}
+                  className={`min-h-[40px] rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                    userFilter === f
+                      ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
+                      : 'border-[var(--border)] bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-teal)]'
+                  }`}
+                >
+                  {f === 'all'
+                    ? bn
+                      ? 'সব'
+                      : 'All'
+                    : f === 'active'
+                      ? t(lang, 'activeBadge')
+                      : f === 'inactive'
+                        ? t(lang, 'inactiveBadge')
+                        : t(lang, 'lockedBadge')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredUsers.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
               <EmptyState message={t(lang, 'emptyTabData')} />
-            </Card>
+            </div>
           ) : (
-            users.map((u) => {
-              const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
-              return (
-                <Card key={u.id} className="space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words text-[20px] font-bold text-[var(--ink)]">{u.name}</p>
-                      <p className="text-sm text-[var(--muted)]">
-                        {u.phone} · {u.role}
-                      </p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {filteredUsers.map((u) => {
+                const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
+                const roleTint =
+                  u.role === 'ADMIN'
+                    ? 'border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] text-[var(--primary)]'
+                    : u.role === 'CAREGIVER'
+                      ? 'border-[var(--tint-teal-border)] bg-[var(--tint-teal)] text-[var(--ink)]'
+                      : 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]';
+                return (
+                  <div
+                    key={u.id}
+                    className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--tint-teal-border)] hover:shadow-md"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="break-words text-[20px] font-bold text-[var(--ink)]">
+                          {u.name}
+                        </p>
+                        <p className="text-sm font-medium text-[var(--muted)]">{u.phone}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <span
+                          className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${roleTint}`}
+                        >
+                          {u.role}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                            u.is_active
+                              ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)]'
+                              : 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)] text-[var(--danger)]'
+                          }`}
+                        >
+                          {u.is_active ? t(lang, 'activeBadge') : t(lang, 'inactiveBadge')}
+                        </span>
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warn)]">
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>{t(lang, 'lockedBadge')}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold ${
-                          u.is_active
-                            ? 'border-[var(--safe)] text-[var(--safe)]'
-                            : 'border-[var(--danger)] text-[var(--danger)]'
-                        }`}
-                      >
-                        {u.is_active ? t(lang, 'activeBadge') : t(lang, 'inactiveBadge')}
-                      </span>
+                      <Button variant="secondary" onClick={() => void handleToggleUserStatus(u)}>
+                        {u.is_active ? t(lang, 'deactivateBtn') : t(lang, 'activateBtn')}
+                      </Button>
                       {isLocked && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
-                          <Lock className="h-4 w-4" />
-                          <span>{t(lang, 'lockedBadge')}</span>
-                        </span>
+                        <Button variant="secondary" onClick={() => void handleUnlockUser(u)}>
+                          <Unlock className="h-4 w-4" />
+                          <span>{t(lang, 'unlockBtn')}</span>
+                        </Button>
                       )}
+                      <Button
+                        variant="accent"
+                        onClick={() => {
+                          setResetTarget(u);
+                          setTempPassword('');
+                        }}
+                      >
+                        <KeyRound className="h-4 w-4" />
+                        <span>{t(lang, 'resetPwBtn')}</span>
+                      </Button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" onClick={() => void handleToggleUserStatus(u)}>
-                      {u.is_active ? t(lang, 'deactivateBtn') : t(lang, 'activateBtn')}
-                    </Button>
-                    {isLocked && (
-                      <Button variant="secondary" onClick={() => void handleUnlockUser(u)}>
-                        <Unlock className="h-4 w-4" />
-                        <span>{t(lang, 'unlockBtn')}</span>
-                      </Button>
-                    )}
-                    <Button
-                      variant="accent"
-                      onClick={() => {
-                        setResetTarget(u);
-                        setTempPassword('');
-                      }}
-                    >
-                      <KeyRound className="h-4 w-4" />
-                      <span>{t(lang, 'resetPwBtn')}</span>
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
       )}
