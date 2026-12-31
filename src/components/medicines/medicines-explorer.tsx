@@ -1,18 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
   Info,
-  Lock,
   Pill,
   Search,
   Tag,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 import { t, type Lang } from '@/i18n';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -81,11 +81,6 @@ interface AlternativesResponse {
   };
 }
 
-function readLangFromStorage(): Lang {
-  if (typeof window === 'undefined') return 'bn';
-  return window.localStorage.getItem('carehub_lang') === 'en' ? 'en' : 'bn';
-}
-
 function formatUnit(lang: Lang, unit: MedicineBrand['price_unit']): string {
   switch (unit) {
     case 'piece':
@@ -99,12 +94,14 @@ function formatUnit(lang: Lang, unit: MedicineBrand['price_unit']): string {
   }
 }
 
-export function MedicinesExplorer() {
-  const [lang, setLang] = useState<Lang>('bn');
+function MedicinesExplorerInner() {
+  const { user, lang } = useApp();
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<MedicineBrand[]>([]);
   const [loading, setLoading] = useState(true);
-  const [unauthenticated, setUnauthenticated] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
@@ -115,18 +112,6 @@ export function MedicinesExplorer() {
 
   const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'danger' } | null>(null);
 
-  // Sync with AppShell's localStorage language toggle (default Bangla)
-  useEffect(() => {
-    setLang(readLangFromStorage());
-    const syncLang = () => setLang(readLangFromStorage());
-    window.addEventListener('storage', syncLang);
-    window.addEventListener('click', syncLang);
-    return () => {
-      window.removeEventListener('storage', syncLang);
-      window.removeEventListener('click', syncLang);
-    };
-  }, []);
-
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3000);
@@ -135,9 +120,12 @@ export function MedicinesExplorer() {
 
   const loadMedicines = useCallback(
     async (searchText: string) => {
+      if (!user || user.mustChangePassword) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
-      setUnauthenticated(false);
       try {
         const params = new URLSearchParams();
         if (searchText.trim()) params.set('q', searchText.trim());
@@ -145,23 +133,20 @@ export function MedicinesExplorer() {
         const res = await apiFetch<SearchResponse>(`/api/v1/medicines/search?${params.toString()}`);
         setItems(res.data.items);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) {
-          setUnauthenticated(true);
-        } else {
-          const msg =
-            err instanceof ApiError
-              ? lang === 'bn'
-                ? err.messageBn
-                : err.messageEn
-              : t(lang, 'toastSearchError');
-          setError(msg);
-          setToast({ message: msg, tone: 'danger' });
-        }
+        const l = langRef.current;
+        const msg =
+          err instanceof ApiError
+            ? l === 'bn'
+              ? err.messageBn
+              : err.messageEn
+            : t(l, 'toastSearchError');
+        setError(msg);
+        setToast({ message: msg, tone: 'danger' });
       } finally {
         setLoading(false);
       }
     },
-    [lang],
+    [user],
   );
 
   useEffect(() => {
@@ -184,25 +169,22 @@ export function MedicinesExplorer() {
         );
         setAltData(res.data);
         if (showToast) {
-          setToast({ message: t(lang, 'toastAltLoaded'), tone: 'safe' });
+          setToast({ message: t(langRef.current, 'toastAltLoaded'), tone: 'safe' });
         }
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) {
-          setUnauthenticated(true);
-        } else {
-          const msg =
-            err instanceof ApiError
-              ? lang === 'bn'
-                ? err.messageBn
-                : err.messageEn
-              : t(lang, 'toastSearchError');
-          setAltError(msg);
-        }
+        const l = langRef.current;
+        const msg =
+          err instanceof ApiError
+            ? l === 'bn'
+              ? err.messageBn
+              : err.messageEn
+            : t(l, 'toastSearchError');
+        setAltError(msg);
       } finally {
         setAltLoading(false);
       }
     },
-    [lang],
+    [],
   );
 
   const handleToggleAlternatives = (brandId: string) => {
@@ -251,22 +233,7 @@ export function MedicinesExplorer() {
         </form>
       </Card>
 
-      {unauthenticated ? (
-        <Card className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Lock className="mt-1 h-6 w-6 shrink-0 text-[var(--primary)]" />
-            <div className="space-y-1">
-              <h2 className="text-[20px] font-bold text-[var(--ink)]">
-                {t(lang, 'loginRequiredTitle')}
-              </h2>
-              <p className="text-base text-[var(--muted)]">{t(lang, 'loginRequiredDesc')}</p>
-            </div>
-          </div>
-          <Link href="/login" className="inline-block">
-            <Button variant="accent">{t(lang, 'goToLogin')}</Button>
-          </Link>
-        </Card>
-      ) : loading ? (
+      {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {[1, 2, 3, 4].map((i) => (
             <Card key={i} className="space-y-3">
@@ -481,10 +448,22 @@ export function MedicinesExplorer() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md md:bottom-6 md:left-auto">
+        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}
     </div>
+  );
+}
+
+export function MedicinesExplorer() {
+  const { lang } = useApp();
+  return (
+    <AuthGate
+      title={t(lang, 'loginRequiredTitle')}
+      description={t(lang, 'loginRequiredDesc')}
+    >
+      <MedicinesExplorerInner />
+    </AuthGate>
   );
 }

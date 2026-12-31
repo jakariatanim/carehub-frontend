@@ -50,4 +50,46 @@ describe('CareHub audit smoke invariants', () => {
       expect(read(file), `${file} should use AuthGate`).toContain('AuthGate');
     }
   });
+
+  it('Sagor components remove click-listener lang hack and use reactive useApp()', () => {
+    const sagorFiles = [
+      'src/components/medicines/medicines-explorer.tsx',
+      'src/components/alerts/notifications-center.tsx',
+      'src/components/caregiver/caregiver-dashboard.tsx',
+      'src/components/caregiver/patient-detail.tsx',
+      'src/components/admin/admin-ops.tsx',
+      'src/components/admin/catalog-manager.tsx',
+    ];
+    for (const file of sagorFiles) {
+      const src = read(file);
+      expect(src, `${file} should use useApp`).toContain('useApp');
+      expect(src, `${file} should not use click listener sync hack`).not.toContain(
+        "addEventListener('click'",
+      );
+    }
+  });
+
+  it('Key plan workflows are wired across Patient, Caregiver, and Admin views', () => {
+    const today = read('src/app/patient/today/page.tsx');
+    expect(today).toContain("kind: 'prn'");
+    expect(today).toContain('carehub_doses_');
+    expect(today).toContain("payload.event === 'poll_tick'");
+
+    const cgDash = read('src/components/caregiver/caregiver-dashboard.tsx');
+    expect(cgDash).toContain('/api/v1/patients/assisted-create');
+    expect(cgDash).toContain('handleCopyRefillList');
+
+    const cgDetail = read('src/components/caregiver/patient-detail.tsx');
+    expect(cgDetail).toContain('/reset-pin');
+    expect(cgDetail).toContain('DOUBLE_TAP_GUARD');
+    expect(cgDetail).toContain('/api/v1/patients/${patientId}/allergies');
+
+    const catalog = read('src/components/admin/catalog-manager.tsx');
+    expect(catalog).toContain('/api/v1/admin/brands/preview-hash');
+    expect(catalog).toContain('last_verified_at');
+    expect(catalog).toContain('/api/v1/admin/interactions');
+
+    const appCtx = read('src/lib/app-context.tsx');
+    expect(appCtx).toContain('user?.id, user?.mustChangePassword, refreshUnreadCount');
+  });
 });

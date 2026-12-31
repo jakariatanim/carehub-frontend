@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { API_URL, apiFetch } from '@/lib/api';
+import { API_URL, ApiError, apiFetch, getStoredToken } from '@/lib/api';
 
 export interface LiveEventPayload {
   event: string;
@@ -15,6 +15,7 @@ const MAX_RETRY_MS = 30_000;
 /**
  * Live SSE hook with one-time 30s token, exponential-backoff reconnect
  * (fetching a NEW token on every error), and 30s polling fallback.
+ * Skips connecting without a stored token and stops retrying permanently on 401/403.
  */
 export function useLiveEvents(
   enabled: boolean,
@@ -25,6 +26,7 @@ export function useLiveEvents(
 
   useEffect(() => {
     if (!enabled) return;
+    if (!getStoredToken()) return;
 
     let cancelled = false;
     let source: EventSource | null = null;
@@ -57,6 +59,12 @@ export function useLiveEvents(
 
     const scheduleReconnect = () => {
       if (cancelled || retryTimer !== null) return;
+      if (!getStoredToken()) {
+        cancelled = true;
+        closeSource();
+        stopPollingFallback();
+        return;
+      }
       startPollingFallback();
       const delay = Math.min(MAX_RETRY_MS, BASE_RETRY_MS * Math.pow(2, attempt));
       attempt = Math.min(attempt + 1, 5);
@@ -69,7 +77,10 @@ export function useLiveEvents(
     const handleIncoming = (eventName: string, ev: MessageEvent) => {
       try {
         const parsed = JSON.parse(ev.data) as Record<string, unknown>;
-        onEventRef.current({ ...parsed, event: typeof parsed.event === 'string' ? parsed.event : eventName });
+        onEventRef.current({
+          ...parsed,
+          event: typeof parsed.event === 'string' ? parsed.event : eventName,
+        });
       } catch {
         onEventRef.current({ event: eventName });
       }
@@ -77,6 +88,12 @@ export function useLiveEvents(
 
     const connect = async () => {
       if (cancelled) return;
+      if (!getStoredToken()) {
+        cancelled = true;
+        closeSource();
+        stopPollingFallback();
+        return;
+      }
       closeSource();
 
       try {
@@ -105,7 +122,13 @@ export function useLiveEvents(
           closeSource();
           scheduleReconnect();
         };
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          cancelled = true;
+          closeSource();
+          stopPollingFallback();
+          return;
+        }
         scheduleReconnect();
       }
     };

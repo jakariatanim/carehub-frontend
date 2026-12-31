@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Hash,
   KeyRound,
   Lock,
   Pill,
@@ -15,7 +15,9 @@ import {
   Users,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
-import { t, type Lang } from '@/i18n';
+import { useApp } from '@/lib/app-context';
+import { t } from '@/i18n';
+import { AuthGate } from '@/components/ui/auth-gate';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -79,18 +81,18 @@ interface AdminUserItem {
   locked_until: string | null;
 }
 
-function readLang(): Lang {
-  if (typeof window === 'undefined') return 'bn';
-  return window.localStorage.getItem('carehub_lang') === 'en' ? 'en' : 'bn';
-}
+function CatalogManagerInner() {
+  const { user, lang } = useApp();
+  const bn = lang === 'bn';
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
-export function CatalogManager() {
-  const [lang, setLang] = useState<Lang>('bn');
   const [tab, setTab] = useState<TabKey>('generics');
   const [loading, setLoading] = useState(true);
-  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'warn' | 'danger' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'warn' | 'danger' } | null>(
+    null,
+  );
 
   const [generics, setGenerics] = useState<GenericItem[]>([]);
   const [brands, setBrands] = useState<BrandItem[]>([]);
@@ -104,6 +106,28 @@ export function CatalogManager() {
   const [gIsNti, setGIsNti] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Add Brand form + live composition_hash preview
+  const [bCode, setBCode] = useState('');
+  const [bNameEn, setBNameEn] = useState('');
+  const [bNameBn, setBNameBn] = useState('');
+  const [bCompany, setBCompany] = useState('');
+  const [bForm, setBForm] = useState<'tablet' | 'capsule' | 'sachet' | 'syrup' | 'inhaler' | 'injection' | 'drops'>('tablet');
+  const [bRelease, setBRelease] = useState<'IR' | 'SR' | 'XR' | 'MR' | 'ER' | 'DR'>('IR');
+  const [bPrice, setBPrice] = useState('');
+  const [bPriceUnit, setBPriceUnit] = useState<'piece' | 'sachet' | 'bottle' | 'device'>('piece');
+  const [bGenericId, setBGenericId] = useState('');
+  const [bStrength, setBStrength] = useState('500');
+  const [bUnit, setBUnit] = useState<'mg' | 'mcg' | 'g' | 'IU' | 'ml'>('mg');
+  const [hashPreview, setHashPreview] = useState<string | null>(null);
+
+  // Add Interaction form
+  const [iGenA, setIGenA] = useState('');
+  const [iGenB, setIGenB] = useState('');
+  const [iSeverity, setISeverity] = useState<'YELLOW' | 'RED'>('YELLOW');
+  const [iWarnBn, setIWarnBn] = useState('');
+  const [iWarnEn, setIWarnEn] = useState('');
+  const [iRecBn, setIRecBn] = useState('');
+
   // Price edit state
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
 
@@ -112,45 +136,31 @@ export function CatalogManager() {
   const [tempPassword, setTempPassword] = useState('');
 
   useEffect(() => {
-    setLang(readLang());
-    const sync = () => setLang(readLang());
-    window.addEventListener('storage', sync);
-    window.addEventListener('click', sync);
-    return () => {
-      window.removeEventListener('storage', sync);
-      window.removeEventListener('click', sync);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const showError = useCallback(
-    (err: unknown) => {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        setForbidden(true);
-        return;
-      }
-      const msg =
-        err instanceof ApiError
-          ? lang === 'bn'
-            ? err.messageBn
-            : err.messageEn
-          : t(lang, 'errorGeneric');
-      setToast({ message: msg, tone: 'danger' });
-      setError(msg);
-    },
-    [lang],
-  );
+  const showError = useCallback((err: unknown) => {
+    const l = langRef.current;
+    const msg =
+      err instanceof ApiError
+        ? l === 'bn'
+          ? err.messageBn
+          : err.messageEn
+        : t(l, 'errorGeneric');
+    setToast({ message: msg, tone: 'danger' });
+    setError(msg);
+  }, []);
 
   const loadTab = useCallback(
     async (activeTab: TabKey) => {
+      if (!user || user.role !== 'ADMIN' || user.mustChangePassword) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
-      setForbidden(false);
       try {
         if (activeTab === 'generics') {
           const res = await apiFetch<{ success: true; data: { items: GenericItem[] } }>(
@@ -158,15 +168,21 @@ export function CatalogManager() {
           );
           setGenerics(res.data.items);
         } else if (activeTab === 'brands') {
-          const res = await apiFetch<{ success: true; data: { items: BrandItem[] } }>(
-            '/api/v1/admin/brands',
-          );
-          setBrands(res.data.items);
+          const [bRes, gRes] = await Promise.all([
+            apiFetch<{ success: true; data: { items: BrandItem[] } }>('/api/v1/admin/brands'),
+            apiFetch<{ success: true; data: { items: GenericItem[] } }>('/api/v1/admin/generics'),
+          ]);
+          setBrands(bRes.data.items);
+          setGenerics(gRes.data.items);
         } else if (activeTab === 'interactions') {
-          const res = await apiFetch<{ success: true; data: { items: InteractionItem[] } }>(
-            '/api/v1/admin/interactions',
-          );
-          setInteractions(res.data.items);
+          const [iRes, gRes] = await Promise.all([
+            apiFetch<{ success: true; data: { items: InteractionItem[] } }>(
+              '/api/v1/admin/interactions',
+            ),
+            apiFetch<{ success: true; data: { items: GenericItem[] } }>('/api/v1/admin/generics'),
+          ]);
+          setInteractions(iRes.data.items);
+          setGenerics(gRes.data.items);
         } else {
           const res = await apiFetch<{ success: true; data: { items: AdminUserItem[] } }>(
             '/api/v1/admin/users',
@@ -179,14 +195,49 @@ export function CatalogManager() {
         setLoading(false);
       }
     },
-    [showError],
+    [user, showError],
   );
 
   useEffect(() => {
     void loadTab(tab);
   }, [tab, loadTab]);
 
-  const handleAddGeneric = async (e: React.FormEvent) => {
+  // Live composition_hash preview when brand form ingredient changes
+  useEffect(() => {
+    if (tab !== 'brands' || !bGenericId || !Number(bStrength)) {
+      setHashPreview(null);
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{ success: true; data: { composition_hash: string } }>(
+      '/api/v1/admin/brands/preview-hash',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          dosage_form: bForm,
+          release_type: bRelease,
+          ingredients: [
+            {
+              generic_id: bGenericId,
+              strength_value: Number(bStrength),
+              strength_unit: bUnit,
+            },
+          ],
+        }),
+      },
+    )
+      .then((res) => {
+        if (!cancelled) setHashPreview(res.data.composition_hash);
+      })
+      .catch(() => {
+        if (!cancelled) setHashPreview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, bForm, bRelease, bGenericId, bStrength, bUnit]);
+
+  const handleAddGeneric = async (e: FormEvent) => {
     e.preventDefault();
     if (!gNameEn.trim() || !gNameBn.trim() || !gCategory.trim()) return;
     setSaving(true);
@@ -213,6 +264,62 @@ export function CatalogManager() {
     }
   };
 
+  const handleToggleGenericNti = async (g: GenericItem) => {
+    setSaving(true);
+    try {
+      await apiFetch(`/api/v1/admin/generics/${g.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_nti: !g.is_nti }),
+      });
+      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
+      void loadTab('generics');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddBrand = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!bGenericId || !Number(bPrice) || !Number(bStrength)) return;
+    setSaving(true);
+    try {
+      await apiFetch('/api/v1/admin/brands', {
+        method: 'POST',
+        body: JSON.stringify({
+          medicine_code: bCode.trim(),
+          name_en: bNameEn.trim(),
+          name_bn: bNameBn.trim(),
+          company: bCompany.trim(),
+          dosage_form: bForm,
+          release_type: bRelease,
+          unit_price: Number(bPrice),
+          price_unit: bPriceUnit,
+          ingredients: [
+            {
+              generic_id: bGenericId,
+              strength_value: Number(bStrength),
+              strength_unit: bUnit,
+            },
+          ],
+        }),
+      });
+      setBCode('');
+      setBNameEn('');
+      setBNameBn('');
+      setBCompany('');
+      setBPrice('');
+      setHashPreview(null);
+      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
+      void loadTab('brands');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleUpdateBrandPrice = async (brand: BrandItem) => {
     const raw = priceDrafts[brand.id];
     const nextPrice = Number(raw);
@@ -225,6 +332,56 @@ export function CatalogManager() {
       });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
       void loadTab('brands');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleVerifyBrandPrice = async (brand: BrandItem) => {
+    setSaving(true);
+    try {
+      await apiFetch(`/api/v1/admin/brands/${brand.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ last_verified_at: new Date().toISOString() }),
+      });
+      setToast({
+        message: bn ? 'দাম যাচাইকৃত হিসেবে চিহ্নিত হয়েছে।' : 'Price marked as verified.',
+        tone: 'safe',
+      });
+      void loadTab('brands');
+    } catch (err) {
+      showError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddInteraction = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!iGenA || !iGenB || iGenA === iGenB) return;
+    setSaving(true);
+    try {
+      await apiFetch('/api/v1/admin/interactions', {
+        method: 'POST',
+        body: JSON.stringify({
+          generic_a_id: iGenA,
+          generic_b_id: iGenB,
+          severity: iSeverity,
+          warning_bn: iWarnBn.trim(),
+          warning_en: iWarnEn.trim() || null,
+          recommendation_bn: iRecBn.trim(),
+          review_status: 'draft',
+        }),
+      });
+      setIGenA('');
+      setIGenB('');
+      setIWarnBn('');
+      setIWarnEn('');
+      setIRecBn('');
+      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
+      void loadTab('interactions');
     } catch (err) {
       showError(err);
     } finally {
@@ -333,22 +490,7 @@ export function CatalogManager() {
         </div>
       </Card>
 
-      {forbidden ? (
-        <Card className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Lock className="mt-1 h-6 w-6 shrink-0 text-[var(--primary)]" />
-            <div className="space-y-1">
-              <h2 className="text-[20px] font-bold text-[var(--ink)]">
-                {t(lang, 'adminAccessTitle')}
-              </h2>
-              <p className="text-base text-[var(--muted)]">{t(lang, 'adminAccessDesc')}</p>
-            </div>
-          </div>
-          <Link href="/login" className="inline-block">
-            <Button variant="accent">{t(lang, 'goToLogin')}</Button>
-          </Link>
-        </Card>
-      ) : loading ? (
+      {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((n) => (
             <Card key={n} className="space-y-2">
@@ -367,7 +509,10 @@ export function CatalogManager() {
         <div className="space-y-4">
           <Card className="space-y-4">
             <h2 className="text-[20px] font-bold text-[var(--ink)]">{t(lang, 'addGenericTitle')}</h2>
-            <form onSubmit={handleAddGeneric} className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end">
+            <form
+              onSubmit={handleAddGeneric}
+              className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end"
+            >
               <Input
                 id="g-name-en"
                 label={t(lang, 'nameEnLabel')}
@@ -414,7 +559,7 @@ export function CatalogManager() {
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {generics.map((g) => (
-                <Card key={g.id} className="flex items-start justify-between gap-3">
+                <Card key={g.id} className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-words text-[20px] font-bold text-[var(--ink)]">
                       {g.name_en} / {g.name_bn}
@@ -423,12 +568,21 @@ export function CatalogManager() {
                       {g.category} · {g.brand_ingredient_count} brands
                     </p>
                   </div>
-                  {g.is_nti && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
-                      <AlertTriangle className="h-4 w-4" />
-                      <span>{t(lang, 'ntiBadge')}</span>
-                    </span>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {g.is_nti && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold text-[var(--warn)]">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>{t(lang, 'ntiBadge')}</span>
+                      </span>
+                    )}
+                    <Button
+                      variant="secondary"
+                      disabled={saving}
+                      onClick={() => void handleToggleGenericNti(g)}
+                    >
+                      {g.is_nti ? (bn ? 'NTI সরান' : 'Unset NTI') : bn ? 'NTI করুন' : 'Mark NTI'}
+                    </Button>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -436,7 +590,177 @@ export function CatalogManager() {
         </div>
       ) : tab === 'brands' ? (
         <div className="space-y-4">
-          <Disclaimer variant="price" />
+          <Card className="space-y-4">
+            <h2 className="text-[20px] font-bold text-[var(--ink)]">
+              {bn ? 'নতুন ব্র্যান্ড যোগ করুন' : 'Add New Brand'}
+            </h2>
+            <form onSubmit={handleAddBrand} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Input
+                id="b-code"
+                label="Medicine Code"
+                placeholder="BD-PAR-500-NEW"
+                value={bCode}
+                onChange={(e) => setBCode(e.target.value)}
+                required
+              />
+              <Input
+                id="b-name-en"
+                label={t(lang, 'nameEnLabel')}
+                value={bNameEn}
+                onChange={(e) => setBNameEn(e.target.value)}
+                required
+              />
+              <Input
+                id="b-name-bn"
+                label={t(lang, 'nameBnLabel')}
+                value={bNameBn}
+                onChange={(e) => setBNameBn(e.target.value)}
+                required
+              />
+              <Input
+                id="b-company"
+                label={t(lang, 'companyLabel')}
+                value={bCompany}
+                onChange={(e) => setBCompany(e.target.value)}
+                required
+              />
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <label htmlFor="b-generic" className="text-sm font-medium text-[var(--ink)]">
+                  {t(lang, 'genericLabel')}
+                </label>
+                <select
+                  id="b-generic"
+                  value={bGenericId}
+                  onChange={(e) => setBGenericId(e.target.value)}
+                  required
+                  className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                >
+                  <option value="">{bn ? 'জেনেরিক বেছে নিন' : 'Select generic'}</option>
+                  {generics.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name_en} ({g.name_bn})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="min-w-0">
+                  <Input
+                    id="b-str"
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    label={bn ? 'মাত্রা' : 'Strength'}
+                    value={bStrength}
+                    onChange={(e) => setBStrength(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <label htmlFor="b-unit" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'একক' : 'Unit'}
+                  </label>
+                  <select
+                    id="b-unit"
+                    value={bUnit}
+                    onChange={(e) => setBUnit(e.target.value as typeof bUnit)}
+                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                  >
+                    {['mg', 'mcg', 'g', 'IU', 'ml'].map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <label htmlFor="b-form" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'ফর্ম' : 'Form'}
+                  </label>
+                  <select
+                    id="b-form"
+                    value={bForm}
+                    onChange={(e) => setBForm(e.target.value as typeof bForm)}
+                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                  >
+                    {['tablet', 'capsule', 'sachet', 'syrup', 'inhaler', 'injection', 'drops'].map(
+                      (f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <label htmlFor="b-rel" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'রিলিজ' : 'Release'}
+                  </label>
+                  <select
+                    id="b-rel"
+                    value={bRelease}
+                    onChange={(e) => setBRelease(e.target.value as typeof bRelease)}
+                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                  >
+                    {['IR', 'SR', 'XR', 'MR', 'ER', 'DR'].map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="min-w-0">
+                  <Input
+                    id="b-price"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    label={t(lang, 'priceLabel')}
+                    value={bPrice}
+                    onChange={(e) => setBPrice(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <label htmlFor="b-punit" className="text-sm font-medium text-[var(--ink)]">
+                    {bn ? 'দাম একক' : 'Price unit'}
+                  </label>
+                  <select
+                    id="b-punit"
+                    value={bPriceUnit}
+                    onChange={(e) => setBPriceUnit(e.target.value as typeof bPriceUnit)}
+                    className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-base text-[var(--ink)]"
+                  >
+                    {['piece', 'sachet', 'bottle', 'device'].map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
+                {hashPreview ? (
+                  <p className="flex min-w-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-3 py-2 text-xs text-[var(--muted)]">
+                    <Hash className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                    <span className="truncate font-mono">composition_hash: {hashPreview}</span>
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <Button type="submit" variant="accent" disabled={saving}>
+                  <Plus className="h-4 w-4" />
+                  <span>{bn ? 'ব্র্যান্ড যোগ করুন' : 'Create Brand'}</span>
+                </Button>
+              </div>
+            </form>
+          </Card>
+
           {brands.length === 0 ? (
             <Card>
               <EmptyState message={t(lang, 'emptyTabData')} />
@@ -454,15 +778,31 @@ export function CatalogManager() {
                         {b.medicine_code} · {b.company} · {b.dosage_form} · {b.release_type}
                       </p>
                     </div>
-                    {b.active_schedule_count > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2.5 py-1 text-xs font-semibold text-[var(--warn)]">
-                        <Lock className="h-3.5 w-3.5" />
+                    <div className="flex flex-wrap gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2 py-0.5 text-xs font-semibold ${
+                          b.last_verified_at
+                            ? 'border-[var(--safe)] text-[var(--safe)]'
+                            : 'border-[var(--border-strong)] text-[var(--muted)]'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>
-                          {t(lang, 'activeInUseBadge')} ({b.active_schedule_count})
+                          {b.last_verified_at ? t(lang, 'verifiedBadge') : t(lang, 'draftBadge')}
                         </span>
                       </span>
-                    )}
+                      {b.active_schedule_count > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warn)] bg-[var(--navbar)] px-2 py-0.5 text-xs font-semibold text-[var(--warn)]">
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>
+                            {t(lang, 'activeInUseBadge')} ({b.active_schedule_count})
+                          </span>
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  <Disclaimer variant="price" lastVerifiedAt={b.last_verified_at} />
 
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div className="min-w-0 flex-1">
@@ -485,6 +825,14 @@ export function CatalogManager() {
                     >
                       {t(lang, 'updatePriceBtn')}
                     </Button>
+                    <Button
+                      variant="primary"
+                      disabled={saving}
+                      onClick={() => void handleVerifyBrandPrice(b)}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{bn ? 'দাম যাচাই' : 'Verify Price'}</span>
+                    </Button>
                   </div>
                 </Card>
               ))}
@@ -492,7 +840,95 @@ export function CatalogManager() {
           )}
         </div>
       ) : tab === 'interactions' ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <Card className="space-y-4">
+            <h2 className="text-[20px] font-bold text-[var(--ink)]">
+              {bn ? 'নতুন ইন্টারঅ্যাকশন রুল যোগ করুন' : 'Create Interaction Rule'}
+            </h2>
+            <form onSubmit={handleAddInteraction} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="i-gen-a" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'জেনেরিক A' : 'Generic A'}
+                </label>
+                <select
+                  id="i-gen-a"
+                  value={iGenA}
+                  onChange={(e) => setIGenA(e.target.value)}
+                  required
+                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                >
+                  <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
+                  {generics.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name_en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="i-gen-b" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'জেনেরিক B' : 'Generic B'}
+                </label>
+                <select
+                  id="i-gen-b"
+                  value={iGenB}
+                  onChange={(e) => setIGenB(e.target.value)}
+                  required
+                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                >
+                  <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
+                  {generics.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name_en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="i-sev" className="text-sm font-medium text-[var(--ink)]">
+                  {bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
+                </label>
+                <select
+                  id="i-sev"
+                  value={iSeverity}
+                  onChange={(e) => setISeverity(e.target.value as 'YELLOW' | 'RED')}
+                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                >
+                  <option value="YELLOW">{t(lang, 'severityYellow')}</option>
+                  <option value="RED">{t(lang, 'severityRed')}</option>
+                </select>
+              </div>
+              <Input
+                id="i-warn-bn"
+                label={bn ? 'সতর্কবার্তা (বাংলা)' : 'Warning (Bangla)'}
+                value={iWarnBn}
+                onChange={(e) => setIWarnBn(e.target.value)}
+                required
+                minLength={5}
+              />
+              <Input
+                id="i-warn-en"
+                label={bn ? 'সতর্কবার্তা (English, ঐচ্ছিক)' : 'Warning (English, optional)'}
+                value={iWarnEn}
+                onChange={(e) => setIWarnEn(e.target.value)}
+              />
+              <Input
+                id="i-rec-bn"
+                label={bn ? 'পরামর্শ (বাংলা)' : 'Recommendation (Bangla)'}
+                value={iRecBn}
+                onChange={(e) => setIRecBn(e.target.value)}
+                required
+                minLength={5}
+              />
+              <div className="md:col-span-3">
+                <Button type="submit" variant="accent" disabled={saving || !iGenA || iGenA === iGenB}>
+                  <Plus className="h-4 w-4" />
+                  <span>{bn ? 'রুল যোগ করুন (draft)' : 'Create Rule (draft)'}</span>
+                </Button>
+              </div>
+            </form>
+          </Card>
+
           {interactions.length === 0 ? (
             <Card>
               <EmptyState message={t(lang, 'emptyTabData')} />
@@ -513,7 +949,9 @@ export function CatalogManager() {
                       }`}
                     >
                       <AlertTriangle className="h-4 w-4" />
-                      <span>{r.severity === 'RED' ? t(lang, 'severityRed') : t(lang, 'severityYellow')}</span>
+                      <span>
+                        {r.severity === 'RED' ? t(lang, 'severityRed') : t(lang, 'severityYellow')}
+                      </span>
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-md border bg-[var(--navbar)] px-2.5 py-1 text-sm font-semibold ${
@@ -531,7 +969,9 @@ export function CatalogManager() {
                     </span>
                   </div>
                 </div>
-                <p className="text-base text-[var(--ink)]">{r.warning_bn}</p>
+                <p className="text-base text-[var(--ink)]">
+                  {bn ? r.warning_bn : r.warning_en || r.warning_bn}
+                </p>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void handleToggleRuleStatus(r)}>
                     {t(lang, 'verifyToggleBtn')}
@@ -640,10 +1080,23 @@ export function CatalogManager() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md md:bottom-6 md:left-auto">
+        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}
     </div>
+  );
+}
+
+export function CatalogManager() {
+  const { lang } = useApp();
+  return (
+    <AuthGate
+      allowedRoles={['ADMIN']}
+      title={t(lang, 'adminAccessTitle')}
+      description={t(lang, 'adminAccessDesc')}
+    >
+      <CatalogManagerInner />
+    </AuthGate>
   );
 }

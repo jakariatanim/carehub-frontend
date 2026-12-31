@@ -1,23 +1,28 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  ALargeSmall,
   Bell,
   CalendarClock,
-  Contrast,
   FileText,
   History,
   Home,
   LayoutGrid,
+  ListChecks,
+  Lock,
   LogIn,
   LogOut,
   Menu,
+  Minus,
   Pill,
+  Plus,
   Settings,
   Shield,
+  Sparkles,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -32,6 +37,7 @@ interface NavLinkItem {
   label: string;
   Icon: typeof Home;
   badge?: number;
+  locked?: boolean;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -41,16 +47,28 @@ export function AppShell({ children }: { children: ReactNode }) {
     user,
     authReady,
     lang,
-    largeText,
-    highContrast,
+    fontScale,
     unreadCount,
     clearSession,
     toggleLang,
-    toggleLarge,
-    toggleContrast,
+    setFontScale,
+    increaseFont,
+    decreaseFont,
     refreshUnreadCount,
   } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      setScrollProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [pathname]);
 
   // Keep header alert badge live when authenticated and password reset is not pending
   useLiveEvents(Boolean(user && !user.mustChangePassword), (ev) => {
@@ -98,8 +116,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             ]
           : [
-              { href: '/', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
-              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ ও সাশ্রয়' : 'Medicines', Icon: Pill },
+              { href: '/#features', label: lang === 'bn' ? 'মূল সুবিধা' : 'Features', Icon: Sparkles },
+              { href: '/#how-it-works', label: lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works', Icon: ListChecks },
+              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ ও সাশ্রয়' : 'Medicines', Icon: Pill, locked: true },
             ];
 
   const mobileNav: NavLinkItem[] =
@@ -137,10 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
         ]
       : role === 'CAREGIVER'
-        ? [
-            { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
-            { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
-          ]
+        ? [{ href: '/settings', label: t(lang, 'navSettings'), Icon: Settings }]
         : [
             { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
             { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
@@ -167,34 +183,44 @@ export function AppShell({ children }: { children: ReactNode }) {
             : 'Patient'
           : '';
 
+  const isLandingPage = pathname === '/' && (!authReady || !user);
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--navbar)]">
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-strong)] bg-[var(--navbar)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-4">
             <Link
               href="/"
-              className="flex shrink-0 items-center rounded-md bg-[var(--card)] px-2 py-1 border border-[var(--border)]"
+              className="flex shrink-0 items-center py-1 transition-opacity duration-200 hover:opacity-80"
             >
-              <img src="/logo.svg" alt="CareHub" className="h-7 w-auto sm:h-8" />
+              <img src="/carehub-logo.png?v=2" alt="CareHub" className="h-7 w-auto object-contain sm:h-8" />
             </Link>
 
-            {/* Desktop horizontal role-aware navigation */}
+            {/* Desktop horizontal role-aware navigation (clean underline hover, no box borders) */}
             <nav aria-label="Primary Navigation" className="hidden items-center gap-1 xl:flex">
-              {desktopNav.map(({ href, label, Icon, badge }) => {
-                const active = isRouteActive(href);
+              {desktopNav.map(({ href, label, Icon, badge, locked }) => {
+                const active = !href.includes('#') && isRouteActive(href);
                 return (
                   <Link
                     key={href}
                     href={href}
-                    className={`relative inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap transition ${
+                    data-active={active ? 'true' : 'false'}
+                    title={locked ? (lang === 'bn' ? 'লগইন প্রয়োজন' : 'Login required') : undefined}
+                    className={`ch-nav-link inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors duration-200 ${
                       active
-                        ? 'border border-[var(--primary)] bg-[var(--card)] font-bold text-[var(--primary)]'
-                        : 'border border-transparent font-medium text-[var(--ink)] hover:bg-[var(--card)]'
+                        ? 'font-bold text-[var(--primary)]'
+                        : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     <span>{label}</span>
+                    {locked && (
+                      <Lock
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]"
+                        aria-label={lang === 'bn' ? 'লগইন প্রয়োজন' : 'Login required'}
+                      />
+                    )}
                     {badge !== undefined && badge > 0 && (
                       <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
                         {badge > 99 ? '99+' : badge}
@@ -207,59 +233,83 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Large font A+ toggle */}
-            <button
-              type="button"
-              onClick={toggleLarge}
-              aria-pressed={largeText}
-              title={lang === 'bn' ? 'বড় ফন্ট চালু/বন্ধ' : 'Toggle large text'}
-              className={`inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-lg border px-2 text-sm font-semibold ${
-                largeText
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)]'
-              }`}
+            {/* 3-level Font Size control in one clean box: [ − | ALargeSmall | + ] */}
+            <div
+              role="group"
+              aria-label={lang === 'bn' ? 'ফন্টের সাইজ' : 'Font size'}
+              className="inline-flex min-h-[42px] items-center overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--card)]"
             >
-              A+
-            </button>
-
-            {/* High contrast toggle */}
-            <button
-              type="button"
-              onClick={toggleContrast}
-              aria-pressed={highContrast}
-              aria-label={lang === 'bn' ? 'হাই-কনট্রাস্ট চালু/বন্ধ' : 'Toggle high contrast'}
-              title={lang === 'bn' ? 'হাই-কনট্রাস্ট চালু/বন্ধ' : 'Toggle high contrast'}
-              className={`hidden min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border px-2 sm:inline-flex ${
-                highContrast
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                  : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)]'
-              }`}
-            >
-              <Contrast className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={decreaseFont}
+                disabled={fontScale === 0}
+                aria-label={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
+                title={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
+                className="inline-flex h-[40px] w-[34px] cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontScale(0)}
+                aria-label={lang === 'bn' ? 'ডিফল্ট ফন্ট সাইজ' : 'Reset default font size'}
+                title={
+                  lang === 'bn'
+                    ? `ফন্ট সাইজ: ${fontScale === 0 ? 'নরমাল' : fontScale === 1 ? 'বড়' : 'আরও বড়'} (ক্লিক করে নরমাল করুন)`
+                    : `Font size: ${fontScale === 0 ? 'Normal' : fontScale === 1 ? 'Large' : 'Extra Large'} (click to reset)`
+                }
+                className={`inline-flex h-[40px] min-w-[38px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)] px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] ${
+                  fontScale > 0 ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
+                }`}
+              >
+                <ALargeSmall className="h-4 w-4" aria-hidden="true" />
+                <span className="mt-1 flex items-center gap-0.5" aria-hidden="true">
+                  {[0, 1, 2].map((lvl) => (
+                    <span
+                      key={lvl}
+                      className={`h-1 rounded-full transition-all duration-200 ${
+                        lvl <= fontScale
+                          ? 'w-1.5 bg-[var(--accent)]'
+                          : 'w-1 bg-[var(--border-strong)]'
+                      }`}
+                    />
+                  ))}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={increaseFont}
+                disabled={fontScale === 2}
+                aria-label={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
+                title={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
+                className="inline-flex h-[40px] w-[34px] cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
 
             {/* Language toggle */}
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex min-h-[40px] min-w-[66px] items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-xs font-semibold whitespace-nowrap text-[var(--ink)] sm:px-2.5 sm:text-sm"
+              className="inline-flex min-h-[44px] min-w-[70px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2.5 text-xs font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:text-[var(--primary)] sm:text-sm"
             >
               {lang === 'bn' ? 'বাং | EN' : 'EN | বাং'}
             </button>
 
             {/* Desktop auth/user controls */}
             {authReady && !user && (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-2 xl:flex">
                 <Link
                   href="/login"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3 text-sm font-semibold whitespace-nowrap text-[var(--ink)] hover:bg-[var(--navbar)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3.5 text-sm font-semibold whitespace-nowrap text-[var(--ink)] transition-all duration-200 hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)]"
                 >
                   <LogIn className="h-4 w-4" />
                   <span>{t(lang, 'login')}</span>
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] hover:opacity-95"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0"
                 >
                   <UserPlus className="h-4 w-4" />
                   <span>{t(lang, 'register')}</span>
@@ -271,8 +321,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="hidden items-center gap-1.5 xl:flex">
                 <Link
                   href="/settings"
-                  className="inline-flex min-h-[40px] max-w-[160px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] hover:border-[var(--primary)]"
+                  title={t(lang, 'navSettings')}
+                  className="inline-flex min-h-[40px] max-w-[230px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] hover:border-[var(--primary)]"
                 >
+                  <Settings className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                   <span className="truncate">{user.name}</span>
                   <span className="shrink-0 rounded bg-[var(--navbar)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--primary)] border border-[var(--border)]">
                     {roleLabel}
@@ -291,6 +343,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </div>
+        {/* Thin emerald scroll progress bar (Naturique-inspired) */}
+        <div
+          aria-hidden="true"
+          className="h-[2.5px] w-full origin-left bg-[var(--accent)] transition-transform duration-75"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
       </header>
 
       {/* Forced password reset banner */}
@@ -315,13 +373,73 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 xl:pb-8">
+      <main
+        className={
+          isLandingPage
+            ? 'w-full flex-1 pb-16 xl:pb-0'
+            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 xl:pb-8'
+        }
+      >
         {children}
       </main>
 
-      <footer className="no-print border-t border-[var(--border)] bg-[var(--navbar)] pb-20 xl:pb-4">
-        <div className="mx-auto max-w-7xl px-4 py-4">
+      <footer className="no-print border-t border-[var(--border-strong)] bg-[var(--navbar)] pb-20 xl:pb-6">
+        <div className="mx-auto max-w-7xl space-y-5 px-4 py-6">
+          <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-2">
+              <Link href="/" className="inline-flex items-center">
+                <img src="/carehub-logo.png?v=2" alt="CareHub" className="h-7 w-auto object-contain" />
+              </Link>
+              <p className="max-w-md text-sm font-medium text-[var(--muted)]">
+                {lang === 'bn'
+                  ? 'বাংলাদেশের পরিবারের ওষুধের সময়, নিরাপত্তা ও সাশ্রয়ী বিকল্পের সহজ সহায়ক।'
+                  : 'Simple medication schedules, safety alerts, and generic savings for Bangladeshi families.'}
+              </p>
+            </div>
+
+            <nav
+              aria-label="Footer Navigation"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-[var(--ink)]"
+            >
+              <Link href="/" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'হোম' : 'Home'}
+              </Link>
+              <Link href="/#features" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'মূল সুবিধা' : 'Features'}
+              </Link>
+              <Link href="/#how-it-works" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works'}
+              </Link>
+              <Link href="/medicines" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'ওষুধ ও সাশ্রয়' : 'Medicines'}
+              </Link>
+              {!user && (
+                <>
+                  <Link href="/login" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                    {t(lang, 'login')}
+                  </Link>
+                  <Link href="/register" className="font-semibold text-[var(--accent)] transition-colors hover:underline">
+                    {t(lang, 'register')}
+                  </Link>
+                </>
+              )}
+            </nav>
+          </div>
+
           <Disclaimer variant="footer" />
+
+          <div className="flex flex-col gap-1 text-xs font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              {lang === 'bn'
+                ? '© ২০২৬ CareHub — সর্বস্বত্ব সংরক্ষিত।'
+                : '© 2026 CareHub — All rights reserved.'}
+            </span>
+            <span>
+              {lang === 'bn'
+                ? 'বিজ্ঞাপনমুক্ত • বাংলা ও English • বড় ফন্ট (A+)'
+                : 'Ad-free • Bangla & English • Large Text (A+)'}
+            </span>
+          </div>
         </div>
       </footer>
 
@@ -415,20 +533,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   )}
                 </Link>
               ))}
-
-              <button
-                type="button"
-                onClick={toggleContrast}
-                className="flex min-h-[48px] items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-4 py-2 text-base font-medium text-[var(--ink)]"
-              >
-                <span className="flex items-center gap-2">
-                  <Contrast className="h-5 w-5 text-[var(--primary)]" />
-                  <span>{lang === 'bn' ? 'হাই-কনট্রাস্ট' : 'High Contrast'}</span>
-                </span>
-                <span className="text-sm font-bold text-[var(--primary)]">
-                  {highContrast ? 'ON' : 'OFF'}
-                </span>
-              </button>
 
               <button
                 type="button"

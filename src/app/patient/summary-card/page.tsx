@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, Printer } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -99,6 +99,8 @@ function MiniTrendChart({
 function PatientSummaryCardInner() {
   const { user, lang } = useApp();
   const bn = lang === 'bn';
+  const bnRef = useRef(bn);
+  bnRef.current = bn;
 
   const [data, setData] = useState<SummaryCardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -117,19 +119,20 @@ function PatientSummaryCardInner() {
       );
       setData(res.data);
     } catch (err) {
+      const isBn = bnRef.current;
       setError(
         err instanceof ApiError
-          ? bn
+          ? isBn
             ? err.messageBn
             : err.messageEn
-          : bn
+          : isBn
             ? 'ভিজিট কার্ড লোড করা যায়নি।'
             : 'Could not load doctor visit card.',
       );
     } finally {
       setLoading(false);
     }
-  }, [user, bn]);
+  }, [user]);
 
   useEffect(() => {
     void loadSummary();

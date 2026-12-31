@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -34,6 +34,8 @@ export interface VitalsPanelProps {
 export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
   const { lang } = useApp();
   const bn = lang === 'bn';
+  const bnRef = useRef(bn);
+  bnRef.current = bn;
 
   const [vitals, setVitals] = useState<VitalItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,19 +62,20 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
       );
       setVitals(res.data.vitals);
     } catch (err) {
+      const isBn = bnRef.current;
       setError(
         err instanceof ApiError
-          ? bn
+          ? isBn
             ? err.messageBn
             : err.messageEn
-          : bn
+          : isBn
             ? 'Vitals তথ্য লোড করা যায়নি।'
             : 'Could not load vitals.',
       );
     } finally {
       setLoading(false);
     }
-  }, [patientId, bn]);
+  }, [patientId]);
 
   useEffect(() => {
     void loadVitals();
