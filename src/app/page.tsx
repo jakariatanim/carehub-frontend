@@ -623,6 +623,18 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
+
+                <div className="group mt-auto overflow-hidden rounded-2xl border-[1.5px] border-[var(--border)] bg-[var(--navbar)]">
+                  <img
+                    src="/images/doctor-visit.jpg"
+                    alt={
+                      bn
+                        ? 'চিকিৎসকের সাথে ভিজিটে প্রিন্ট করা ওষুধের তালিকা নিয়ে আলোচনা করছেন রোগী ও পরিবারের সদস্য'
+                        : 'Patient and family member reviewing a printed medicine visit card with a doctor'
+                    }
+                    className="aspect-[16/10] w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
+                </div>
               </div>
             </ScrollReveal>
 
@@ -642,6 +654,18 @@ export default function HomePage() {
                       ? 'একই জেনেরিক, মাত্রা ও রিলিজ টাইপ মিলিয়ে সাশ্রয়ী বিকল্পের তুলনা করে সম্ভাব্য মাসিক সাশ্রয় দেখায়। সংবেদনশীল (NTI) ওষুধে আলাদা সতর্কতা থাকে।'
                       : 'Compares identical generics, strengths, and release types to estimate monthly savings, with extra caution flags for NTI medicines.'}
                   </p>
+                </div>
+
+                <div className="group overflow-hidden rounded-2xl border-[1.5px] border-[var(--border)] bg-[var(--navbar)]">
+                  <img
+                    src="/images/medicine-table.jpg"
+                    alt={
+                      bn
+                        ? 'টেবিলে সাজানো পরিষ্কার ওষুধের পাতা, বোতল ও প্রতিদিনের ডোজের প্রস্তুতি'
+                        : 'Organized medicine strips, bottle, and daily dosage preparation on a clean table'
+                    }
+                    className="aspect-[16/9] w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03] sm:aspect-[21/9]"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -710,6 +734,17 @@ export default function HomePage() {
                     <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
                   </Button>
                 </Link>
+              </div>
+              <div className="group mt-4 overflow-hidden rounded-2xl border-[1.5px] border-white/45 bg-white/10">
+                <img
+                  src="/images/caregiver-remote.jpg"
+                  alt={
+                    bn
+                      ? 'দূরে থাকা সন্তান ফোনে বাবা-মায়ের ওষুধ খাওয়ার সময় ও খবর দেখছেন'
+                      : 'A caregiver checking parents’ medicine schedule remotely on a phone'
+                  }
+                  className="aspect-[16/10] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                />
               </div>
             </ScrollReveal>
 
@@ -874,6 +909,17 @@ export default function HomePage() {
                   ? 'রোগীর ব্যক্তিগত প্রেসক্রিপশন, ওষুধ ও Vitals সবসময় আলাদা রাখা হয়—যাতে সিস্টেম অ্যাডমিনও তা দেখতে না পারেন।'
                   : 'Prescriptions, medicines, and vitals are strictly separated so even system admins cannot view them.'}
               </p>
+              <div className="group mt-4 overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--card)]">
+                <img
+                  src="/images/father-peace.jpg"
+                  alt={
+                    bn
+                      ? 'নিশ্চিন্ত ও হাসিমুখে একজন বাবা তার ওষুধের সময়সূচি ও তথ্যের নিরাপত্তা নিয়ে স্বস্তিতে আছেন'
+                      : 'A calm smiling father feeling reassured about his private medication records'
+                  }
+                  className="aspect-[4/3] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                />
+              </div>
             </ScrollReveal>
 
             <div className="space-y-3.5 lg:col-span-7">
