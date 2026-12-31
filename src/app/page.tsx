@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -10,13 +10,13 @@ import {
   Bell,
   BellRing,
   CalendarClock,
+  Check,
   CheckCircle2,
   EyeOff,
   FileText,
-  Globe,
   HeartHandshake,
-  HeartPulse,
   History,
+  KeyRound,
   LayoutGrid,
   Lock,
   Pill,
@@ -26,8 +26,9 @@ import {
   Shield,
   ShieldCheck,
   UserCheck,
-  Users,
+  UserX,
   Volume2,
+  X,
 } from 'lucide-react';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import { Card } from '@/components/ui/card';
@@ -35,12 +36,50 @@ import { Button } from '@/components/ui/button';
 import { Disclaimer } from '@/components/ui/disclaimer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
-type RoleTabId = 'PATIENT' | 'CAREGIVER' | 'ADMIN';
-
 export default function HomePage() {
   const { user, authReady, lang } = useApp();
   const bn = lang === 'bn';
-  const [activeRoleTab, setActiveRoleTab] = useState<RoleTabId>('PATIENT');
+  const privacySectionRef = useRef<HTMLElement>(null);
+  const privacyPhotoRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const section = privacySectionRef.current;
+    const photo = privacyPhotoRef.current;
+    if (!section || !photo) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      photo.style.transform = 'translate3d(0, 0, 0)';
+      return;
+    }
+
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const rect = section.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const total = vh * 0.72 + rect.height * 0.45;
+      const progress = Math.min(1, Math.max(0, (vh * 0.78 - rect.top) / total));
+      const shift = (progress - 0.5) * -14;
+      photo.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0) scale(1.06)`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [authReady, user]);
 
   const trustPillars = [
     {
@@ -93,159 +132,182 @@ export default function HomePage() {
     },
   ];
 
-  const roleTabs: {
-    id: RoleTabId;
-    label: string;
-    Icon: typeof Users;
-    headline: string;
-    desc: string;
-    highlights: string[];
-    badge: string;
-    accentColor: string;
-  }[] = [
+  const roleCards = [
     {
-      id: 'PATIENT',
-      label: bn ? 'রোগী (Patient)' : 'Patient',
+      id: 'PATIENT' as const,
+      anchorId: undefined,
+      eyebrow: 'Patient',
       Icon: CalendarClock,
-      badge: bn ? 'দৈনন্দিন ব্যবহারের জন্য' : 'For daily use',
-      accentColor: 'text-[var(--accent)]',
-      headline: bn
-        ? 'সহজ, বড় লেখা ও ভয়মুক্ত ওষুধের তালিকা'
-        : 'Simple, large-text daily medicine tracker',
-      desc: bn
-        ? 'বয়স্ক বাবা-মায়েরাও যেন সহজে পড়তে ও চাপতে পারেন—সকাল, দুপুর, বিকেল-সন্ধ্যা, রাত ও PRN অনুযায়ী সাজানো আজকের ডোজ, প্রেসক্রিপশন, BP/সুগার হিস্ট্রি ও A4 ডাক্তার ভিজিট কার্ড।'
-        : 'Designed for effortless reading—morning, noon, evening, night & PRN doses, prescriptions, BP/sugar history, emergency card, and printable A4 visit card.',
-      highlights: bn
+      iconClass: 'bg-[var(--accent)] text-white',
+      eyebrowClass: 'text-[var(--accent)]',
+      image: '/images/patient-role.jpg',
+      imageAlt: bn
+        ? 'একজন হাসিমুখের মা টেবিলে বসে মোবাইলে ওষুধের সময়সূচি ও পিল বক্স দেখছেন'
+        : 'A smiling Bangladeshi mother checking her daily medicine schedule beside a pill organizer',
+      title: bn
+        ? 'বড় লেখায় সহজ ও নিশ্চিন্ত ওষুধের রুটিন'
+        : 'Simple, large-text daily routine',
+      dos: bn
         ? [
-            '৪ বেলা + PRN ভাগ করা আজকের ডোজ',
-            '২০-মিনিট ডাবল-ট্যাপ সুরক্ষা',
-            'অফলাইন ব্রাউজার অ্যালার্ম টোন',
-            'এক ক্লিকে প্রিন্টযোগ্য A4 ভিজিট কার্ড',
+            'সকাল থেকে রাতের ওষুধের তালিকা দেখে সহজেই “খেয়েছি” চাপুন।',
+            'প্রেসক্রিপশন, রক্তচাপ-সুগার ও জরুরি স্বাস্থ্য কার্ড সংরক্ষণ করুন।',
+            'এক ক্লিকে A4 ভিজিট কার্ড প্রিন্ট ও সাশ্রয়ী বিকল্প দেখুন।',
+            'প্রয়োজনে যেকোনো সময় কেয়ারগিভারের সংযোগ বন্ধ করুন।',
           ]
         : [
-            '4 daily time slots + PRN grouping',
-            '20-minute double-tap safety guard',
-            'Offline browser alarm tones',
-            'One-click printable A4 visit card',
+            'Review morning-to-night dose slots and tap “Taken” easily.',
+            'Keep prescriptions, BP/sugar logs & emergency card together.',
+            'Print A4 doctor visit cards and check lower-cost generics.',
+            'Disconnect any linked caregiver anytime from Settings.',
           ],
+      donts: bn
+        ? [
+            'ডাক্তারের পরামর্শ ছাড়া ওষুধের মাত্রা বা ব্র্যান্ড বদলাবেন না।',
+            '২০ মিনিটের মধ্যে দুবার চাপলে কখনো ডাবল ডোজ নেবেন না।',
+          ]
+        : [
+            'Never change doses or brands without your doctor’s advice.',
+            'Avoid taking a double dose on 20-minute repeat warnings.',
+          ],
+      ctaLabel: bn ? 'রোগী হিসেবে শুরু করুন' : 'Start as a Patient',
+      ctaVariant: 'accent' as const,
     },
     {
-      id: 'CAREGIVER',
-      label: bn ? 'কেয়ারগিভার (Caregiver)' : 'Caregiver',
+      id: 'CAREGIVER' as const,
+      anchorId: 'caregiver',
+      eyebrow: 'Caregiver',
       Icon: UserCheck,
-      badge: bn ? 'পরিবারের সদস্যদের জন্য' : 'For family members',
-      accentColor: 'text-[var(--primary)]',
-      headline: bn
-        ? 'দূর থেকেও বাবা-মায়ের ওষুধ ও রিফিলের পূর্ণ নজরদারি'
-        : 'Monitor parents’ doses and refills from anywhere',
-      desc: bn
-        ? '৬-সংখ্যার নিরাপদ ইনভাইট কোডে রোগী যুক্ত করুন অথবা নিজেই প্রোফাইল তৈরি করুন। ডোজ মিস হলে L1/L2 সতর্কবার্তা পান এবং ৭ দিনের রিফিল ও সাশ্রয়ের হিসাব এক নজরে দেখুন।'
-        : 'Link via a 6-digit invite code or create a patient profile directly. Receive L1/L2 missed-dose escalations and track 7-day refills and savings at a glance.',
-      highlights: bn
+      iconClass: 'bg-[var(--primary)] text-white',
+      eyebrowClass: 'text-[var(--primary)]',
+      image: '/images/caregiver-remote.jpg',
+      imageAlt: bn
+        ? 'দূরে থাকা সন্তান ফোনে বাবা-মায়ের ওষুধ খাওয়ার সময় ও খবর দেখছেন'
+        : 'A caregiver checking parents’ medicine schedule remotely on a phone',
+      title: bn
+        ? 'দূর থেকেও বাবা-মায়ের যত্নে পাশে থাকুন'
+        : 'Stay close to parents’ care from anywhere',
+      dos: bn
         ? [
-            'ইনভাইট কোড বা সরাসরি রোগী প্রোফাইল তৈরি',
-            'মিসড-ডোজ অ্যালার্ট (L1/L2 এসক্যালেশন)',
-            'দ্বিগুণ টাইমজোন (Asia/Dhaka ও আপনার সময়)',
-            '৭ দিনের লো-স্টক রিফিল ও সাশ্রয়ের তালিকা',
+            '৬-সংখ্যার ইনভাইট কোড বা নতুন প্রোফাইল খুলে যুক্ত হোন।',
+            'ডোজ বাদ পড়লে সতর্কতা ও ৭ দিন আগের রিফিল তালিকা পান।',
+            'বিদেশ থেকেও ঢাকার ও আপনার এলাকার সময় পাশাপাশি দেখুন।',
+            'একাধিক ওষুধের সম্ভাব্য বিক্রিয়া ও আনুমানিক সাশ্রয় দেখুন।',
           ]
         : [
-            '6-digit invite or assisted patient creation',
-            'L1/L2 missed-dose alert escalations',
-            'Dual timezone (Asia/Dhaka & local time)',
-            '7-day low-stock refill & savings list',
+            'Join via a 6-digit invite code or create a parent profile.',
+            'Get missed-dose alerts and 7-day low-stock refill lists.',
+            'View Asia/Dhaka and your local timezone side by side.',
+            'Check possible drug interactions and monthly cost savings.',
           ],
-    },
-    {
-      id: 'ADMIN',
-      label: bn ? 'অ্যাডমিন (Admin Ops)' : 'Admin Ops',
-      Icon: Shield,
-      badge: bn ? 'সিস্টেম পরিচালনা' : 'Operations only',
-      accentColor: 'text-[var(--secondary)]',
-      headline: bn
-        ? 'স্বাস্থ্যতথ্য সম্পূর্ণ আড়ালে রেখে নিরাপদ সিস্টেম পরিচালনা'
-        : 'Privacy-safe catalog and system operations',
-      desc: bn
-        ? 'জেনেরিক ও ব্র্যান্ড ক্যাটালগ, ইন্টারঅ্যাকশন সিমুলেটর, জব কিউ ও অডিট লগ পরিচালনা করুন—কিন্তু কোনো রোগীর প্রেসক্রিপশন বা ব্যক্তিগত স্বাস্থ্যতথ্য অ্যাডমিন কখনোই দেখতে পান না।'
-        : 'Manage generic/brand catalogs, interaction rules, job queues, and audit logs—while patient health data remains strictly isolated and invisible to admins.',
-      highlights: bn
+      donts: bn
         ? [
-            'প্রাইভেসি-সেফ KPI ও ডেটা কোয়ালিটি ড্যাশবোর্ড',
-            'জেনেরিক, ব্র্যান্ড ও ইন্টারঅ্যাকশন রুল ম্যানেজার',
-            'ইন্টারঅ্যাকশন সিমুলেটর ও জব কিউ মনিটরিং',
-            'রোগীর স্বাস্থ্যতথ্য অ্যাডমিনের কাছে বন্ধ (403)',
+            'রোগীর অনুমতির বাইরে কোনো ব্যক্তিগত স্বাস্থ্যতথ্য দেখবেন না।',
+            'চিকিৎসকের পরামর্শ ছাড়া কোনো ওষুধ বদল বা বন্ধ করবেন না।',
           ]
         : [
-            'Privacy-safe KPI & data quality overview',
-            'Generic, brand & interaction rule manager',
-            'Interaction simulator & job queue monitoring',
-            'Patient health data blocked for admins (403)',
+            'Never access private health records beyond your permission.',
+            'Never switch or stop medications without a doctor’s advice.',
           ],
+      ctaLabel: bn ? 'কেয়ারগিভার হিসেবে যোগ দিন' : 'Join as a Caregiver',
+      ctaVariant: 'primary' as const,
     },
   ];
 
-  const activeRole = roleTabs.find((r) => r.id === activeRoleTab) ?? roleTabs[0];
-  const ActiveRoleIcon = activeRole.Icon;
-
   const steps = [
     {
-      num: bn ? '০১' : '01',
-      title: bn ? 'অ্যাকাউন্ট খুলুন' : 'Create your account',
+      num: bn ? '১' : '1',
+      title: bn ? 'অ্যাকাউন্ট খুলুন' : 'Create account',
       desc: bn
-        ? 'মোবাইল নম্বর দিয়ে রোগী অথবা কেয়ারগিভার হিসেবে ১ মিনিটে নিবন্ধন করুন।'
-        : 'Sign up in a minute as a patient or caregiver using your mobile number.',
+        ? 'মোবাইল নম্বর দিয়ে ১ মিনিটে বিনামূল্যে নিবন্ধন করুন।'
+        : 'Sign up free in one minute using your mobile number.',
+      cardClass: 'bg-[var(--accent)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--accent)]',
+      descClass: 'text-white/95',
     },
     {
-      num: bn ? '০২' : '02',
-      title: bn ? 'ওষুধ ও সময়সূচি যোগ করুন' : 'Add medicines & slots',
+      num: bn ? '২' : '2',
+      title: bn ? 'ওষুধ ও সময় যোগ করুন' : 'Add medicines & times',
       desc: bn
-        ? 'ওষুধের নাম, মাত্রা, সময় ও স্টক লিখুন—আজকের ডোজ সাথে সাথে তৈরি হবে।'
-        : 'Enter name, dosage, time slots, and stock—today’s doses generate immediately.',
+        ? 'নাম, মাত্রা ও স্টক লিখলেই ডোজ ও রিমাইন্ডার তৈরি হবে।'
+        : 'Enter name, dose & stock to build daily reminders.',
+      cardClass: 'bg-[var(--tint-indigo-border)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--tint-indigo-border)]',
+      descClass: 'text-white/95',
     },
     {
-      num: bn ? '০৩' : '03',
-      title: bn ? 'পরিবারকে যুক্ত করুন' : 'Connect your family',
+      num: bn ? '৩' : '3',
+      title: bn ? 'পরিবার যুক্ত করুন' : 'Connect your family',
       desc: bn
-        ? '৬-সংখ্যার ইনভাইট কোড শেয়ার করুন অথবা সরাসরি রোগীর প্রোফাইল তৈরি করুন।'
-        : 'Share a 6-digit invite code or create a patient profile directly.',
+        ? '৬-সংখ্যার কোডে যুক্ত হন বা বাবা-মায়ের প্রোফাইল খুলুন।'
+        : 'Link with a 6-digit code or create a parent profile.',
+      cardClass: 'bg-[var(--tint-teal-border)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--tint-teal-border)]',
+      descClass: 'text-white/95',
+    },
+    {
+      num: bn ? '৪' : '4',
+      title: bn ? 'একসাথে ফলো-আপ করুন' : 'Follow up together',
+      desc: bn
+        ? 'অ্যালার্ট ও রিফিল দেখুন, A4 ভিজিট কার্ড প্রিন্ট করুন।'
+        : 'Track alerts & refills, print A4 doctor visit cards.',
+      cardClass: 'bg-[var(--tint-rose-border)] border-white/30 text-white',
+      numClass: 'bg-white text-[var(--tint-rose-border)]',
+      descClass: 'text-white/95',
     },
   ];
 
   const privacyPoints = [
     {
       Icon: EyeOff,
-      title: bn ? 'অ্যাডমিন স্বাস্থ্যতথ্য দেখেন না' : 'Admins never see health data',
+      title: bn ? 'অ্যাডমিনের কাছেও তালাবদ্ধ' : 'Locked even from admins',
       desc: bn
-        ? 'প্রেসক্রিপশন, ওষুধ, অ্যালার্জি ও Vitals শুধু রোগী ও অনুমোদিত কেয়ারগিভারের জন্য।'
-        : 'Prescriptions, medicines, allergies, and vitals are strictly isolated from admins.',
-      cardClass: 'bg-[var(--tint-indigo)] border-[var(--tint-indigo-border)] border-l-[var(--primary)]',
-      iconClass: 'bg-[var(--primary)] text-white',
+        ? 'প্রেসক্রিপশন, ওষুধ ও রক্তচাপ-সুগারের তথ্য শুধু আপনি ও আপনার পরিবারের—সিস্টেম অ্যাডমিনও তা দেখতে পারেন না।'
+        : 'Prescriptions, medicines, and BP/sugar records stay with you and your family—hidden even from admins.',
+      cardStyle: {
+        backgroundColor: 'var(--primary)',
+      },
+      revealDirection: 'left' as const,
+      animDelay: '0s',
+      sheenDelay: '0s',
     },
     {
-      Icon: Users,
-      title: bn ? 'যেকোনো সময় লিংক বাতিল (Revoke)' : 'Revoke caregiver access anytime',
+      Icon: UserX,
+      title: bn ? 'নিয়ন্ত্রণ সবসময় আপনার হাতে' : 'Control always stays with you',
       desc: bn
-        ? 'রোগী বা প্রাইমারি কেয়ারগিভার যেকোনো মুহূর্তে সেটিংস থেকে সংযোগ বন্ধ করতে পারবেন।'
-        : 'Disconnect a linked caregiver immediately from Settings whenever needed.',
-      cardClass: 'bg-[var(--tint-teal)] border-[var(--tint-teal-border)] border-l-[var(--tint-teal-border)]',
-      iconClass: 'bg-[var(--tint-teal-border)] text-white',
+        ? 'যেকোনো কেয়ারগিভারের অ্যাক্সেস সেটিংস থেকে এক ক্লিকেই বন্ধ করুন—সংযোগ তাৎক্ষণিকভাবে বাতিল হবে।'
+        : 'Stop any caregiver’s access in one click from Settings—their link disconnects immediately.',
+      cardStyle: {
+        backgroundColor: 'color-mix(in srgb, var(--tint-teal-border) 62%, var(--ink))',
+      },
+      revealDirection: 'right' as const,
+      animDelay: '-0.95s',
+      sheenDelay: '-1.2s',
     },
     {
-      Icon: Lock,
-      title: bn ? 'পাসওয়ার্ড/PIN রিসেটে লগ ও সতর্কতা' : 'Audit logs on PIN/password reset',
+      Icon: KeyRound,
+      title: bn ? 'লগইন ও রিসেটে বাড়তি সুরক্ষা' : 'Safer resets and active sessions',
       desc: bn
-        ? 'নিরাপত্তা পরিবর্তন হলে অডিট লগ তৈরি হয় ও অস্থায়ী পাসওয়ার্ড বদলানো বাধ্যতামূলক থাকে।'
-        : 'Every reset is logged and forces a fresh password change before access continues.',
-      cardClass: 'bg-[var(--tint-amber)] border-[var(--tint-amber-border)] border-l-[var(--warn)]',
-      iconClass: 'bg-[var(--warn)] text-white',
+        ? 'পাসওয়ার্ড বা PIN বদলালে পুরোনো সেশন বন্ধ হয় এবং নতুন পাসওয়ার্ড ছাড়া কেউ ঢুকতে পারেন না।'
+        : 'Resetting a password or PIN signs out old sessions and requires a fresh password to continue.',
+      cardStyle: {
+        backgroundColor: 'color-mix(in srgb, var(--tint-rose-border) 62%, var(--ink))',
+      },
+      revealDirection: 'left' as const,
+      animDelay: '-1.9s',
+      sheenDelay: '-2.4s',
     },
     {
       Icon: ShieldCheck,
-      title: bn ? 'কোনো বিজ্ঞাপন বা ডেটা বিক্রি নেই' : 'No ads or data selling',
+      title: bn ? 'বিজ্ঞাপন ও গোপন ট্র্যাকারমুক্ত' : 'Free of ads and trackers',
       desc: bn
-        ? 'কোনো তৃতীয় পক্ষের ট্র্যাকার, পপআপ বিজ্ঞাপন বা ফার্মাসিউটিক্যাল প্রচারণা নেই।'
-        : 'Zero third-party trackers, popup ads, or commercial pharma promotions.',
-      cardClass: 'bg-[var(--tint-emerald)] border-[var(--tint-emerald-border)] border-l-[var(--accent)]',
-      iconClass: 'bg-[var(--accent)] text-white',
+        ? 'বিনামূল্যে হলেও আপনার তথ্য বিক্রি হয় না—কোনো পপআপ বিজ্ঞাপন বা তৃতীয় পক্ষের ট্র্যাকার নেই।'
+        : 'Free never means selling your data—zero popup ads or third-party trackers anywhere.',
+      cardStyle: {
+        backgroundColor: 'var(--accent)',
+      },
+      revealDirection: 'right' as const,
+      animDelay: '-2.85s',
+      sheenDelay: '-3.6s',
     },
   ];
 
@@ -987,8 +1049,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 4: Deep Indigo Caregiver Sanctuary Band */}
-      <section id="caregiver" className="scroll-mt-20 relative bg-[var(--primary)] py-16 text-white sm:py-22">
+      {/* SECTION 4: Unified Patient & Caregiver Roles + 3-Step Start (Deep Indigo Band) */}
+      <section
+        id="roles"
+        className="scroll-mt-16 relative overflow-hidden bg-[var(--primary)] py-14 text-white sm:py-20"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-15"
@@ -997,276 +1062,382 @@ export default function HomePage() {
             backgroundSize: '24px 24px',
           }}
         />
-        <div className="relative mx-auto max-w-7xl px-4">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <ScrollReveal direction="left" className="space-y-4 lg:col-span-6">
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-white/45 bg-white/15 px-3.5 py-1 text-sm font-semibold text-white">
-                <Users className="h-4 w-4" />
-                <span>{bn ? 'কেয়ারগিভার ও পরিবার' : 'CAREGIVERS & FAMILIES'}</span>
-              </p>
-              <h2 className="text-2xl font-bold leading-snug text-white sm:text-3xl lg:text-4xl">
-                {bn
-                  ? 'আপনি দূরে থাকলেও, বাবা-মায়ের ওষুধের খবর থাকবে আপনার কাছে'
-                  : 'Peace of mind for your parents’ care, from any distance'}
-              </h2>
-              <p className="text-base leading-relaxed text-white sm:text-lg">
-                {bn
-                  ? 'অন্য শহর বা বিদেশ থেকেও কেয়ারগিভার হিসেবে ডোজ মিস হলে সতর্কবার্তা, লো-স্টক রিফিল রিমাইন্ডার এবং Vitals দেখুন—দুজনের নিজস্ব টাইমজোন অনুযায়ী।'
-                  : 'From another city or abroad, monitor missed doses, low-stock refills, and vitals—aligned cleanly to both Asia/Dhaka and your own timezone.'}
-              </p>
-              <div className="pt-2">
-                <Link href="/register">
-                  <Button variant="accent" className="group px-6">
-                    <span>{bn ? 'কেয়ারগিভার হিসেবে যোগ দিন' : 'Join as a Caregiver'}</span>
-                    <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
-                  </Button>
-                </Link>
-              </div>
-              <div className="group mt-4 overflow-hidden rounded-2xl border-[1.5px] border-white/45 bg-white/10">
-                <img
-                  src="/images/caregiver-remote.jpg"
-                  alt={
-                    bn
-                      ? 'দূরে থাকা সন্তান ফোনে বাবা-মায়ের ওষুধ খাওয়ার সময় ও খবর দেখছেন'
-                      : 'A caregiver checking parents’ medicine schedule remotely on a phone'
-                  }
-                  className="aspect-[16/10] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                />
-              </div>
-            </ScrollReveal>
+        {/* Subtle always-on ambient glow motion */}
+        <div
+          aria-hidden="true"
+          className="ch-ambient-drift pointer-events-none absolute -top-24 -left-20 h-80 w-80 rounded-full blur-3xl"
+          style={{ background: 'color-mix(in srgb, var(--accent) 26%, transparent)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="ch-ambient-drift pointer-events-none absolute -right-20 -bottom-24 h-80 w-80 rounded-full blur-3xl"
+          style={{
+            background: 'color-mix(in srgb, var(--secondary) 32%, transparent)',
+            animationDelay: '-6s',
+          }}
+        />
 
-            <div className="space-y-3.5 lg:col-span-6">
-              {[
+        <div className="relative mx-auto max-w-7xl space-y-10 px-4 sm:px-6">
+          {/* Centered Header — warm editorial headline matching Core Features style */}
+          <ScrollReveal>
+            <div className="mx-auto max-w-3xl text-center">
+              <h2 className="ch-font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
+                {bn ? 'একসাথে যত্ন, দুজনের সহজ ভূমিকা' : 'Shared Care, Two Simple Roles'}
+              </h2>
+              <p className="mx-auto mt-2.5 max-w-2xl text-base font-medium leading-relaxed text-[#E2E8F0] sm:text-lg">
+                {bn
+                  ? 'রোগী ও কেয়ারগিভার—কে কী করবেন, আর কীভাবে ৪ ধাপে শুরু করবেন'
+                  : 'Clear roles for patients and caregivers, ready in 4 easy steps'}
+              </p>
+            </div>
+          </ScrollReveal>
+
+          {/* Two Side-by-Side Role Cards (Patient & Caregiver only — Admin excluded) */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+            {roleCards.map(
+              (
                 {
-                  Icon: Bell,
-                  title: bn ? 'মিসড-ডোজ অ্যালার্ট (L1/L2)' : 'Missed-Dose Alerts (L1/L2)',
-                  desc: bn
-                    ? 'নির্ধারিত সময়ে ওষুধ বাদ পড়লে ধাপে ধাপে পরিবারকে সতর্ক করে।'
-                    : 'Notifies linked caregivers step by step if a scheduled dose is missed.',
+                  id,
+                  anchorId,
+                  eyebrow,
+                  Icon,
+                  iconClass,
+                  eyebrowClass,
+                  image,
+                  imageAlt,
+                  title,
+                  dos,
+                  donts,
+                  ctaLabel,
+                  ctaVariant,
                 },
-                {
-                  Icon: Globe,
-                  title: bn ? 'দ্বিগুণ টাইমজোন সুবিধা' : 'Dual Timezone Support',
-                  desc: bn
-                    ? 'Asia/Dhaka সময় এবং আপনার অবস্থানের সময় পাশাপাশি দেখায়।'
-                    : 'Shows both Asia/Dhaka and your local timezone clearly together.',
-                },
-                {
-                  Icon: HeartPulse,
-                  title: bn ? 'জরুরি স্বাস্থ্য কার্ড' : 'Emergency Health Card',
-                  desc: bn
-                    ? 'রক্তের গ্রুপ, অ্যালার্জি ও জরুরি নম্বর সবসময় হাতের নাগালে।'
-                    : 'Blood group, allergies, and emergency phone numbers in one view.',
-                },
-              ].map(({ Icon, title, desc }, i) => (
-                <ScrollReveal key={title} direction="right" delay={i * 90}>
-                  <div className="group flex items-start gap-4 rounded-2xl border border-white/45 bg-white/12 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/75 hover:bg-white/20">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/45 bg-white/15 text-white transition-transform duration-200 group-hover:scale-105">
-                      <Icon className="h-5 w-5" />
+                idx
+              ) => (
+                <ScrollReveal
+                  key={id}
+                  direction={idx === 0 ? 'left' : 'right'}
+                  delay={idx * 90}
+                  className="h-full"
+                >
+                  <article
+                    id={anchorId}
+                    className="group/card flex h-full scroll-mt-24 flex-col rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-[var(--ink)] transition-transform duration-300 ease-out hover:-translate-y-1 sm:p-6"
+                  >
+                    {/* Crisp Card Photo with gentle periodic sheen */}
+                    <div className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-white">
+                      <img
+                        src={image}
+                        alt={imageAlt}
+                        className="aspect-[16/10] w-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover/card:scale-[1.03]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="ch-photo-sheen pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                        style={{ animationDelay: idx === 0 ? '0s' : '-3.5s' }}
+                      />
                     </div>
-                    <div className="space-y-1">
-                      <h3 className="text-lg font-bold text-white">{title}</h3>
-                      <p className="text-sm leading-relaxed text-white">{desc}</p>
+
+                    {/* Clean Upright Classical Role Heading */}
+                    <div className="mt-5 flex items-center gap-3.5 md:min-h-[82px]">
+                      <span
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover/card:scale-105 ${iconClass}`}
+                      >
+                        <Icon className="h-6 w-6" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <span
+                          style={{
+                            fontFamily: 'Arial, "Noto Sans", "Segoe UI", Helvetica, sans-serif',
+                          }}
+                          className={`block text-[1.05rem] font-bold not-italic leading-tight tracking-[0.04em] sm:text-[1.15rem] ${eyebrowClass}`}
+                        >
+                          {eyebrow}
+                        </span>
+                        <h3 className="ch-font-display text-xl font-bold leading-snug text-[var(--ink)] sm:text-[1.45rem]">
+                          {title}
+                        </h3>
+                      </div>
                     </div>
-                  </div>
+
+                    {/* Solid Green Do's & Solid Red Don'ts Boxes — optically centered bare Check/X icons */}
+                    <div className="mt-5 flex flex-1 flex-col gap-3.5">
+                      <div className="flex-1 rounded-xl bg-[var(--accent)] px-4 py-4 text-white sm:px-5">
+                        <p className="mb-3 text-sm font-semibold tracking-wide text-white">
+                          {bn ? 'যা করবেন' : 'What you do'}
+                        </p>
+                        <ul className="space-y-3">
+                          {dos.map((item) => (
+                            <li
+                              key={item}
+                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white transition-transform duration-200 hover:translate-x-1"
+                            >
+                              <Check
+                                className="mt-[4px] h-[16px] w-[16px] shrink-0 stroke-[2.75] text-white"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="shrink-0 rounded-xl bg-[var(--danger)] px-4 py-4 text-white sm:px-5">
+                        <p className="mb-3 text-sm font-semibold tracking-wide text-white">
+                          {bn ? 'যা করবেন না' : 'What to avoid'}
+                        </p>
+                        <ul className="space-y-3">
+                          {donts.map((item) => (
+                            <li
+                              key={item}
+                              className="flex items-start gap-2.5 text-[0.95rem] font-normal leading-[1.45] text-white transition-transform duration-200 hover:translate-x-1"
+                            >
+                              <X
+                                className="mt-[4px] h-[16px] w-[16px] shrink-0 stroke-[2.75] text-white"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {/* Action Button */}
+                    <div className="mt-5">
+                      <Link href="/register" className="block w-full">
+                        <Button variant={ctaVariant} className="group w-full">
+                          <span>{ctaLabel}</span>
+                          <ArrowRight
+                            className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </Link>
+                    </div>
+                  </article>
                 </ScrollReveal>
-              ))}
-            </div>
+              )
+            )}
           </div>
-        </div>
-      </section>
 
-      {/* SECTION 5: Interactive Role Explorer Tabs */}
-      <section className="border-b border-[var(--border-strong)] bg-[var(--navbar)] py-16 sm:py-22">
-        <div className="mx-auto max-w-6xl space-y-8 px-4">
-          <ScrollReveal>
-            <div className="mx-auto max-w-2xl space-y-2 text-center">
-              <p className="text-sm font-bold text-[var(--accent)]">
-                {bn ? 'আলাদা ড্যাশবোর্ড' : 'TAILORED WORKSPACES'}
-              </p>
-              <h2 className="text-2xl font-bold text-[var(--ink)] sm:text-3xl">
-                {bn ? 'লগইনের পর কোন ভূমিকায় কী পাবেন?' : 'Explore What Each Role Gets'}
-              </h2>
-            </div>
-          </ScrollReveal>
-
-          {/* Clean Tab Switcher */}
-          <ScrollReveal>
-            <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2 rounded-2xl border-[1.5px] border-[var(--border)] bg-[var(--canvas)] p-1.5">
-              {roleTabs.map(({ id, label, Icon }) => {
-                const isActive = activeRoleTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setActiveRoleTab(id)}
-                    className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold whitespace-nowrap transition-all duration-200 ${
-                      isActive
-                        ? 'bg-[var(--primary)] text-white'
-                        : 'text-[var(--ink)] hover:bg-[var(--card)] hover:text-[var(--primary)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </ScrollReveal>
-
-          {/* Active Role Detail Panel */}
-          <div className="rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--card)] p-6 transition-all duration-300 sm:p-10">
-            <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12">
-              <div className="space-y-4 md:col-span-7">
-                <span className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[var(--border)] bg-[var(--navbar)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
-                  <ActiveRoleIcon className={`h-3.5 w-3.5 ${activeRole.accentColor}`} />
-                  {activeRole.badge}
-                </span>
-                <h3 className="text-2xl font-bold text-[var(--ink)]">{activeRole.headline}</h3>
-                <p className="text-base leading-relaxed text-[var(--ink)]">{activeRole.desc}</p>
-                <Link href="/register" className="inline-block pt-1">
-                  <Button variant="accent" className="group px-5">
-                    <span>{bn ? 'এখনই শুরু করুন' : 'Get started'}</span>
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-                  </Button>
-                </Link>
+          {/* Centered 4-Step Getting Started Section — 4 Distinct Tinted Cards with gentle wave float */}
+          <ScrollReveal delay={100}>
+            <div id="how-it-works" className="scroll-mt-24 pt-4">
+              <div className="mx-auto mb-7 max-w-2xl text-center">
+                <h3 className="ch-font-display text-2xl font-bold leading-tight text-white sm:text-3xl lg:text-[2.15rem]">
+                  {bn ? 'কীভাবে শুরু করবেন?' : 'How to get started?'}
+                </h3>
+                <p className="mx-auto mt-2 max-w-xl text-base font-medium leading-relaxed text-[#E2E8F0]">
+                  {bn
+                    ? 'রোগী বা কেয়ারগিভার—দুজনের জন্যই সহজ ৪টি ধাপ'
+                    : 'Four easy steps designed for both patients and caregivers'}
+                </p>
               </div>
 
-              <div className="space-y-2.5 md:col-span-5">
-                {activeRole.highlights.map((item) => (
-                  <div
-                    key={item}
-                    className="flex items-center gap-3 rounded-xl border-[1.5px] border-[var(--border)] bg-[var(--navbar)] p-3.5 transition-colors hover:border-[var(--accent)]"
-                  >
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--safe)]" />
-                    <span className="text-sm font-semibold text-[var(--ink)]">{item}</span>
-                  </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {steps.map((s, i) => (
+                  <ScrollReveal key={s.num} direction="up" delay={i * 80} className="h-full">
+                    <div
+                      className={`flex h-full flex-col items-center rounded-2xl border p-5 text-center transition-transform duration-200 hover:-translate-y-1 sm:p-6 ${s.cardClass}`}
+                    >
+                      <span
+                        style={{ animationDelay: `${i * 0.6}s` }}
+                        className={`ch-float-card inline-flex h-12 w-12 items-center justify-center rounded-full text-xl font-bold ${s.numClass}`}
+                      >
+                        {s.num}
+                      </span>
+                      <h4 className="ch-font-display mt-3.5 text-lg font-bold leading-snug text-white sm:text-xl">
+                        {s.title}
+                      </h4>
+                      <p className={`mt-2 text-sm font-normal leading-relaxed sm:text-[0.95rem] ${s.descClass}`}>
+                        {s.desc}
+                      </p>
+                    </div>
+                  </ScrollReveal>
                 ))}
               </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
-      {/* SECTION 6: Full-Width Calm Emerald 3-Step Flow */}
-      <section id="how-it-works" className="scroll-mt-16 bg-[var(--accent)] py-14 text-white sm:py-18">
-        <div className="mx-auto max-w-7xl space-y-10 px-4">
+      {/* SECTION 5: Calm Editorial Privacy & Data Safety Section */}
+      <section
+        id="privacy"
+        ref={privacySectionRef}
+        className="scroll-mt-20 bg-[var(--card)] py-16 sm:py-22"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          {/* Header matching Core Features typography (short title + detailed tagline, no eyebrow) */}
           <ScrollReveal>
-            <div className="mx-auto max-w-2xl space-y-2 text-center">
-              <p className="text-sm font-bold text-white">
-                {bn ? 'কীভাবে কাজ করে' : 'HOW IT WORKS'}
-              </p>
-              <h2 className="text-2xl font-bold text-white sm:text-3xl">
-                {bn ? 'মাত্র ৩ সহজ ধাপে শুরু করুন' : 'Start in 3 Simple Steps'}
+            <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-12">
+              <h2 className="ch-font-display text-3xl font-bold leading-tight tracking-tight text-[var(--ink)] sm:text-4xl lg:text-[2.75rem]">
+                {bn ? 'তথ্য সুরক্ষা ও গোপনীয়তা' : 'Privacy & Data Safety'}
               </h2>
+              <p className="mx-auto mt-2.5 max-w-2xl text-base font-medium leading-relaxed text-[var(--muted)] sm:text-lg">
+                {bn
+                  ? 'আপনার পরিবারের প্রেসক্রিপশন, ওষুধ ও রক্তচাপ-সুগারের তথ্য শুধু আপনার ও অনুমোদিত কেয়ারগিভারের জন্য—অ্যাডমিন, বিজ্ঞাপনদাতা বা তৃতীয় পক্ষ কারও কাছেই এই তথ্য পৌঁছায় না।'
+                  : 'Your family’s prescriptions, medicines, and BP/sugar records stay strictly between you and your linked caregivers—never shared with admins, advertisers, or third parties.'}
+              </p>
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {steps.map((s, i) => (
-              <ScrollReveal key={s.num} delay={i * 100}>
-                <div className="group h-full space-y-4 rounded-2xl border-[1.5px] border-white/55 bg-black/15 p-6 transition-all duration-200 hover:-translate-y-1 hover:border-white/80 hover:bg-black/25">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white bg-white text-base font-bold text-[var(--accent)] transition-transform duration-200 group-hover:scale-105">
-                    {s.num}
-                  </span>
-                  <h3 className="text-xl font-bold text-white">{s.title}</h3>
-                  <p className="text-sm leading-relaxed text-white">{s.desc}</p>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 7: Soft Mist Privacy & Honesty Section */}
-      <section id="privacy" className="scroll-mt-20 ch-bg-dot-slate bg-[var(--canvas)] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4">
-          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            <ScrollReveal direction="left" className="space-y-3 lg:col-span-5">
-              <p className="text-sm font-bold text-[var(--primary)]">
-                {bn ? 'গোপনীয়তা ও নিরাপত্তা' : 'PRIVACY & SECURITY'}
-              </p>
-              <h2 className="text-2xl font-bold leading-snug text-[var(--ink)] sm:text-3xl">
-                {bn
-                  ? 'আপনার স্বাস্থ্যতথ্য শুধু আপনার ও আপনার অনুমোদিত পরিবারের'
-                  : 'Your health data stays with you and your trusted family'}
-              </h2>
-              <p className="text-base font-medium leading-relaxed text-[var(--ink)]">
-                {bn
-                  ? 'রোগীর ব্যক্তিগত প্রেসক্রিপশন, ওষুধ ও Vitals সবসময় আলাদা রাখা হয়—যাতে সিস্টেম অ্যাডমিনও তা দেখতে না পারেন।'
-                  : 'Prescriptions, medicines, and vitals are strictly separated so even system admins cannot view them.'}
-              </p>
-              <div className="group mt-4 overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--card)]">
+          {/* Balanced Height-Matched Split: Tall Portrait + 2×2 Architectural Grid */}
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+            {/* Left: Clean full-height portrait photo (no caption) */}
+            <ScrollReveal direction="up" className="lg:col-span-5">
+              <div className="relative h-full min-h-[320px] overflow-hidden rounded-3xl border border-[var(--border)]/35 bg-white">
                 <img
+                  ref={privacyPhotoRef}
                   src="/images/father-peace.jpg"
                   alt={
                     bn
                       ? 'নিশ্চিন্ত ও হাসিমুখে একজন বাবা তার ওষুধের সময়সূচি ও তথ্যের নিরাপত্তা নিয়ে স্বস্তিতে আছেন'
                       : 'A calm smiling father feeling reassured about his private medication records'
                   }
-                  className="aspect-[4/3] w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  className="h-full w-full object-cover object-top will-change-transform"
+                  style={{ transform: 'translate3d(0, 0, 0) scale(1.06)' }}
                 />
               </div>
             </ScrollReveal>
 
-            <div className="space-y-3.5 lg:col-span-7">
-              {privacyPoints.map(({ Icon, title, desc, cardClass, iconClass }, i) => (
-                <ScrollReveal key={title} direction="right" delay={i * 75}>
-                  <div
-                    className={`group flex items-start gap-4 rounded-xl border-[1.5px] border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 ${cardClass}`}
+            {/* Right: 2×2 Solid Brand-Colored Cards with All-Time Visible Animation */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7 lg:gap-5">
+              {privacyPoints.map(
+                ({ Icon, title, desc, cardStyle, revealDirection, animDelay, sheenDelay }, i) => (
+                  <ScrollReveal
+                    key={title}
+                    direction={revealDirection}
+                    delay={i * 90}
+                    className="h-full"
                   >
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconClass}`}
+                    <article
+                      style={{ ...cardStyle, animationDelay: animDelay }}
+                      className="ch-privacy-float group relative flex h-full flex-col overflow-hidden rounded-2xl border-[1.5px] border-white/25 p-6 text-white shadow-[0_14px_28px_-16px_rgba(11,18,32,0.4)] transition-[border-color] duration-200 hover:border-white/75"
                     >
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-base font-bold text-[var(--ink)]">{title}</h3>
-                      <p className="text-sm font-medium leading-relaxed text-[var(--muted)]">{desc}</p>
-                    </div>
-                  </div>
-                </ScrollReveal>
-              ))}
+                      {/* Continuous subtle diagonal sheen sweep */}
+                      <div
+                        aria-hidden="true"
+                        style={{ animationDelay: sheenDelay }}
+                        className="ch-privacy-sheen pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/20 to-transparent"
+                      />
+
+                      {/* Animated White Top Accent Bar */}
+                      <span
+                        aria-hidden="true"
+                        style={{ animationDelay: animDelay }}
+                        className="ch-privacy-bar relative z-10 mb-5 block h-[3.5px] w-10 rounded-full bg-white/90"
+                      />
+
+                      {/* Crisp Frosted-White Icon Badge with continuous breathing motion */}
+                      <span
+                        style={{ animationDelay: animDelay }}
+                        className="ch-privacy-icon relative z-10 mb-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 text-white"
+                      >
+                        <Icon className="h-5 w-5 stroke-[2]" aria-hidden="true" />
+                      </span>
+
+                      {/* Title & High-Contrast White Copy */}
+                      <h3 className="ch-font-display relative z-10 text-[1.2rem] font-bold leading-snug text-white sm:text-[1.28rem]">
+                        {title}
+                      </h3>
+                      <p className="relative z-10 mt-2 text-[0.95rem] font-normal leading-[1.65] text-white/90">
+                        {desc}
+                      </p>
+                    </article>
+                  </ScrollReveal>
+                )
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 8: Final CTA & Mandatory Disclaimer */}
-      <section className="border-t border-[var(--border-strong)] bg-[var(--navbar)] py-14 sm:py-20">
-        <div className="mx-auto max-w-5xl px-4">
-          <ScrollReveal direction="scale">
-            <div className="space-y-6 rounded-3xl border-[1.5px] border-[var(--border-strong)] bg-[var(--card)] p-6 text-center sm:p-12">
-              <div className="mx-auto max-w-2xl space-y-3">
-                <h2 className="text-2xl font-bold text-[var(--ink)] sm:text-3xl">
-                  {bn
-                    ? 'আজ থেকেই পরিবারের ওষুধের সময় ও নিরাপত্তা সাজিয়ে নিন'
-                    : 'Organize your family’s medicine schedule and safety today'}
-                </h2>
-                <p className="text-base font-medium text-[var(--ink)] sm:text-lg">
-                  {bn
-                    ? 'মাত্র ১ মিনিটে অ্যাকাউন্ট খুলে শুরু করুন—বিনামূল্যে ও সহজ বাংলায়।'
-                    : 'Create an account in one minute—free, ad-free, and built for clarity.'}
-                </p>
-              </div>
+      {/* SECTION 8: Closing Deep Emerald CTA Band & Mandatory Disclaimer */}
+      <section className="relative overflow-hidden bg-[var(--accent)] py-16 text-white sm:py-24">
+        {/* Subtle dot matrix texture */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.12]"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.55) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        {/* Calm drifting ambient glows (zero clutter) */}
+        <div
+          aria-hidden="true"
+          className="ch-ambient-drift pointer-events-none absolute -top-28 -left-24 h-80 w-80 rounded-full blur-3xl"
+          style={{ background: 'color-mix(in srgb, white 18%, transparent)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="ch-ambient-drift pointer-events-none absolute -right-24 -bottom-28 h-80 w-80 rounded-full blur-3xl"
+          style={{
+            background: 'color-mix(in srgb, var(--primary) 38%, transparent)',
+            animationDelay: '-7s',
+          }}
+        />
+        {/* Delicate rotating orbital ring echoing the Hero motif */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden items-center justify-center sm:flex"
+        >
+          <div className="ch-orbit-slow h-[520px] w-[520px] rounded-full border border-dashed border-white/15" />
+        </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Link href="/register" className="w-full sm:w-auto">
-                  <Button variant="accent" className="group w-full px-7 sm:w-auto">
-                    <span>{bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Free Account'}</span>
-                    <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
-                  </Button>
-                </Link>
-                <Link href="/login" className="w-full sm:w-auto">
-                  <Button variant="secondary" className="w-full px-7 sm:w-auto">
-                    {bn ? 'আমার অ্যাকাউন্টে লগইন' : 'Login to My Account'}
-                  </Button>
-                </Link>
-              </div>
+        <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
+          <ScrollReveal direction="up">
+            <h2 className="ch-font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[2.75rem]">
+              {bn
+                ? 'আজ থেকেই পরিবারের ওষুধের সময় সাজিয়ে নিন'
+                : 'Organize your family’s medicines today'}
+            </h2>
+            <p className="mx-auto mt-3.5 max-w-2xl text-base font-normal leading-relaxed text-white/95 sm:text-lg">
+              {bn
+                ? 'মাত্র ১ মিনিটে শুরু করুন—বিনামূল্যে, বিজ্ঞাপনমুক্ত ও সহজ বাংলায়।'
+                : 'Get started in one minute—free, ad-free, and built for clarity.'}
+            </p>
+          </ScrollReveal>
 
-              <div className="mx-auto max-w-3xl pt-2 text-left">
-                <Disclaimer variant="card" />
-              </div>
+          <ScrollReveal direction="scale" delay={100}>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+              <Link href="/register" className="w-full sm:w-auto">
+                <span className="group relative inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full bg-white px-8 py-3 text-base font-bold text-[var(--accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--tint-emerald)] hover:text-[var(--safe)] focus-visible:outline-[3px] focus-visible:outline-white sm:w-auto">
+                  <span
+                    aria-hidden="true"
+                    className="ch-photo-sheen pointer-events-none absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-[var(--accent)]/15 to-transparent"
+                  />
+                  <span className="relative z-10">
+                    {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Free Account'}
+                  </span>
+                  <ArrowRight
+                    className="relative z-10 h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </span>
+              </Link>
+
+              <Link href="/login" className="w-full sm:w-auto">
+                <span className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-white/75 bg-white/10 px-8 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/20 focus-visible:outline-[3px] focus-visible:outline-white sm:w-auto">
+                  {bn ? 'আমার অ্যাকাউন্টে লগইন' : 'Login to My Account'}
+                </span>
+              </Link>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal direction="up" delay={160}>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-sm font-medium text-white/95">
+              {[
+                { Icon: ShieldCheck, label: bn ? 'বিজ্ঞাপনমুক্ত' : 'Ad-free' },
+                { Icon: BadgePercent, label: bn ? 'শতভাগ ফ্রি' : '100% Free' },
+                { Icon: Lock, label: bn ? 'তথ্য সুরক্ষিত' : 'Private & Secure' },
+              ].map(({ Icon, label }) => (
+                <span key={label} className="inline-flex items-center gap-2">
+                  <Icon className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+              ))}
             </div>
           </ScrollReveal>
         </div>

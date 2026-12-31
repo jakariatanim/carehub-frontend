@@ -398,6 +398,80 @@ h3,
   background-size: 20px 20px;
 }
 
+@keyframes ch-privacy-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes ch-privacy-icon-breathe {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.14) rotate(-5deg);
+  }
+}
+
+@keyframes ch-privacy-bar-pulse {
+  0%, 100% {
+    transform: scaleX(0.75);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scaleX(2.1);
+    opacity: 1;
+  }
+}
+
+@keyframes ch-privacy-sheen {
+  0%, 58% {
+    transform: translateX(-160%) skewX(-18deg);
+    opacity: 0;
+  }
+  68% {
+    opacity: 1;
+  }
+  96% {
+    transform: translateX(340%) skewX(-18deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(340%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.ch-privacy-float {
+  animation: ch-privacy-float 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ch-privacy-icon {
+  animation: ch-privacy-icon-breathe 3s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ch-privacy-bar {
+  transform-origin: left center;
+  animation: ch-privacy-bar-pulse 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ch-privacy-sheen {
+  animation: ch-privacy-sheen 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ch-privacy-float:hover,
+.ch-privacy-float:hover .ch-privacy-icon,
+.ch-privacy-float:hover .ch-privacy-bar {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -416,7 +490,11 @@ h3,
   .ch-ambient-drift,
   .ch-pulse-dot::before,
   .ch-bell-wiggle,
-  .ch-photo-sheen {
+  .ch-photo-sheen,
+  .ch-privacy-float,
+  .ch-privacy-icon,
+  .ch-privacy-bar,
+  .ch-privacy-sheen {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
