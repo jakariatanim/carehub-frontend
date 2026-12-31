@@ -13,7 +13,6 @@ import {
   Home,
   LayoutGrid,
   ListChecks,
-  Lock,
   LogIn,
   LogOut,
   Menu,
@@ -58,12 +57,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
       setScrollProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      setIsScrolled(window.scrollY > 16);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -117,8 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             ]
           : [
               { href: '/#features', label: lang === 'bn' ? 'মূল সুবিধা' : 'Features', Icon: Sparkles },
+              { href: '/#caregiver', label: lang === 'bn' ? 'কেয়ারগিভার' : 'Caregiver', Icon: ListChecks },
               { href: '/#how-it-works', label: lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works', Icon: ListChecks },
-              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ ও সাশ্রয়' : 'Medicines', Icon: Pill, locked: true },
+              { href: '/#privacy', label: lang === 'bn' ? 'নিরাপত্তা' : 'Privacy', Icon: Shield },
             ];
 
   const mobileNav: NavLinkItem[] =
@@ -187,57 +189,57 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-strong)] bg-[var(--navbar)]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link
-              href="/"
-              className="flex shrink-0 items-center py-1 transition-opacity duration-200 hover:opacity-80"
-            >
-              <img src="/carehub-logo.png?v=2" alt="CareHub" className="h-7 w-auto object-contain sm:h-8" />
-            </Link>
+      <header
+        className={`no-print sticky top-0 z-30 transition-all duration-300 ${
+          isScrolled
+            ? 'border-b border-[var(--border)]/50 bg-[var(--navbar)]/75 backdrop-blur-xl'
+            : 'border-b border-transparent bg-[var(--navbar)]'
+        }`}
+      >
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3 sm:px-5">
+          {/* Left: Logo */}
+          <Link
+            href="/"
+            className="flex shrink-0 items-center py-1 transition-opacity duration-200 hover:opacity-80"
+          >
+            <img src="/logo.png" alt="CareHub" className="h-7 w-auto object-contain sm:h-8" />
+          </Link>
 
-            {/* Desktop horizontal role-aware navigation (clean underline hover, no box borders) */}
-            <nav aria-label="Primary Navigation" className="hidden items-center gap-1 xl:flex">
-              {desktopNav.map(({ href, label, Icon, badge, locked }) => {
-                const active = !href.includes('#') && isRouteActive(href);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    data-active={active ? 'true' : 'false'}
-                    title={locked ? (lang === 'bn' ? 'লগইন প্রয়োজন' : 'Login required') : undefined}
-                    className={`ch-nav-link inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors duration-200 ${
-                      active
-                        ? 'font-bold text-[var(--primary)]'
-                        : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{label}</span>
-                    {locked && (
-                      <Lock
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]"
-                        aria-label={lang === 'bn' ? 'লগইন প্রয়োজন' : 'Login required'}
-                      />
-                    )}
-                    {badge !== undefined && badge > 0 && (
-                      <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
-                        {badge > 99 ? '99+' : badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+          {/* Center: Clean text-only nav links on desktop (logged-out); icons only for logged-in role nav */}
+          <nav aria-label="Primary Navigation" className="hidden items-center gap-1 xl:flex">
+            {desktopNav.map(({ href, label, Icon, badge }) => {
+              const active = !href.includes('#') && isRouteActive(href);
+              const showIcon = Boolean(role);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  data-active={active ? 'true' : 'false'}
+                  className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors duration-200 ${
+                    active
+                      ? 'font-bold text-[var(--primary)]'
+                      : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
+                  }`}
+                >
+                  {showIcon && <Icon className="h-4 w-4 shrink-0" />}
+                  <span>{label}</span>
+                  {badge !== undefined && badge > 0 && (
+                    <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* 3-level Font Size control in one clean box: [ − | ALargeSmall | + ] */}
+          {/* Right: Quiet utilities + divider + ghost Login (with icon) + solid Emerald Register (with icon) */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            {/* Subtle 3-level Font Size control: [ − | ALargeSmall | + ] */}
             <div
               role="group"
               aria-label={lang === 'bn' ? 'ফন্টের সাইজ' : 'Font size'}
-              className="inline-flex min-h-[42px] items-center overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--card)]"
+              className="inline-flex h-9 items-center overflow-hidden rounded-full border border-[var(--border)]/70 bg-[var(--card)]/80"
             >
               <button
                 type="button"
@@ -245,7 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 0}
                 aria-label={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
                 title={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
-                className="inline-flex h-[40px] w-[34px] cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -258,12 +260,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                     ? `ফন্ট সাইজ: ${fontScale === 0 ? 'নরমাল' : fontScale === 1 ? 'বড়' : 'আরও বড়'} (ক্লিক করে নরমাল করুন)`
                     : `Font size: ${fontScale === 0 ? 'Normal' : fontScale === 1 ? 'Large' : 'Extra Large'} (click to reset)`
                 }
-                className={`inline-flex h-[40px] min-w-[38px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)] px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] ${
+                className={`inline-flex h-full min-w-[34px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)]/45 px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] ${
                   fontScale > 0 ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
                 }`}
               >
-                <ALargeSmall className="h-4 w-4" aria-hidden="true" />
-                <span className="mt-1 flex items-center gap-0.5" aria-hidden="true">
+                <ALargeSmall className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="mt-0.5 flex items-center gap-0.5" aria-hidden="true">
                   {[0, 1, 2].map((lvl) => (
                     <span
                       key={lvl}
@@ -282,17 +284,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 2}
                 aria-label={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
                 title={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
-                className="inline-flex h-[40px] w-[34px] cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            {/* Language toggle */}
+            {/* Clean borderless Language toggle */}
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex min-h-[44px] min-w-[70px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2.5 text-xs font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:text-[var(--primary)] sm:text-sm"
+              className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] sm:text-sm"
             >
               {lang === 'bn' ? 'বাং | EN' : 'EN | বাং'}
             </button>
@@ -300,19 +302,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Desktop auth/user controls */}
             {authReady && !user && (
               <div className="hidden items-center gap-2 xl:flex">
+                <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]/70" />
                 <Link
                   href="/login"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3.5 text-sm font-semibold whitespace-nowrap text-[var(--ink)] transition-all duration-200 hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0"
                 >
-                  <LogIn className="h-4 w-4" />
+                  <LogIn className="h-4 w-4 shrink-0" />
                   <span>{t(lang, 'login')}</span>
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:opacity-90 hover:-translate-y-0.5 active:translate-y-0"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>{t(lang, 'register')}</span>
                 </Link>
               </div>
             )}
@@ -387,8 +383,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-7xl space-y-5 px-4 py-6">
           <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2">
-              <Link href="/" className="inline-flex items-center">
-                <img src="/carehub-logo.png?v=2" alt="CareHub" className="h-7 w-auto object-contain" />
+              <Link href="/" className="inline-flex items-center transition-opacity duration-200 hover:opacity-80">
+                <img src="/logo.png" alt="CareHub" className="h-7 w-auto object-contain" />
               </Link>
               <p className="max-w-md text-sm font-medium text-[var(--muted)]">
                 {lang === 'bn'
@@ -407,11 +403,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link href="/#features" className="transition-colors hover:text-[var(--primary)] hover:underline">
                 {lang === 'bn' ? 'মূল সুবিধা' : 'Features'}
               </Link>
+              <Link href="/#caregiver" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'কেয়ারগিভার' : 'Caregiver'}
+              </Link>
               <Link href="/#how-it-works" className="transition-colors hover:text-[var(--primary)] hover:underline">
                 {lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works'}
               </Link>
-              <Link href="/medicines" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'ওষুধ ও সাশ্রয়' : 'Medicines'}
+              <Link href="/#privacy" className="transition-colors hover:text-[var(--primary)] hover:underline">
+                {lang === 'bn' ? 'নিরাপত্তা' : 'Privacy'}
               </Link>
               {!user && (
                 <>

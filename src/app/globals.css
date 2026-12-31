@@ -40,6 +40,33 @@
   unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+0964-0965;
 }
 
+@font-face {
+  font-family: "Li Ador Noirrit";
+  src: url("/fonts/LiAdorNoirrit-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+0964-0965;
+}
+
+@font-face {
+  font-family: "Li Ador Noirrit";
+  src: url("/fonts/LiAdorNoirrit-SemiBold.woff2") format("woff2");
+  font-weight: 500 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+0964-0965;
+}
+
+@font-face {
+  font-family: "Li Ador Noirrit";
+  src: url("/fonts/LiAdorNoirrit-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0980-09FF, U+200C-200D, U+25CC, U+0964-0965;
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-card: var(--card);
@@ -67,6 +94,14 @@ html {
 body {
   font-family: var(--font-sans);
   overflow-x: hidden;
+}
+
+/* Harmonious editorial pairing: Li Ador Noirrit for headings/display, Bornomala for reading, Inter for English */
+h1,
+h2,
+h3,
+.ch-font-display {
+  font-family: "Li Ador Noirrit", "Inter", system-ui, sans-serif;
 }
 
 /* Smooth entrance & scroll-reveal motion (GPU-accelerated) */
@@ -112,6 +147,142 @@ body {
   }
 }
 
+@keyframes ch-hero-shift {
+  0% {
+    background-color: color-mix(in srgb, var(--tint-emerald) 92%, var(--accent) 20%);
+  }
+  33% {
+    background-color: color-mix(in srgb, var(--tint-indigo) 92%, var(--secondary) 18%);
+  }
+  66% {
+    background-color: color-mix(in srgb, var(--tint-teal) 92%, var(--primary) 14%);
+  }
+  100% {
+    background-color: color-mix(in srgb, var(--tint-emerald) 92%, var(--accent) 20%);
+  }
+}
+
+@keyframes ch-aurora-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-44px, 26px, 0) scale(1.12);
+    opacity: 0.8;
+  }
+}
+
+@keyframes ch-aurora-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(40px, -24px, 0) scale(1.1);
+    opacity: 0.78;
+  }
+}
+
+@keyframes ch-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ch-pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes ch-ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(20px, -16px, 0) scale(1.08);
+  }
+}
+
+@keyframes ch-float-card {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes ch-bell-wiggle {
+  0%, 82%, 100% {
+    transform: rotate(0deg);
+  }
+  86% {
+    transform: rotate(10deg);
+  }
+  90% {
+    transform: rotate(-9deg);
+  }
+  94% {
+    transform: rotate(6deg);
+  }
+  98% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes ch-sheen-loop {
+  0%, 72% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+/* Light, calm, clearly animated Hero canvas cycling every 2 seconds (6s full loop) */
+.ch-hero-surface {
+  background-color: color-mix(in srgb, var(--tint-emerald) 92%, var(--accent) 20%);
+  background-image:
+    radial-gradient(65% 80% at 82% 28%, color-mix(in srgb, white 48%, transparent) 0%, transparent 65%),
+    radial-gradient(55% 75% at 15% 78%, color-mix(in srgb, var(--primary) 14%, transparent) 0%, transparent 68%);
+  animation: ch-hero-shift 6s ease-in-out infinite;
+}
+
+.ch-hero-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: radial-gradient(ellipse 80% 80% at 52% 46%, black 22%, transparent 96%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 52% 46%, black 22%, transparent 96%);
+}
+
+.ch-aurora-a {
+  animation: ch-aurora-drift-a 10s ease-in-out infinite;
+}
+
+.ch-aurora-b {
+  animation: ch-aurora-drift-b 13s ease-in-out infinite;
+}
+
+.ch-orbit-slow {
+  animation: ch-orbit-slow 40s linear infinite;
+}
+
 .ch-hero-in {
   animation: ch-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -134,6 +305,36 @@ body {
 
 .ch-float {
   animation: ch-float-slow 5.5s ease-in-out infinite;
+}
+
+.ch-float-card {
+  animation: ch-float-card 6s ease-in-out infinite;
+}
+
+.ch-ambient-drift {
+  animation: ch-ambient-drift 14s ease-in-out infinite;
+}
+
+.ch-pulse-dot {
+  position: relative;
+}
+
+.ch-pulse-dot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: ch-pulse-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ch-bell-wiggle {
+  animation: ch-bell-wiggle 5.5s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.ch-photo-sheen {
+  animation: ch-sheen-loop 7.5s ease-in-out infinite;
 }
 
 /* Scroll reveal helper controlled by IntersectionObserver */
@@ -206,7 +407,16 @@ body {
   .ch-hero-in-delay-2,
   .ch-hero-in-delay-3,
   .ch-hero-visual,
-  .ch-float {
+  .ch-float,
+  .ch-hero-surface,
+  .ch-aurora-a,
+  .ch-aurora-b,
+  .ch-orbit-slow,
+  .ch-float-card,
+  .ch-ambient-drift,
+  .ch-pulse-dot::before,
+  .ch-bell-wiggle,
+  .ch-photo-sheen {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
