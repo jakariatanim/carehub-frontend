@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   ALargeSmall,
+  ArrowUp,
   Bell,
   CalendarClock,
   FileText,
@@ -27,9 +28,8 @@ import {
 } from 'lucide-react';
 import { t } from '@/i18n';
 import { apiFetch } from '@/lib/api';
-import { useApp, type UserRole } from '@/lib/app-context';
+import { roleHomePath, useApp, type UserRole } from '@/lib/app-context';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
-import { Disclaimer } from './disclaimer';
 
 interface NavLinkItem {
   href: string;
@@ -379,65 +379,200 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="no-print border-t border-[var(--border-strong)] bg-[var(--navbar)] pb-20 xl:pb-6">
-        <div className="mx-auto max-w-7xl space-y-5 px-4 py-6">
-          <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-5 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-2">
-              <Link href="/" className="inline-flex items-center transition-opacity duration-200 hover:opacity-80">
-                <img src="/logo.png" alt="CareHub" className="h-7 w-auto object-contain" />
+      <footer className="no-print border-t border-[var(--border)] bg-[var(--canvas)] text-[var(--ink)]">
+        {/* Top Centered Fit-Content Deep Red Medical Disclaimer Box */}
+        <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-10">
+          <div
+            role="note"
+            aria-label={lang === 'bn' ? 'চিকিৎসা সতর্কবার্তা' : 'Medical Disclaimer'}
+            style={{ backgroundColor: 'color-mix(in srgb, var(--danger) 72%, var(--ink))' }}
+            className="mx-auto w-fit max-w-4xl rounded-2xl px-6 py-5 text-center text-white sm:px-8 sm:py-6"
+          >
+            <h2 className="ch-font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+              {lang === 'bn' ? 'চিকিৎসা সতর্কবার্তা' : 'Medical Disclaimer'}
+            </h2>
+            <p className="mt-2 text-[1rem] leading-[1.7] text-white/95 sm:text-[1.08rem]">
+              {lang === 'bn' ? (
+                <>
+                  <strong className="font-semibold text-white">
+                    CareHub কোনো চিকিৎসক, ফার্মেসি বা চিকিৎসার বিকল্প নয়।
+                  </strong>{' '}
+                  ওষুধের দাম, জেনেরিক বিকল্প ও ইন্টারঅ্যাকশন তথ্য কেবল সাধারণ সচেতনতার জন্য।
+                  চিকিৎসকের পরামর্শ ছাড়া ওষুধ শুরু, পরিবর্তন বা বন্ধ করবেন না; জরুরি অবস্থায়
+                  নিকটস্থ হাসপাতালে যোগাযোগ করুন।
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold text-white">
+                    CareHub is not a doctor, pharmacy, or substitute for medical care.
+                  </strong>{' '}
+                  Medicine prices, generic alternatives, and interaction details are for general
+                  awareness only. Never start, change, or stop any medicine without consulting a
+                  doctor; in an emergency, contact the nearest hospital.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* Main Centered 3-Column Block (Hugged to content so left & right space are equal) */}
+        <div className="mx-auto flex max-w-7xl justify-center px-4 py-10 sm:px-6 sm:py-12">
+          <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:w-auto md:max-w-none md:grid-cols-[auto_auto_auto] md:items-center md:gap-0">
+            {/* Column 1: CareHub Brand (clean logo, no box/border) & Compact Tagline */}
+            <div className="space-y-3 md:pr-12 lg:pr-16">
+              <Link
+                href="/"
+                className="inline-flex w-fit items-center transition-opacity duration-200 hover:opacity-85"
+              >
+                <img src="/logo.png" alt="CareHub" className="h-8 w-auto object-contain" />
               </Link>
-              <p className="max-w-md text-sm font-medium text-[var(--muted)]">
+              <p className="ch-font-display text-base font-bold text-[var(--primary)] sm:text-[1.05rem]">
                 {lang === 'bn'
-                  ? 'বাংলাদেশের পরিবারের ওষুধের সময়, নিরাপত্তা ও সাশ্রয়ী বিকল্পের সহজ সহায়ক।'
-                  : 'Simple medication schedules, safety alerts, and generic savings for Bangladeshi families.'}
+                  ? 'সঠিক সময়ে ওষুধ, পরিবারের নিশ্চয়তা'
+                  : 'Right medicine, right on time'}
+              </p>
+              <p className="max-w-[285px] text-[0.92rem] font-normal leading-[1.72] text-[var(--muted)]">
+                {lang === 'bn' ? (
+                  <>
+                    পরিবারের প্রতিদিনের ওষুধের সময়সূচি,
+                    <br className="hidden sm:inline" /> মিসড-ডোজ ও ইন্টারঅ্যাকশন সতর্কতা,
+                    <br className="hidden sm:inline" /> এবং একই জেনেরিকের সাশ্রয়ী বিকল্প—
+                    <br className="hidden sm:inline" /> সবকিছুই সহজ বাংলায়, এক জায়গায়।
+                  </>
+                ) : (
+                  <>
+                    Daily family medicine schedules,
+                    <br className="hidden sm:inline" /> missed-dose &amp; interaction alerts,
+                    <br className="hidden sm:inline" /> and affordable generic options—
+                    <br className="hidden sm:inline" /> clearly organized in one place.
+                  </>
+                )}
               </p>
             </div>
 
+            {/* Column 2: Core Page Links */}
             <nav
-              aria-label="Footer Navigation"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-[var(--ink)]"
+              aria-label={lang === 'bn' ? 'মূল লিংকসমূহ' : 'Primary links'}
+              className="md:border-l md:border-[var(--border)]/60 md:px-12 lg:px-16"
             >
-              <Link href="/" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'হোম' : 'Home'}
-              </Link>
-              <Link href="/#features" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'মূল সুবিধা' : 'Features'}
-              </Link>
-              <Link href="/#caregiver" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'কেয়ারগিভার' : 'Caregiver'}
-              </Link>
-              <Link href="/#how-it-works" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works'}
-              </Link>
-              <Link href="/#privacy" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                {lang === 'bn' ? 'নিরাপত্তা' : 'Privacy'}
-              </Link>
-              {!user && (
-                <>
-                  <Link href="/login" className="transition-colors hover:text-[var(--primary)] hover:underline">
-                    {t(lang, 'login')}
+              <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
+                <li>
+                  <Link
+                    href="/"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'হোম' : 'Home'}
                   </Link>
-                  <Link href="/register" className="font-semibold text-[var(--accent)] transition-colors hover:underline">
-                    {t(lang, 'register')}
+                </li>
+                <li>
+                  <Link
+                    href="/#features"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'মূল সুবিধা' : 'Core Features'}
                   </Link>
-                </>
-              )}
+                </li>
+                <li>
+                  <Link
+                    href="/#roles"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'রোগী ও কেয়ারগিভার' : 'Patient & Caregiver'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/#how-it-works"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'কীভাবে কাজ করে' : 'How It Works'}
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+
+            {/* Column 3: Safety, Medicines & Account Links */}
+            <nav
+              aria-label={lang === 'bn' ? 'অন্যান্য লিংকসমূহ' : 'More links'}
+              className="md:border-l md:border-[var(--border)]/60 md:pl-12 lg:pl-16"
+            >
+              <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
+                <li>
+                  <Link
+                    href="/#privacy"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'তথ্য সুরক্ষা ও গোপনীয়তা' : 'Privacy & Data Safety'}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/medicines"
+                    className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                  >
+                    {lang === 'bn' ? 'ওষুধ ও সাশ্রয়ী বিকল্প' : 'Medicines & Alternatives'}
+                  </Link>
+                </li>
+                {user ? (
+                  <>
+                    <li>
+                      <Link
+                        href={roleHomePath(user.role)}
+                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                      >
+                        {lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/settings"
+                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                      >
+                        {lang === 'bn' ? 'সেটিংস' : 'Settings'}
+                      </Link>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <Link
+                        href="/login"
+                        className="block py-0.5 transition-colors hover:text-[var(--primary)]"
+                      >
+                        {t(lang, 'login')}
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        href="/register"
+                        className="block py-0.5 font-bold text-[var(--accent)] transition-opacity hover:opacity-80"
+                      >
+                        {t(lang, 'register')}
+                      </Link>
+                    </li>
+                  </>
+                )}
+              </ul>
             </nav>
           </div>
+        </div>
 
-          <Disclaimer variant="footer" />
-
-          <div className="flex flex-col gap-1 text-xs font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
+        {/* Bottom Copyright Strip */}
+        <div className="border-t border-[var(--border)] bg-[var(--navbar)] pb-20 xl:pb-0">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 text-xs font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>
               {lang === 'bn'
-                ? '© ২০২৬ CareHub — সর্বস্বত্ব সংরক্ষিত।'
-                : '© 2026 CareHub — All rights reserved.'}
+                ? '© ২০২৬ CareHub। সর্বস্বত্ব সংরক্ষিত'
+                : '© 2026 CareHub. All rights reserved'}
             </span>
-            <span>
-              {lang === 'bn'
-                ? 'বিজ্ঞাপনমুক্ত • বাংলা ও English • বড় ফন্ট (A+)'
-                : 'Ad-free • Bangla & English • Large Text (A+)'}
-            </span>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="inline-flex cursor-pointer items-center gap-1.5 self-start font-semibold text-[var(--ink)] transition-colors hover:text-[var(--primary)] sm:self-auto"
+            >
+              <span>{lang === 'bn' ? 'উপরে ফিরুন' : 'Back to top'}</span>
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </footer>
