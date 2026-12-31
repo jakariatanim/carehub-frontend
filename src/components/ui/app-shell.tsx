@@ -468,14 +468,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="md:border-l md:border-[var(--border)]/60 md:px-12 lg:px-16"
             >
               <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
-                <li>
-                  <Link
-                    href="/"
-                    className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
-                  >
-                    {lang === 'bn' ? 'হোম' : 'Home'}
-                  </Link>
-                </li>
                 {user ? (
                   <>
                     <li>
