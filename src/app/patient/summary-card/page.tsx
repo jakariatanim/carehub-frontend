@@ -9,6 +9,7 @@ import { AuthGate } from '@/components/ui/auth-gate';
 import { Disclaimer } from '@/components/ui/disclaimer';
 import { ErrorState } from '@/components/ui/error';
 import { Skeleton } from '@/components/ui/skeleton';
+import { fmtNum, fmtUnit, formatClock24ToLabel } from '@/lib/patient-format';
 
 interface SummaryCardData {
   generatedAt: string;
@@ -51,21 +52,15 @@ interface SummaryCardData {
   }>;
 }
 
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
-}
-
 function MiniTrendChart({
   values,
+  dates,
   label,
   color,
   bn,
 }: {
   values: number[];
+  dates: string[];
   label: string;
   color: string;
   bn: boolean;
@@ -100,6 +95,12 @@ function MiniTrendChart({
           return <circle key={i} cx={x} cy={y} r="3" fill={color} />;
         })}
       </svg>
+      {dates.length >= 2 && (
+        <div className="mt-1 flex justify-between text-xs text-[var(--muted)] tabular-nums">
+          <span>{dates[0]}</span>
+          <span>{dates[dates.length - 1]}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -159,12 +160,22 @@ function PatientSummaryCardInner() {
   }, [loadSummary]);
 
   const orderedVitals = data ? [...data.vitalsTrend].reverse() : [];
-  const systolicSeries = orderedVitals
-    .map((v) => v.systolicBp)
-    .filter((v): v is number => v !== null);
-  const sugarSeries = orderedVitals
-    .map((v) => v.bloodSugarMmol)
-    .filter((v): v is number => v !== null);
+  const bpItems = orderedVitals.filter((v) => v.systolicBp !== null);
+  const systolicSeries = bpItems.map((v) => v.systolicBp as number);
+  const systolicDates = bpItems.map((v) =>
+    new Date(v.measuredAt).toLocaleDateString(bn ? 'bn-BD' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+    }),
+  );
+  const sugarItems = orderedVitals.filter((v) => v.bloodSugarMmol !== null);
+  const sugarSeries = sugarItems.map((v) => v.bloodSugarMmol as number);
+  const sugarDates = sugarItems.map((v) =>
+    new Date(v.measuredAt).toLocaleDateString(bn ? 'bn-BD' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+    }),
+  );
 
   const softCard =
     'rounded-3xl bg-[var(--card)] p-6 shadow-[0_8px_28px_rgba(15,23,42,0.05)] sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none';
@@ -301,12 +312,12 @@ function PatientSummaryCardInner() {
                     <strong>
                       {bn ? `${m.nameEn}${m.nameBn ? ` / ${m.nameBn}` : ''}` : m.nameEn}
                     </strong>{' '}
-                    — {fmtNum(m.dosageQty, bn)} {m.dosageUnit} (
+                    — {fmtNum(m.dosageQty, bn)} {fmtUnit(m.dosageUnit, bn)} (
                     {m.scheduleType === 'prn'
                       ? bn
-                        ? 'প্রয়োজন হলে'
+                        ? 'দরকার হলে খাবেন'
                         : 'As needed'
-                      : m.times.join(', ')}
+                      : m.times.map((tm) => formatClock24ToLabel(tm, bn)).join(', ')}
                     )
                   </p>
                 ))}
@@ -341,7 +352,7 @@ function PatientSummaryCardInner() {
           <section className="space-y-3 border-t border-[var(--border)] pt-4">
             <h3 className="text-lg font-bold text-[var(--ink)] tabular-nums">
               {bn
-                ? `গত ১৪ দিনের Vitals ট্রেন্ড (${fmtNum(data.vitalsTrend.length, bn)})`
+                ? `গত ১৪ দিনের প্রেশার ও সুগার ট্রেন্ড (${fmtNum(data.vitalsTrend.length, bn)})`
                 : `14-Day Vitals Trend (${fmtNum(data.vitalsTrend.length, bn)})`}
             </h3>
 
@@ -349,13 +360,15 @@ function PatientSummaryCardInner() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <MiniTrendChart
                   values={systolicSeries}
-                  label={bn ? 'সিস্টোলিক BP (mmHg)' : 'Systolic BP (mmHg)'}
+                  dates={systolicDates}
+                  label={bn ? 'উপরের প্রেশার (মি.মি. পারদ)' : 'Systolic BP (mmHg)'}
                   color="var(--primary)"
                   bn={bn}
                 />
                 <MiniTrendChart
                   values={sugarSeries}
-                  label={bn ? 'ব্লাড সুগার (mmol/L)' : 'Blood Sugar (mmol/L)'}
+                  dates={sugarDates}
+                  label={bn ? 'ব্লাড সুগার (মিলিমোল/লি.)' : 'Blood Sugar (mmol/L)'}
                   color="var(--accent)"
                   bn={bn}
                 />
@@ -365,7 +378,7 @@ function PatientSummaryCardInner() {
             {data.vitalsTrend.length === 0 ? (
               <p className="text-sm text-[var(--muted)]">
                 {bn
-                  ? 'গত ১৪ দিনে কোনো Vitals রেকর্ড নেই।'
+                  ? 'গত ১৪ দিনে কোনো প্রেশার-সুগার রেকর্ড নেই।'
                   : 'No vitals recorded in the last 14 days.'}
               </p>
             ) : (
@@ -374,7 +387,7 @@ function PatientSummaryCardInner() {
                   <thead>
                     <tr className="border-b border-[var(--border)] text-[var(--muted)]">
                       <th className="py-2 pr-3 font-semibold">{bn ? 'তারিখ' : 'Date'}</th>
-                      <th className="py-2 pr-3 font-semibold">BP</th>
+                      <th className="py-2 pr-3 font-semibold">{bn ? 'প্রেশার' : 'BP'}</th>
                       <th className="py-2 pr-3 font-semibold">{bn ? 'সুগার' : 'Sugar'}</th>
                       <th className="py-2 pr-3 font-semibold">{bn ? 'ওজন' : 'Weight'}</th>
                       <th className="py-2 font-semibold">{bn ? 'অবস্থা' : 'Status'}</th>
@@ -420,7 +433,6 @@ function PatientSummaryCardInner() {
           </section>
 
           <Disclaimer variant="card" />
-          <Disclaimer variant="footer" />
         </section>
       ) : null}
     </div>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Activity, AlertTriangle, CheckCircle2, Plus } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum } from '@/lib/patient-format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Disclaimer } from '@/components/ui/disclaimer';
@@ -69,7 +70,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             ? err.messageBn
             : err.messageEn
           : isBn
-            ? 'Vitals তথ্য লোড করা যায়নি।'
+            ? 'প্রেশার-সুগারের তথ্য লোড করা যায়নি।'
             : 'Could not load vitals.',
       );
     } finally {
@@ -83,18 +84,44 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setToast(null);
+    const hasSys = systolicBp.trim() !== '';
+    const hasDia = diastolicBp.trim() !== '';
+    const hasSugar = bloodSugar.trim() !== '';
+    const hasWeight = weightKg.trim() !== '';
+    const hasPulse = pulseBpm.trim() !== '';
+
+    if (!hasSys && !hasDia && !hasSugar && !hasWeight && !hasPulse) {
+      setToast({
+        tone: 'warn',
+        message: bn
+          ? 'সংরক্ষণের আগে কমপক্ষে একটি পরিমাপ লিখুন (যেমন: প্রেশার, সুগার, ওজন বা পালস)।'
+          : 'Enter at least one reading (BP, sugar, weight, or pulse) before saving.',
+      });
+      return;
+    }
+
+    if (hasSys !== hasDia) {
+      setToast({
+        tone: 'warn',
+        message: bn
+          ? 'প্রেশারের উপরের এবং নিচের—দুটি মানই লিখুন।'
+          : 'Please enter both systolic and diastolic BP values.',
+      });
+      return;
+    }
+
+    setBusy(true);
     try {
       const body: Record<string, unknown> = {};
-      if (systolicBp.trim()) body.systolicBp = Number(systolicBp);
-      if (diastolicBp.trim()) body.diastolicBp = Number(diastolicBp);
-      if (bloodSugar.trim()) {
+      if (hasSys) body.systolicBp = Number(systolicBp);
+      if (hasDia) body.diastolicBp = Number(diastolicBp);
+      if (hasSugar) {
         body.bloodSugarMmol = Number(bloodSugar);
         body.measurementContext = context;
       }
-      if (weightKg.trim()) body.weightKg = Number(weightKg);
-      if (pulseBpm.trim()) body.pulseBpm = Number(pulseBpm);
+      if (hasWeight) body.weightKg = Number(weightKg);
+      if (hasPulse) body.pulseBpm = Number(pulseBpm);
       if (note.trim()) body.note = note.trim();
 
       const res = await apiFetch<{ success: true; data: { vital: VitalItem } }>(
@@ -109,8 +136,8 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
           ? {
               tone: 'danger',
               message: bn
-                ? 'সতর্কতা! অস্বাভাবিক মান পাওয়া গেছে ও VITAL_ALERT পাঠানো হয়েছে।'
-                : 'Alert! Abnormal reading detected and VITAL_ALERT sent.',
+                ? 'সতর্কতা! অস্বাভাবিক মান পাওয়া গেছে এবং পরিবারের সদস্যদের জানানো হয়েছে।'
+                : 'Alert! Abnormal reading detected and family members were notified.',
             }
           : {
               tone: 'safe',
@@ -150,7 +177,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-[var(--primary)]" />
             <h2 className="text-lg font-bold text-[var(--ink)]">
-              {bn ? 'নতুন BP / সুগার / ওজন লিখুন' : 'Log BP / Blood Sugar / Weight'}
+              {bn ? 'নতুন প্রেশার / সুগার / ওজন লিখুন' : 'Log BP / Blood Sugar / Weight'}
             </h2>
           </div>
 
@@ -158,7 +185,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Input
                 id="vital-sys"
-                label={bn ? 'BP উপরে (Systolic)' : 'Systolic BP'}
+                label={bn ? 'উপরের প্রেশার' : 'Systolic BP'}
                 type="number"
                 placeholder="120"
                 value={systolicBp}
@@ -166,7 +193,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
               />
               <Input
                 id="vital-dia"
-                label={bn ? 'BP নিচে (Diastolic)' : 'Diastolic BP'}
+                label={bn ? 'নিচের প্রেশার' : 'Diastolic BP'}
                 type="number"
                 placeholder="80"
                 value={diastolicBp}
@@ -174,7 +201,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
               />
               <Input
                 id="vital-sugar"
-                label={bn ? 'ব্লাড সুগার (mmol/L)' : 'Blood Sugar (mmol/L)'}
+                label={bn ? 'ব্লাড সুগার (মিলিমোল/লি.)' : 'Blood Sugar (mmol/L)'}
                 type="number"
                 step="0.1"
                 placeholder="5.8"
@@ -203,7 +230,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 id="vital-weight"
-                label={bn ? 'ওজন (kg)' : 'Weight (kg)'}
+                label={bn ? 'ওজন (কেজি)' : 'Weight (kg)'}
                 type="number"
                 step="0.1"
                 placeholder="65"
@@ -212,7 +239,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
               />
               <Input
                 id="vital-pulse"
-                label={bn ? 'পালস (bpm)' : 'Pulse (bpm)'}
+                label={bn ? 'পালস (বিপিএম)' : 'Pulse (bpm)'}
                 type="number"
                 placeholder="72"
                 value={pulseBpm}
@@ -239,7 +266,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
 
       <Card className="space-y-3">
         <h3 className="text-lg font-bold text-[var(--ink)]">
-          {bn ? 'গত ১৪ দিনের রেকর্ড' : 'Last 14 Days Records'}
+          {bn ? `গত ${fmtNum(14, bn)} দিনের রেকর্ড` : 'Last 14 Days Records'}
         </h3>
         {loading ? (
           <Skeleton className="h-24 w-full" />
@@ -247,7 +274,11 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
           <ErrorState message={error} onRetry={() => void loadVitals()} />
         ) : vitals.length === 0 ? (
           <EmptyState
-            message={bn ? 'এখনো কোনো BP বা সুগার রেকর্ড করা হয়নি।' : 'No BP or sugar readings logged yet.'}
+            message={
+              bn
+                ? 'এখনো কোনো প্রেশার বা সুগার রেকর্ড করা হয়নি।'
+                : 'No BP or sugar readings logged yet.'
+            }
           />
         ) : (
           <div className="space-y-2">
@@ -256,26 +287,30 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 key={v.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
               >
-                <div className="space-y-0.5 text-base text-[var(--ink)]">
+                <div className="space-y-0.5 text-base text-[var(--ink)] tabular-nums">
                   <div className="flex flex-wrap gap-3 font-medium">
                     {(v.systolicBp !== null || v.diastolicBp !== null) && (
                       <span>
-                        BP: {v.systolicBp ?? '-'}/{v.diastolicBp ?? '-'} mmHg
+                        {bn ? 'প্রেশার:' : 'BP:'}{' '}
+                        {v.systolicBp !== null ? fmtNum(v.systolicBp, bn) : '-'}/
+                        {v.diastolicBp !== null ? fmtNum(v.diastolicBp, bn) : '-'}{' '}
+                        {bn ? 'মি.মি. পারদ' : 'mmHg'}
                       </span>
                     )}
                     {v.bloodSugarMmol !== null && (
                       <span>
-                        {bn ? 'সুগার:' : 'Sugar:'} {v.bloodSugarMmol} mmol/L
+                        {bn ? 'সুগার:' : 'Sugar:'} {fmtNum(v.bloodSugarMmol, bn)}{' '}
+                        {bn ? 'মিলিমোল/লি.' : 'mmol/L'}
                       </span>
                     )}
                     {v.weightKg !== null && (
                       <span>
-                        {bn ? 'ওজন:' : 'Weight:'} {v.weightKg} kg
+                        {bn ? 'ওজন:' : 'Weight:'} {fmtNum(v.weightKg, bn)} {bn ? 'কেজি' : 'kg'}
                       </span>
                     )}
                     {v.pulseBpm !== null && (
                       <span>
-                        {bn ? 'পালস:' : 'Pulse:'} {v.pulseBpm} bpm
+                        {bn ? 'পালস:' : 'Pulse:'} {fmtNum(v.pulseBpm, bn)} {bn ? 'বিপিএম' : 'bpm'}
                       </span>
                     )}
                   </div>

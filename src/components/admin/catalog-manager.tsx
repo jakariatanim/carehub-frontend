@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum } from '@/lib/patient-format';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
@@ -103,14 +104,6 @@ interface TabCounts {
   brands: number;
   interactions: number;
   users: number;
-}
-
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
 }
 
 function fmtBdt(val: number, bn: boolean): string {
@@ -210,8 +203,9 @@ function CatalogManagerInner() {
   const [erWarnEn, setErWarnEn] = useState('');
   const [erRecBn, setErRecBn] = useState('');
 
-  // Confirm delete rule modal
+  // Confirm delete rule & deactivate user modals
   const [deleteTarget, setDeleteTarget] = useState<InteractionItem | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<AdminUserItem | null>(null);
 
   // Password reset modal
   const [resetTarget, setResetTarget] = useState<AdminUserItem | null>(null);
@@ -500,7 +494,16 @@ function CatalogManagerInner() {
   };
 
   const handleSaveGeneric = async (id: string) => {
-    if (busyKey || !egNameEn.trim() || !egNameBn.trim() || !egCategory.trim()) return;
+    if (busyKey) return;
+    if (!egNameEn.trim() || !egNameBn.trim() || !egCategory.trim()) {
+      setToast({
+        message: bn
+          ? 'ইংরেজি নাম, বাংলা নাম ও ক্যাটাগরি—সবগুলো পূরণ করুন।'
+          : 'English name, Bangla name, and category are all required.',
+        tone: 'warn',
+      });
+      return;
+    }
     setBusyKey(`edit-g:${id}`);
     try {
       await apiFetch(`/api/v1/admin/generics/${id}`, {
@@ -580,8 +583,17 @@ function CatalogManagerInner() {
   };
 
   const handleSaveBrand = async (brand: BrandItem, verifyPrice = false) => {
+    if (busyKey) return;
     const nextPrice = Number(ebPrice);
-    if (busyKey || !Number.isFinite(nextPrice) || nextPrice <= 0) return;
+    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+      setToast({
+        message: bn
+          ? 'সঠিক দাম দিন (০-এর চেয়ে বেশি)।'
+          : 'Enter a valid price greater than 0.',
+        tone: 'warn',
+      });
+      return;
+    }
     setBusyKey(`edit-b:${brand.id}`);
     try {
       await apiFetch(`/api/v1/admin/brands/${brand.id}`, {
@@ -698,7 +710,16 @@ function CatalogManagerInner() {
   };
 
   const handleSaveRule = async (id: string) => {
-    if (busyKey || erWarnBn.trim().length < 5 || erRecBn.trim().length < 5) return;
+    if (busyKey) return;
+    if (erWarnBn.trim().length < 5 || erRecBn.trim().length < 5) {
+      setToast({
+        message: bn
+          ? 'বাংলা সতর্কবার্তা ও পরামর্শ কমপক্ষে ৫ অক্ষরের হতে হবে।'
+          : 'Bangla warning and recommendation must be at least 5 characters.',
+        tone: 'warn',
+      });
+      return;
+    }
     setBusyKey(`edit-r:${id}`);
     try {
       await apiFetch(`/api/v1/admin/interactions/${id}`, {
@@ -1016,7 +1037,7 @@ function CatalogManagerInner() {
                   type="button"
                   onClick={() => setShowAddForm(false)}
                   aria-label={t(lang, 'closeFormBtn')}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -1047,7 +1068,7 @@ function CatalogManagerInner() {
                   required
                 />
                 <div className="flex flex-col gap-2">
-                  <label className="flex min-h-[36px] items-center gap-2 text-sm text-[var(--ink)]">
+                  <label className="flex min-h-[44px] items-center gap-2 text-sm text-[var(--ink)]">
                     <input
                       type="checkbox"
                       checked={gIsNti}
@@ -1060,7 +1081,7 @@ function CatalogManagerInner() {
                     type="submit"
                     variant="accent"
                     disabled={busyKey === 'add-generic'}
-                    className="min-h-[42px] rounded-full shadow-sm"
+                    className="min-h-[44px] rounded-full shadow-sm"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
                     <span>{t(lang, 'saveBtn')}</span>
@@ -1086,7 +1107,7 @@ function CatalogManagerInner() {
                   }}
                   placeholder={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
                   aria-label={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
-                  className="min-h-[42px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
+                  className="min-h-[44px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1098,7 +1119,7 @@ function CatalogManagerInner() {
                       setGenericFilter(f);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                       genericFilter === f ? activePillCls : idlePillCls
                     }`}
                   >
@@ -1111,7 +1132,7 @@ function CatalogManagerInner() {
                 ))}
                 <Button
                   variant={showAddForm ? 'secondary' : 'accent'}
-                  className="min-h-[38px] rounded-full px-4 text-xs shadow-sm"
+                  className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
                   onClick={() => setShowAddForm((v) => !v)}
                 >
                   {showAddForm ? (
@@ -1166,7 +1187,7 @@ function CatalogManagerInner() {
                           <button
                             type="button"
                             onClick={() => startEditGeneric(g)}
-                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
                           >
                             <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                             <span>{isEditing ? t(lang, 'cancelBtn') : t(lang, 'editBtn')}</span>
@@ -1194,7 +1215,7 @@ function CatalogManagerInner() {
                               onChange={(e) => setEgCategory(e.target.value)}
                             />
                             <div className="flex flex-col gap-2">
-                              <label className="flex min-h-[32px] items-center gap-2 text-sm text-[var(--ink)]">
+                              <label className="flex min-h-[44px] items-center gap-2 text-sm text-[var(--ink)]">
                                 <input
                                   type="checkbox"
                                   checked={egIsNti}
@@ -1205,7 +1226,7 @@ function CatalogManagerInner() {
                               </label>
                               <Button
                                 variant="accent"
-                                className="min-h-[40px] rounded-full text-xs shadow-sm"
+                                className="min-h-[44px] rounded-full text-sm shadow-sm"
                                 disabled={busyKey !== null}
                                 onClick={() => void handleSaveGeneric(g.id)}
                               >
@@ -1240,7 +1261,7 @@ function CatalogManagerInner() {
                   type="button"
                   onClick={() => setShowAddForm(false)}
                   aria-label={t(lang, 'closeFormBtn')}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -1407,7 +1428,7 @@ function CatalogManagerInner() {
                     type="submit"
                     variant="accent"
                     disabled={busyKey === 'add-brand'}
-                    className="min-h-[42px] rounded-full px-5 shadow-sm"
+                    className="min-h-[44px] rounded-full px-5 shadow-sm"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
                     <span>{t(lang, 'saveBtn')}</span>
@@ -1435,7 +1456,7 @@ function CatalogManagerInner() {
                     bn ? 'ব্র্যান্ড, জেনেরিক বা কোম্পানি খুঁজুন' : 'Search brand, generic, or company'
                   }
                   aria-label={bn ? 'ব্র্যান্ড খুঁজুন' : 'Search brands'}
-                  className="min-h-[42px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
+                  className="min-h-[44px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1447,7 +1468,7 @@ function CatalogManagerInner() {
                       setBrandFilter(f);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                       brandFilter === f ? activePillCls : idlePillCls
                     }`}
                   >
@@ -1462,7 +1483,7 @@ function CatalogManagerInner() {
                 ))}
                 <Button
                   variant={showAddForm ? 'secondary' : 'accent'}
-                  className="min-h-[38px] rounded-full px-4 text-xs shadow-sm"
+                  className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
                   onClick={() => setShowAddForm((v) => !v)}
                 >
                   {showAddForm ? (
@@ -1543,10 +1564,10 @@ function CatalogManagerInner() {
                               </p>
                             </div>
 
-                            {!b.last_verified_at && !isEditing && (
+                            {b.is_active && !b.last_verified_at && !isEditing && (
                               <Button
                                 variant="secondary"
-                                className="min-h-[36px] rounded-full px-3.5 text-xs"
+                                className="min-h-[44px] rounded-full px-4 text-sm"
                                 disabled={busyKey !== null}
                                 onClick={() => void handleQuickVerifyPrice(b)}
                               >
@@ -1557,7 +1578,7 @@ function CatalogManagerInner() {
                             <button
                               type="button"
                               onClick={() => startEditBrand(b)}
-                              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
                             >
                               <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                               <span>{isEditing ? t(lang, 'cancelBtn') : t(lang, 'editBtn')}</span>
@@ -1625,7 +1646,7 @@ function CatalogManagerInner() {
                               <div className="flex flex-wrap gap-2">
                                 <Button
                                   variant="secondary"
-                                  className="min-h-[38px] rounded-full px-4 text-xs"
+                                  className="min-h-[44px] rounded-full px-4 text-sm"
                                   disabled={busyKey !== null}
                                   onClick={() => void handleSaveBrand(b, false)}
                                 >
@@ -1633,7 +1654,7 @@ function CatalogManagerInner() {
                                 </Button>
                                 <Button
                                   variant="accent"
-                                  className="min-h-[38px] rounded-full px-4 text-xs shadow-sm"
+                                  className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
                                   disabled={busyKey !== null}
                                   onClick={() => void handleSaveBrand(b, true)}
                                 >
@@ -1671,7 +1692,7 @@ function CatalogManagerInner() {
                   type="button"
                   onClick={() => setShowAddForm(false)}
                   aria-label={t(lang, 'closeFormBtn')}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[var(--canvas)] text-[var(--muted)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -1757,7 +1778,7 @@ function CatalogManagerInner() {
                     type="submit"
                     variant="accent"
                     disabled={busyKey === 'add-rule' || !iGenA || iGenA === iGenB}
-                    className="min-h-[42px] rounded-full px-5 shadow-sm"
+                    className="min-h-[44px] rounded-full px-5 shadow-sm"
                   >
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
                     <span>{t(lang, 'saveBtn')}</span>
@@ -1783,7 +1804,7 @@ function CatalogManagerInner() {
                   }}
                   placeholder={bn ? 'জেনেরিক বা সতর্কবার্তা খুঁজুন' : 'Search interactions'}
                   aria-label={bn ? 'ইন্টারঅ্যাকশন খুঁজুন' : 'Search interactions'}
-                  className="min-h-[42px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
+                  className="min-h-[44px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1795,7 +1816,7 @@ function CatalogManagerInner() {
                       setRuleFilter(f);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className={`min-h-[38px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                       ruleFilter === f ? activePillCls : idlePillCls
                     }`}
                   >
@@ -1812,7 +1833,7 @@ function CatalogManagerInner() {
                 ))}
                 <Button
                   variant={showAddForm ? 'secondary' : 'accent'}
-                  className="min-h-[38px] rounded-full px-4 text-xs shadow-sm"
+                  className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
                   onClick={() => setShowAddForm((v) => !v)}
                 >
                   {showAddForm ? (
@@ -1875,14 +1896,14 @@ function CatalogManagerInner() {
                             <button
                               type="button"
                               onClick={() => startEditRule(r)}
-                              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
                             >
-                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <Pencil className="h-4 w-4" strokeWidth={1.75} />
                               <span>{isEditing ? t(lang, 'cancelBtn') : t(lang, 'editBtn')}</span>
                             </button>
                             <Button
                               variant="secondary"
-                              className="min-h-[36px] rounded-full px-4 text-xs"
+                              className="min-h-[44px] rounded-full px-4 text-sm"
                               disabled={busyKey !== null}
                               onClick={() => void handleToggleRuleStatus(r)}
                             >
@@ -1892,7 +1913,7 @@ function CatalogManagerInner() {
                             </Button>
                             <Button
                               variant="danger"
-                              className="min-h-[36px] rounded-full px-4 text-xs"
+                              className="min-h-[44px] rounded-full px-4 text-sm"
                               disabled={busyKey !== null}
                               onClick={() => setDeleteTarget(r)}
                             >
@@ -1952,19 +1973,15 @@ function CatalogManagerInner() {
                             <div className="flex justify-end gap-2">
                               <Button
                                 variant="secondary"
-                                className="min-h-[38px] rounded-full px-4 text-xs"
+                                className="min-h-[44px] rounded-full px-4 text-sm"
                                 onClick={() => setEditRuleId(null)}
                               >
                                 {t(lang, 'cancelBtn')}
                               </Button>
                               <Button
                                 variant="accent"
-                                className="min-h-[38px] rounded-full px-4 text-xs shadow-sm"
-                                disabled={
-                                  busyKey !== null ||
-                                  erWarnBn.trim().length < 5 ||
-                                  erRecBn.trim().length < 5
-                                }
+                                className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
+                                disabled={busyKey !== null}
                                 onClick={() => void handleSaveRule(r.id)}
                               >
                                 {t(lang, 'saveBtn')}
@@ -1999,7 +2016,7 @@ function CatalogManagerInner() {
                   }}
                   placeholder={bn ? 'নাম বা ফোন নম্বর খুঁজুন' : 'Search users'}
                   aria-label={bn ? 'ব্যবহারকারী খুঁজুন' : 'Search users'}
-                  className="min-h-[42px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
+                  className="min-h-[44px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
                 />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -2011,7 +2028,7 @@ function CatalogManagerInner() {
                       setUserFilter(f);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                       userFilter === f ? activePillCls : idlePillCls
                     }`}
                   >
@@ -2037,7 +2054,7 @@ function CatalogManagerInner() {
                       setRoleFilter(r);
                       setVisibleLimit(PAGE_STEP);
                     }}
-                    className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                       roleFilter === r
                         ? 'bg-[var(--jewel-teal)] text-white shadow-sm'
                         : 'bg-[var(--navbar)] text-[var(--muted)] hover:text-[var(--ink)]'
@@ -2092,8 +2109,13 @@ function CatalogManagerInner() {
                         <div className="min-w-0">
                           <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--ink)]">
                             <span className="break-words">{u.name}</span>
+                            {u.id === userId && (
+                              <span className="rounded-full bg-[var(--tint-emerald)] px-2.5 py-0.5 text-xs font-semibold text-[var(--safe)]">
+                                {bn ? 'নিজ' : 'You'}
+                              </span>
+                            )}
                             {u.is_test_data && (
-                              <span className="rounded-full bg-[var(--tint-indigo)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                              <span className="rounded-full bg-[var(--tint-indigo)] px-2.5 py-0.5 text-xs font-semibold text-[var(--primary)]">
                                 {t(lang, 'demoBadge')}
                               </span>
                             )}
@@ -2128,26 +2150,29 @@ function CatalogManagerInner() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Button
                           variant="secondary"
-                          className="min-h-[36px] rounded-full px-4 text-xs"
-                          disabled={busyKey !== null}
-                          onClick={() => void handleToggleUserStatus(u)}
+                          className="min-h-[44px] rounded-full px-4 text-sm"
+                          disabled={busyKey !== null || (u.id === userId && u.is_active)}
+                          onClick={() => {
+                            if (u.is_active) setDeactivateTarget(u);
+                            else void handleToggleUserStatus(u);
+                          }}
                         >
                           {u.is_active ? t(lang, 'deactivateBtn') : t(lang, 'activateBtn')}
                         </Button>
                         {isLocked && (
                           <Button
                             variant="secondary"
-                            className="min-h-[36px] rounded-full px-4 text-xs"
+                            className="min-h-[44px] rounded-full px-4 text-sm"
                             disabled={busyKey !== null}
                             onClick={() => void handleUnlockUser(u)}
                           >
-                            <Unlock className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <Unlock className="h-4 w-4" strokeWidth={1.75} />
                             <span>{t(lang, 'unlockBtn')}</span>
                           </Button>
                         )}
                         <Button
                           variant="accent"
-                          className="min-h-[36px] rounded-full px-4 text-xs shadow-sm"
+                          className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
                           disabled={busyKey !== null}
                           onClick={() => {
                             setResetTarget(u);
@@ -2186,19 +2211,59 @@ function CatalogManagerInner() {
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="secondary"
-                className="min-h-[40px] rounded-full px-4"
+                className="min-h-[44px] rounded-full px-4"
                 onClick={() => setDeleteTarget(null)}
               >
                 {t(lang, 'cancelBtn')}
               </Button>
               <Button
                 variant="danger"
-                className="min-h-[40px] rounded-full px-4"
+                className="min-h-[44px] rounded-full px-4"
                 disabled={busyKey !== null}
                 onClick={() => void handleConfirmDeleteRule()}
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                 <span>{t(lang, 'deleteBtn')}</span>
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Deactivate User Confirmation Modal */}
+      {deactivateTarget && (
+        <Modal
+          open={Boolean(deactivateTarget)}
+          title={bn ? 'ইউজার নিষ্ক্রিয় করবেন?' : 'Deactivate user?'}
+          onClose={() => setDeactivateTarget(null)}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--muted)]">
+              <strong className="font-semibold text-[var(--ink)]">{deactivateTarget.name}</strong>{' '}
+              ({deactivateTarget.phone}) —{' '}
+              {bn
+                ? 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করলে তিনি আর লগইন করতে পারবেন না।'
+                : 'This user will be signed out and unable to log in until reactivated.'}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="secondary"
+                className="min-h-[44px] rounded-full px-4"
+                onClick={() => setDeactivateTarget(null)}
+              >
+                {t(lang, 'cancelBtn')}
+              </Button>
+              <Button
+                variant="danger"
+                className="min-h-[44px] rounded-full px-4"
+                disabled={busyKey !== null}
+                onClick={() => {
+                  const target = deactivateTarget;
+                  setDeactivateTarget(null);
+                  void handleToggleUserStatus(target);
+                }}
+              >
+                {t(lang, 'deactivateBtn')}
               </Button>
             </div>
           </div>
@@ -2215,12 +2280,21 @@ function CatalogManagerInner() {
             setShowTempPw(false);
           }}
         >
-          <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleResetPassword();
+            }}
+            className="space-y-4"
+          >
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Input
                   id="temp-pw-input"
                   type={showTempPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
                   label={t(lang, 'tempPwLabel')}
                   value={tempPassword}
                   onChange={(e) => setTempPassword(e.target.value)}
@@ -2237,8 +2311,9 @@ function CatalogManagerInner() {
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button
+                type="button"
                 variant="secondary"
-                className="min-h-[40px] rounded-full px-4"
+                className="min-h-[44px] rounded-full px-4"
                 onClick={() => {
                   setResetTarget(null);
                   setShowTempPw(false);
@@ -2247,15 +2322,15 @@ function CatalogManagerInner() {
                 {t(lang, 'cancelBtn')}
               </Button>
               <Button
+                type="submit"
                 variant="danger"
-                className="min-h-[40px] rounded-full px-4"
+                className="min-h-[44px] rounded-full px-4"
                 disabled={busyKey !== null || tempPassword.length < 6}
-                onClick={() => void handleResetPassword()}
               >
                 {t(lang, 'confirmResetBtn')}
               </Button>
             </div>
-          </div>
+          </form>
         </Modal>
       )}
 

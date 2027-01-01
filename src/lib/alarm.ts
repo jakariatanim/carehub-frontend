@@ -32,6 +32,11 @@ export function playOfflineAlarmSound(soundKey = 'soft_chime') {
       osc.start(now + idx * 0.2);
       osc.stop(now + idx * 0.2 + 0.36);
     });
+
+    const totalMs = Math.ceil((tones.length * 0.2 + 0.5) * 1000);
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, totalMs);
   } catch {
     // Ignore browser autoplay restrictions cleanly
   }

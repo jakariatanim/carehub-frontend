@@ -29,6 +29,13 @@ export function clearStoredAuth(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem('carehub_token');
   window.localStorage.removeItem('carehub_user');
+  window.localStorage.removeItem('carehub_ringed_doses');
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const k = window.localStorage.key(i);
+    if (k && k.startsWith('carehub_doses_')) keysToRemove.push(k);
+  }
+  for (const k of keysToRemove) window.localStorage.removeItem(k);
 }
 
 export async function apiFetch<T>(

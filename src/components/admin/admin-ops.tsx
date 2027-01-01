@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum } from '@/lib/patient-format';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
@@ -66,14 +67,6 @@ interface AuditItem {
   diff_json: Record<string, unknown> | null;
   actor: { id: string; name: string; role: string };
   created_at: string;
-}
-
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
 }
 
 function fmtBdt(val: number, bn: boolean): string {
@@ -188,6 +181,12 @@ function fmtDiffItems(diff: Record<string, unknown>, bn: boolean): string[] {
         formatted = value.slice(0, 10);
       } else if (typeof value === 'string') {
         formatted = value.length > 48 ? `${value.slice(0, 48)}...` : value;
+      } else if (Array.isArray(value)) {
+        const joined = value.map((v) => String(v)).join(', ');
+        formatted = joined.length > 48 ? `${joined.slice(0, 48)}...` : joined;
+      } else if (typeof value === 'object') {
+        const serialized = JSON.stringify(value);
+        formatted = serialized.length > 48 ? `${serialized.slice(0, 48)}...` : serialized;
       } else {
         formatted = String(value);
       }
@@ -423,7 +422,7 @@ function AdminOpsInner() {
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(overview.users.total, bn)}
               </p>
-              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
                 {t(lang, 'rolePatient')} {fmtNum(overview.users.active_patients, bn)} ·{' '}
                 {t(lang, 'roleCaregiver')} {fmtNum(overview.users.active_caregivers, bn)}
               </p>
@@ -447,7 +446,7 @@ function AdminOpsInner() {
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(lockedUsersCount, bn)}
               </p>
-              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
                 {t(lang, 'inactiveBadge')}: {fmtNum(inactiveUsersCount, bn)}
               </p>
             </Link>
@@ -462,7 +461,7 @@ function AdminOpsInner() {
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(dq?.unverified_brands_count ?? 0, bn)}
               </p>
-              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
                 {bn ? 'মোট ব্র্যান্ড' : 'Total brands'}: {fmtNum(overview.catalog.brands, bn)}
               </p>
             </Link>
@@ -475,7 +474,7 @@ function AdminOpsInner() {
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(dq?.draft_interactions_count ?? 0, bn)}
               </p>
-              <p className="mt-1.5 text-[11px] text-white/80 tabular-nums">
+              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
                 {t(lang, 'verifiedBadge')}: {fmtNum(overview.catalog.verified_interactions, bn)}
               </p>
             </Link>
@@ -549,7 +548,7 @@ function AdminOpsInner() {
                 type="button"
                 onClick={() => setShowJobsPanel((v) => !v)}
                 aria-expanded={showJobsPanel}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
               >
                 <Activity className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{showJobsPanel ? (bn ? 'জব কিউ লুকান' : 'Hide jobs') : t(lang, 'jobsTitle')}</span>
@@ -573,7 +572,7 @@ function AdminOpsInner() {
                           setJobFilter(st);
                           setShowAllJobs(false);
                         }}
-                        className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                        className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                           jobFilter === st
                             ? 'bg-[var(--jewel-indigo)] text-white shadow-sm'
                             : 'bg-[var(--card)] text-[var(--muted)] shadow-sm hover:text-[var(--ink)]'
@@ -585,7 +584,7 @@ function AdminOpsInner() {
                   </div>
                   <Button
                     variant="secondary"
-                    className="min-h-[34px] rounded-full px-3.5 text-xs"
+                    className="min-h-[44px] rounded-full px-4 text-sm"
                     disabled={busyKey !== null || failedJobsCount === 0}
                     onClick={() => void handleRetryAllFailed()}
                   >
@@ -641,7 +640,7 @@ function AdminOpsInner() {
                           {j.status === 'failed' ? (
                             <Button
                               variant="accent"
-                              className="min-h-[34px] rounded-full px-4 text-xs"
+                              className="min-h-[44px] rounded-full px-4 text-sm"
                               disabled={busyKey !== null}
                               onClick={() => void handleRetryJob(j.id)}
                             >

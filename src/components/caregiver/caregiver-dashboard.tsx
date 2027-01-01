@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum, fmtUnit, friendlyZone } from '@/lib/patient-format';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
@@ -70,7 +71,7 @@ interface PatientTodaySnapshot {
   doses: DoseItem[];
   allergyCount: number;
   bloodGroup: string | null;
-  chronicConditions: string | null;
+  chronicConditions: string[];
   emergencyContactPhone: string | null;
 }
 
@@ -151,29 +152,12 @@ const TIMEZONES = [
   'UTC',
 ];
 
-const ZONE_LABELS: Record<string, { bn: string; en: string }> = {
-  'Asia/Dhaka': { bn: 'ঢাকা', en: 'Dhaka' },
-  'Asia/Kolkata': { bn: 'কলকাতা', en: 'Kolkata' },
-  'Asia/Kuala_Lumpur': { bn: 'কুয়ালালামপুর', en: 'Kuala Lumpur' },
-  'Asia/Riyadh': { bn: 'রিয়াদ', en: 'Riyadh' },
-  'Asia/Dubai': { bn: 'দুবাই', en: 'Dubai' },
-  'Europe/London': { bn: 'লন্ডন', en: 'London' },
-  'America/New_York': { bn: 'নিউ ইয়র্ক', en: 'New York' },
-  'America/Toronto': { bn: 'টরন্টো', en: 'Toronto' },
-  UTC: { bn: 'UTC', en: 'UTC' },
-};
-
-function friendlyZone(tz: string, bn: boolean): string {
-  const found = ZONE_LABELS[tz];
-  if (found) return bn ? found.bn : found.en;
-  return tz.split('/').pop()?.replace(/_/g, ' ') || tz;
-}
-
-function fmtNum(val: number, bn: boolean, maxFrac = 0): string {
+function fmtDecimal(val: number, bn: boolean, maxFrac = 0): string {
+  if (maxFrac === 0) return fmtNum(val, bn);
   try {
     return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', {
       maximumFractionDigits: maxFrac,
-      minimumFractionDigits: maxFrac > 0 ? maxFrac : 0,
+      minimumFractionDigits: maxFrac,
     }).format(val);
   } catch {
     return String(val);
@@ -181,7 +165,7 @@ function fmtNum(val: number, bn: boolean, maxFrac = 0): string {
 }
 
 function fmtBdt(val: number, bn: boolean, maxFrac = 0): string {
-  return `৳${fmtNum(val, bn, maxFrac)}`;
+  return `৳${fmtDecimal(val, bn, maxFrac)}`;
 }
 
 function formatZoneClock(tz: string, lang: 'bn' | 'en', now: Date): string {
@@ -278,6 +262,12 @@ function CaregiverDashboardInner() {
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [busyDoseId, setBusyDoseId] = useState<string | null>(null);
+  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
+  const [busyRestockId, setBusyRestockId] = useState<string | null>(null);
+  const [confirmDoseTarget, setConfirmDoseTarget] = useState<{
+    dose: DoseItem;
+    nextStatus: 'taken' | 'taken_late';
+  } | null>(null);
 
   // Restock drafts
   const [restockDrafts, setRestockDrafts] = useState<Record<string, string>>({});
@@ -330,7 +320,7 @@ function CaregiverDashboardInner() {
               patientCard: {
                 bloodGroup: string | null;
                 emergencyContactPhone: string | null;
-                chronicConditions: string | null;
+                chronicConditions: string[];
                 allergyCount: number;
               };
             };
@@ -443,14 +433,18 @@ function CaregiverDashboardInner() {
     }
   }, [userId, userRole, userMustChangePw, loadAllOverview]);
 
-  const loadSavings = useCallback(async (patientId: string) => {
-    setDetailLoading(true);
+  const loadSavings = useCallback(async (patientId: string, silent = false) => {
+    if (!silent) {
+      setDetailLoading(true);
+      setSavings(null);
+    }
     try {
       const savRes = await apiFetch<{ success: true; data: SavingsSummary }>(
         `/api/v1/patients/${patientId}/savings-summary`,
       );
       setSavings(savRes.data);
     } catch (err) {
+      if (silent) return;
       const l = langRef.current;
       setToast({
         message:
@@ -462,7 +456,7 @@ function CaregiverDashboardInner() {
         tone: 'danger',
       });
     } finally {
-      setDetailLoading(false);
+      if (!silent) setDetailLoading(false);
     }
   }, []);
 
@@ -472,14 +466,14 @@ function CaregiverDashboardInner() {
 
   useEffect(() => {
     if (selectedPatientId) {
-      void loadSavings(selectedPatientId);
+      void loadSavings(selectedPatientId, false);
     }
   }, [selectedPatientId, loadSavings]);
 
   useLiveEvents(Boolean(links.length > 0 && user && !user.mustChangePassword), (ev) => {
     if (ev.event === 'alerts_updated' || ev.event === 'dose_updated' || ev.event === 'poll_tick') {
       void loadAllOverview(links);
-      if (selectedPatientId) void loadSavings(selectedPatientId);
+      if (selectedPatientId) void loadSavings(selectedPatientId, true);
       void refreshUnreadCount();
     }
   });
@@ -513,7 +507,7 @@ function CaregiverDashboardInner() {
     if (patientFilter === 'attention') {
       const s = todayByPatient[l.patient.id]?.summary;
       if (!s) return false;
-      return totalMissed > 0 ? s.missed > 0 : s.pending > 0;
+      return s.missed > 0 || s.pending > 0;
     }
     if (patientFilter === 'refills') {
       const hasRefill = (refillsByPatient[l.patient.id]?.length ?? 0) > 0;
@@ -530,12 +524,16 @@ function CaregiverDashboardInner() {
   };
 
   const handleAcknowledgeAlert = async (alertId: string) => {
+    if (busyAlertId) return;
+    setBusyAlertId(alertId);
     try {
       await apiFetch(`/api/v1/alerts/${alertId}/acknowledge`, { method: 'PATCH' });
       setAllAlerts((prev) => prev.filter((a) => a.id !== alertId));
       void refreshUnreadCount();
     } catch {
       setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
+    } finally {
+      setBusyAlertId(null);
     }
   };
 
@@ -544,6 +542,7 @@ function CaregiverDashboardInner() {
     nextStatus: 'taken' | 'taken_late',
     confirm = false,
   ) => {
+    if (busyDoseId) return;
     setBusyDoseId(dose.id);
     try {
       await apiFetch(`/api/v1/doses/${dose.id}/status`, {
@@ -555,18 +554,11 @@ function CaregiverDashboardInner() {
         tone: 'safe',
       });
       await loadAllOverview(links);
-      if (selectedPatientId) void loadSavings(selectedPatientId);
+      if (selectedPatientId) void loadSavings(selectedPatientId, true);
       void refreshUnreadCount();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'DOUBLE_TAP_GUARD' && !confirm) {
-        const proceed = window.confirm(
-          bn
-            ? 'গত ২০ মিনিটের মধ্যে এই ওষুধটি একবার নেওয়া হয়েছে। নিশ্চিতভাবে আবার লগ করবেন?'
-            : 'This medicine was logged within the last 20 minutes. Log it anyway?',
-        );
-        if (proceed) {
-          void handleQuickDoseUpdate(dose, nextStatus, true);
-        }
+        setConfirmDoseTarget({ dose, nextStatus });
       } else {
         setToast({
           message:
@@ -603,7 +595,7 @@ function CaregiverDashboardInner() {
       setNewStock('0');
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
       void loadAllOverview(links);
-      void loadSavings(selectedPatientId);
+      void loadSavings(selectedPatientId, true);
     } catch (err) {
       setToast({
         message:
@@ -620,12 +612,12 @@ function CaregiverDashboardInner() {
   };
 
   const handleRestock = async (item: RefillItem) => {
-    if (!selectedPatientId) return;
+    if (!selectedPatientId || busyRestockId) return;
     const raw = restockDrafts[item.schedule_id] ?? String(Math.max(1, item.suggested_buy_qty));
     const addCount = Number(raw);
     if (!Number.isFinite(addCount) || addCount <= 0) return;
 
-    setSubmitting(true);
+    setBusyRestockId(item.schedule_id);
     try {
       await apiFetch(`/api/v1/schedules/${item.schedule_id}/restock`, {
         method: 'PATCH',
@@ -633,7 +625,7 @@ function CaregiverDashboardInner() {
       });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
       await loadAllOverview(links);
-      void loadSavings(selectedPatientId);
+      void loadSavings(selectedPatientId, true);
       void refreshUnreadCount();
     } catch (err) {
       setToast({
@@ -646,7 +638,7 @@ function CaregiverDashboardInner() {
         tone: 'danger',
       });
     } finally {
-      setSubmitting(false);
+      setBusyRestockId(null);
     }
   };
 
@@ -659,7 +651,7 @@ function CaregiverDashboardInner() {
       ...activeRefills.map((r) => {
         const med = brandLabel(r.medicine_name_bn, r.medicine_name_en, bn);
         const cost = r.estimated_cost_bdt !== null ? ` (~${fmtBdt(r.estimated_cost_bdt, bn)})` : '';
-        return `- ${med}: ${bn ? 'কিনতে হবে' : 'Buy'} ${fmtNum(r.suggested_buy_qty, bn)} ${r.dosage_unit}${cost}`;
+        return `- ${med}: ${bn ? 'কিনতে হবে' : 'Buy'} ${fmtNum(r.suggested_buy_qty, bn)} ${fmtUnit(r.dosage_unit, bn)}${cost}`;
       }),
     ];
     void navigator.clipboard?.writeText(lines.join('\n'));
@@ -681,7 +673,7 @@ function CaregiverDashboardInner() {
         const med = brandLabel(r.medicine_name_bn, r.medicine_name_en, bn);
         const cost = r.estimated_cost_bdt !== null ? ` (~${fmtBdt(r.estimated_cost_bdt, bn)})` : '';
         sections.push(
-          `- ${med}: ${bn ? 'কিনতে হবে' : 'Buy'} ${fmtNum(r.suggested_buy_qty, bn)} ${r.dosage_unit}${cost}`,
+          `- ${med}: ${bn ? 'কিনতে হবে' : 'Buy'} ${fmtNum(r.suggested_buy_qty, bn)} ${fmtUnit(r.dosage_unit, bn)}${cost}`,
         );
       }
     }
@@ -1159,7 +1151,7 @@ function CaregiverDashboardInner() {
                 {totalRefillsAll > 0 && (
                   <Button
                     variant="secondary"
-                    className="min-h-[38px] px-3 text-xs"
+                    className="min-h-[44px] px-4 text-sm"
                     onClick={handleCopyAllRefills}
                   >
                     <Copy className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} />
@@ -1178,7 +1170,7 @@ function CaregiverDashboardInner() {
                       onChange={(e) => setPatientSearch(e.target.value)}
                       placeholder={bn ? 'রোগী খুঁজুন' : 'Search patient'}
                       aria-label={bn ? 'রোগী খুঁজুন' : 'Search patient'}
-                      className="min-h-[38px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                      className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
                     />
                   </div>
                 )}
@@ -1333,7 +1325,7 @@ function CaregiverDashboardInner() {
                         {canLogDose && actionableDoses.length > 0 && (
                           <Button
                             variant="secondary"
-                            className="min-h-[38px] px-3 text-xs"
+                            className="min-h-[44px] px-3.5 text-sm"
                             aria-expanded={isExpanded}
                             onClick={() =>
                               setExpandedDosePatientId(isExpanded ? null : link.patient.id)
@@ -1349,15 +1341,15 @@ function CaregiverDashboardInner() {
                                   : 'Today'}
                             </span>
                             {isExpanded ? (
-                              <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              <ChevronUp className="h-4 w-4" strokeWidth={1.5} />
                             ) : (
-                              <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              <ChevronDown className="h-4 w-4" strokeWidth={1.5} />
                             )}
                           </Button>
                         )}
                         <a
                           href={`tel:${link.patient.phone}`}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3 text-sm font-medium text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--canvas)]"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3.5 text-sm font-medium text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--canvas)]"
                         >
                           <Phone className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} />
                           <span>{bn ? 'কল' : 'Call'}</span>
@@ -1365,7 +1357,7 @@ function CaregiverDashboardInner() {
                         <Link href={`/caregiver/patients/${link.patient.id}`}>
                           <Button
                             variant={isSelected ? 'accent' : 'secondary'}
-                            className="min-h-[38px] px-3 text-sm"
+                            className="min-h-[44px] px-3.5 text-sm"
                           >
                             <span>{bn ? 'বিস্তারিত' : 'Open'}</span>
                             <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
@@ -1399,7 +1391,8 @@ function CaregiverDashboardInner() {
                                     </p>
                                     <p className="text-xs text-[var(--muted)] tabular-nums">
                                       {formatSlotTime(d.slotKey, d.scheduledAt, lang)} ·{' '}
-                                      {fmtNum(d.schedule.dosageQty, bn)} {d.schedule.dosageUnit} ·{' '}
+                                      {fmtNum(d.schedule.dosageQty, bn)}{' '}
+                                      {fmtUnit(d.schedule.dosageUnit, bn)} ·{' '}
                                       <span className={isMissed ? 'text-[var(--danger)]' : ''}>
                                         {doseStatusLabel(d.status, bn)}
                                       </span>
@@ -1408,7 +1401,7 @@ function CaregiverDashboardInner() {
                                 </div>
                                 <Button
                                   variant="secondary"
-                                  className="min-h-[36px] px-3 text-xs"
+                                  className="min-h-[44px] px-4 text-sm"
                                   disabled={busy}
                                   onClick={() =>
                                     void handleQuickDoseUpdate(
@@ -1496,7 +1489,8 @@ function CaregiverDashboardInner() {
                       </span>
                       <Button
                         variant="secondary"
-                        className="min-h-[34px] px-2.5 text-xs"
+                        className="min-h-[44px] px-3.5 text-sm"
+                        disabled={busyAlertId === a.id}
                         onClick={() => void handleAcknowledgeAlert(a.id)}
                       >
                         <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -1533,7 +1527,7 @@ function CaregiverDashboardInner() {
                   {activeRefills.length > 0 && (
                     <Button
                       variant="secondary"
-                      className="min-h-[36px] px-3 text-xs"
+                      className="min-h-[44px] px-3.5 text-sm"
                       onClick={handleCopyRefillList}
                     >
                       <Copy className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} />
@@ -1556,8 +1550,8 @@ function CaregiverDashboardInner() {
                               {brandLabel(item.medicine_name_bn, item.medicine_name_en, bn)}
                             </p>
                             <p className="text-sm text-[var(--muted)] tabular-nums">
-                              {fmtNum(item.stock_count, bn)} {item.dosage_unit} ·{' '}
-                              {fmtNum(item.remaining_days, bn, 1)} {t(lang, 'daysLeftLabel')}
+                              {fmtNum(item.stock_count, bn)} {fmtUnit(item.dosage_unit, bn)} ·{' '}
+                              {fmtDecimal(item.remaining_days, bn, 1)} {t(lang, 'daysLeftLabel')}
                             </p>
                           </div>
                           {item.estimated_cost_bdt !== null && (
@@ -1590,7 +1584,7 @@ function CaregiverDashboardInner() {
                             <Button
                               variant="secondary"
                               className="min-h-[48px]"
-                              disabled={submitting}
+                              disabled={busyRestockId === item.schedule_id}
                               onClick={() => void handleRestock(item)}
                             >
                               <RefreshCw className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} />
@@ -1666,7 +1660,7 @@ function CaregiverDashboardInner() {
                         {canWriteSchedule && (
                           <Button
                             variant="secondary"
-                            className="min-h-[36px] px-3 text-xs"
+                            className="min-h-[44px] px-4 text-sm"
                             onClick={() => {
                               setSwitchTarget(item);
                               setNewStock('0');
@@ -1816,7 +1810,7 @@ function CaregiverDashboardInner() {
               id="ac-year"
               type="number"
               min={1900}
-              max={2026}
+              max={new Date().getFullYear()}
               label={bn ? 'জন্ম সাল (ঐচ্ছিক)' : 'Birth year (optional)'}
               placeholder="1960"
               value={pBirthYear}
@@ -1937,6 +1931,36 @@ function CaregiverDashboardInner() {
           </div>
         </Modal>
       )}
+
+      <Modal
+        open={Boolean(confirmDoseTarget)}
+        title={bn ? 'ভুল করে দুইবার চাপা রোধ' : 'Double-Tap Safety Guard'}
+        onClose={() => setConfirmDoseTarget(null)}
+      >
+        <div className="space-y-4">
+          <p className="rounded-xl bg-[var(--tint-amber)] p-3.5 text-sm text-[var(--ink)]">
+            {bn
+              ? 'গত ২০ মিনিটের মধ্যে এই ওষুধটি ইতিমধ্যে নেওয়া হয়েছে। নিশ্চিতভাবে আবার লগ করবেন?'
+              : 'This medicine was logged within the last 20 minutes. Log it anyway?'}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmDoseTarget(null)}>
+              {t(lang, 'cancelBtn')}
+            </Button>
+            <Button
+              variant="accent"
+              onClick={() => {
+                if (!confirmDoseTarget) return;
+                const tgt = confirmDoseTarget;
+                setConfirmDoseTarget(null);
+                void handleQuickDoseUpdate(tgt.dose, tgt.nextStatus, true);
+              }}
+            >
+              {bn ? 'হ্যাঁ, নিশ্চিত' : 'Yes, confirm'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {toast && (
         <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
