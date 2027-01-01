@@ -213,6 +213,32 @@ function permissionLabel(permission: LinkItem['permission'], bn: boolean): strin
   return bn ? 'দর্শক' : 'Viewer';
 }
 
+const RELATION_EN_MAP: Record<string, string> = {
+  সন্তান: 'Child',
+  ছেলে: 'Son',
+  মেয়ে: 'Daughter',
+  মেয়ে: 'Daughter',
+  বাবা: 'Father',
+  মা: 'Mother',
+  স্বামী: 'Husband',
+  স্ত্রী: 'Wife',
+  ভাই: 'Brother',
+  বোন: 'Sister',
+  দাদা: 'Grandfather',
+  দাদি: 'Grandmother',
+  নানা: 'Grandfather',
+  নানি: 'Grandmother',
+  আত্মীয়: 'Relative',
+  আত্মীয়: 'Relative',
+  পরিবার: 'Family',
+};
+
+function formatRelation(relation: string | null, bn: boolean): string {
+  if (!relation) return '';
+  if (bn) return relation;
+  return RELATION_EN_MAP[relation.trim()] ?? relation;
+}
+
 function doseStatusLabel(status: DoseItem['status'], bn: boolean): string {
   switch (status) {
     case 'taken':
@@ -787,13 +813,13 @@ function CaregiverDashboardInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <UserCheck className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
                 {bn ? 'কেয়ারগিভার' : 'Caregiver'}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-medium text-[var(--muted)] shadow-sm tabular-nums">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-medium text-[var(--muted)] tabular-nums">
                 <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>
                   {friendlyZone(caregiverTz, bn)} · {formatZoneClock(caregiverTz, lang, nowClock)}
@@ -826,7 +852,7 @@ function CaregiverDashboardInner() {
                   setInviteError(null);
                   setShowInviteModal(true);
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)]"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)]"
               >
                 <KeyRound className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{bn ? 'ইনভাইট কোড' : 'Invite code'}</span>
@@ -837,7 +863,7 @@ function CaregiverDashboardInner() {
                   setCreateError(null);
                   setShowCreateModal(true);
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
               >
                 <UserPlus className="h-4 w-4" strokeWidth={1.75} />
                 <span>{bn ? 'রোগী যোগ করুন' : 'Add patient'}</span>
@@ -856,13 +882,13 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'all'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
                 patientFilter === 'all'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
               }`}
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'সংযুক্ত রোগী' : 'Linked patients'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -876,13 +902,13 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'taken'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
                 patientFilter === 'taken'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
               }`}
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'আজ নেওয়া ডোজ' : 'Taken today'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -907,7 +933,7 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'attention'}
-              className={`cursor-pointer rounded-2xl px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 ${
                 totalMissed > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-amber)]'
               } ${
                 patientFilter === 'attention'
@@ -915,7 +941,7 @@ function CaregiverDashboardInner() {
                   : 'opacity-85 hover:opacity-100'
               }`}
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'মিসড / বাকি' : 'Missed / due'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -933,13 +959,13 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'refills'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
                 patientFilter === 'refills'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
               }`}
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'রিফিল / অ্যালার্ট' : 'Refills / alerts'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -967,7 +993,7 @@ function CaregiverDashboardInner() {
             <div className="grid grid-cols-1 md:grid-cols-12">
               <div className="flex flex-col justify-between gap-6 p-7 sm:p-8 md:col-span-7">
                 <div className="space-y-3">
-                  <span className="inline-flex rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+                  <span className="inline-flex rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-semibold text-[var(--accent)]">
                     {bn ? 'নতুন রোগী' : 'New patient'}
                   </span>
                   <h2 className="text-[22px] leading-snug font-bold text-[var(--ink)] sm:text-[26px]">
@@ -997,7 +1023,7 @@ function CaregiverDashboardInner() {
 
               <div className="flex flex-col justify-between gap-6 bg-[var(--tint-emerald)]/55 p-7 sm:p-8 md:col-span-5">
                 <div className="space-y-3">
-                  <span className="inline-flex rounded-full bg-[var(--card)] px-3 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+                  <span className="inline-flex rounded-full bg-[var(--card)] px-3 py-1 text-sm font-semibold text-[var(--primary)]">
                     {bn ? 'বিদ্যমান অ্যাকাউন্ট' : 'Existing account'}
                   </span>
                   <h3 className="text-[19px] leading-snug font-bold text-[var(--ink)]">
@@ -1017,7 +1043,7 @@ function CaregiverDashboardInner() {
                       setInviteError(null);
                       setShowInviteModal(true);
                     }}
-                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-6 text-[15px] font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--primary)] hover:text-white"
+                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-6 text-[15px] font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--primary)] hover:text-white"
                   >
                     <KeyRound className="h-4 w-4" strokeWidth={1.75} />
                     <span>{bn ? 'ইনভাইট কোড বসান' : 'Enter invite code'}</span>
@@ -1083,7 +1109,7 @@ function CaregiverDashboardInner() {
               },
             ].map((step) => (
               <div key={step.num} className={`space-y-1.5 rounded-2xl p-5 ${softCard}`}>
-                <p className="font-mono text-xs font-bold text-[var(--accent)] tabular-nums">
+                <p className="font-mono text-sm font-bold text-[var(--accent)] tabular-nums">
                   {step.num}
                 </p>
                 <p className="text-[15px] font-bold text-[var(--ink)]">{step.title}</p>
@@ -1135,13 +1161,13 @@ function CaregiverDashboardInner() {
                     <button
                       type="button"
                       onClick={() => setPatientFilter('all')}
-                      className="cursor-pointer rounded-full bg-[var(--navbar)] px-2.5 py-0.5 text-xs font-medium text-[var(--primary)] hover:bg-[var(--tint-indigo)]"
+                      className="cursor-pointer rounded-full bg-[var(--navbar)] px-2.5 py-0.5 text-sm font-medium text-[var(--primary)] hover:bg-[var(--tint-indigo)]"
                     >
                       {bn ? 'সব দেখুন' : 'Show all'}
                     </button>
                   )}
                 </div>
-                <p className="text-xs text-[var(--muted)]">
+                <p className="text-sm text-[var(--muted)]">
                   {bn
                     ? 'কোনো রোগীর নামে ক্লিক করলে নিচে তার রিফিল ও সাশ্রয় দেখাবে'
                     : 'Click a patient row to view their refills and savings below'}
@@ -1151,7 +1177,7 @@ function CaregiverDashboardInner() {
                 {totalRefillsAll > 0 && (
                   <Button
                     variant="secondary"
-                    className="min-h-[44px] px-4 text-sm"
+                    className="min-h-[48px] px-4 text-sm"
                     onClick={handleCopyAllRefills}
                   >
                     <Copy className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} />
@@ -1170,7 +1196,7 @@ function CaregiverDashboardInner() {
                       onChange={(e) => setPatientSearch(e.target.value)}
                       placeholder={bn ? 'রোগী খুঁজুন' : 'Search patient'}
                       aria-label={bn ? 'রোগী খুঁজুন' : 'Search patient'}
-                      className="min-h-[44px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
                     />
                   </div>
                 )}
@@ -1191,7 +1217,7 @@ function CaregiverDashboardInner() {
                       setPatientFilter('all');
                       setPatientSearch('');
                     }}
-                    className="cursor-pointer rounded-full bg-[var(--navbar)] px-4 py-2 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--tint-indigo)]"
+                    className="cursor-pointer rounded-full bg-[var(--navbar)] px-4 py-2 text-sm font-semibold text-[var(--primary)] hover:bg-[var(--tint-indigo)]"
                   >
                     {bn ? 'সব রোগী দেখুন' : 'Show all patients'}
                   </button>
@@ -1245,23 +1271,23 @@ function CaregiverDashboardInner() {
                             <span className="truncate text-[16px] font-semibold text-[var(--ink)]">
                               {link.patient.name}
                             </span>
-                            <span className="text-xs text-[var(--muted)]">
+                            <span className="text-sm text-[var(--muted)]">
                               {permissionLabel(link.permission, bn)}
                             </span>
                             {isSelected && (
-                              <span className="text-xs font-medium text-[var(--accent)]">
+                              <span className="text-sm font-medium text-[var(--accent)]">
                                 {bn ? '· দেখছেন' : '· Viewing'}
                               </span>
                             )}
                             {snap && snap.allergyCount > 0 && (
-                              <span className="text-xs font-medium text-[var(--danger)]">
+                              <span className="text-sm font-medium text-[var(--danger)]">
                                 {bn
                                   ? `অ্যালার্জি ${fmtNum(snap.allergyCount, bn)}`
                                   : `${snap.allergyCount} allergy`}
                               </span>
                             )}
                             {refillCount > 0 && (
-                              <span className="text-xs font-medium text-[var(--warn)]">
+                              <span className="text-sm font-medium text-[var(--warn)]">
                                 {bn
                                   ? `রিফিল ${fmtNum(refillCount, bn)}টি`
                                   : `${refillCount} refill${refillCount > 1 ? 's' : ''}`}
@@ -1269,7 +1295,7 @@ function CaregiverDashboardInner() {
                             )}
                           </div>
                           <p className="text-sm text-[var(--muted)] tabular-nums">
-                            {link.relation ? `${link.relation} · ` : ''}
+                            {link.relation ? `${formatRelation(link.relation, bn)} · ` : ''}
                             {link.patient.phone}
                             {snap?.bloodGroup || link.patient.bloodGroup
                               ? ` · ${snap?.bloodGroup || link.patient.bloodGroup}`
@@ -1287,7 +1313,7 @@ function CaregiverDashboardInner() {
                           <button
                             type="button"
                             onClick={() => void loadAllOverview(links)}
-                            className="cursor-pointer text-xs font-medium text-[var(--danger)] underline underline-offset-2"
+                            className="cursor-pointer text-sm font-medium text-[var(--danger)] underline underline-offset-2"
                           >
                             {bn ? 'তথ্য লোড হয়নি · আবার চেষ্টা' : 'Failed to load · Retry'}
                           </button>
@@ -1325,7 +1351,7 @@ function CaregiverDashboardInner() {
                         {canLogDose && actionableDoses.length > 0 && (
                           <Button
                             variant="secondary"
-                            className="min-h-[44px] px-3.5 text-sm"
+                            className="min-h-[48px] px-3.5 text-sm"
                             aria-expanded={isExpanded}
                             onClick={() =>
                               setExpandedDosePatientId(isExpanded ? null : link.patient.id)
@@ -1349,7 +1375,7 @@ function CaregiverDashboardInner() {
                         )}
                         <a
                           href={`tel:${link.patient.phone}`}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3.5 text-sm font-medium text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--canvas)]"
+                          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-3.5 text-sm font-medium text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--canvas)]"
                         >
                           <Phone className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} />
                           <span>{bn ? 'কল' : 'Call'}</span>
@@ -1357,7 +1383,7 @@ function CaregiverDashboardInner() {
                         <Link href={`/caregiver/patients/${link.patient.id}`}>
                           <Button
                             variant={isSelected ? 'accent' : 'secondary'}
-                            className="min-h-[44px] px-3.5 text-sm"
+                            className="min-h-[48px] px-3.5 text-sm"
                           >
                             <span>{bn ? 'বিস্তারিত' : 'Open'}</span>
                             <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
@@ -1389,7 +1415,7 @@ function CaregiverDashboardInner() {
                                     <p className="truncate font-medium text-[var(--ink)]">
                                       {brandLabel(d.schedule.nameBn, d.schedule.nameEn, bn)}
                                     </p>
-                                    <p className="text-xs text-[var(--muted)] tabular-nums">
+                                    <p className="text-sm text-[var(--muted)] tabular-nums">
                                       {formatSlotTime(d.slotKey, d.scheduledAt, lang)} ·{' '}
                                       {fmtNum(d.schedule.dosageQty, bn)}{' '}
                                       {fmtUnit(d.schedule.dosageUnit, bn)} ·{' '}
@@ -1401,7 +1427,7 @@ function CaregiverDashboardInner() {
                                 </div>
                                 <Button
                                   variant="secondary"
-                                  className="min-h-[44px] px-4 text-sm"
+                                  className="min-h-[48px] px-4 text-sm"
                                   disabled={busy}
                                   onClick={() =>
                                     void handleQuickDoseUpdate(
@@ -1484,12 +1510,12 @@ function CaregiverDashboardInner() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3 pl-5 sm:pl-0">
-                      <span className="text-xs text-[var(--muted)] tabular-nums">
+                      <span className="text-sm text-[var(--muted)] tabular-nums">
                         {formatShortTime(a.created_at, lang)}
                       </span>
                       <Button
                         variant="secondary"
-                        className="min-h-[44px] px-3.5 text-sm"
+                        className="min-h-[48px] px-3.5 text-sm"
                         disabled={busyAlertId === a.id}
                         onClick={() => void handleAcknowledgeAlert(a.id)}
                       >
@@ -1527,7 +1553,7 @@ function CaregiverDashboardInner() {
                   {activeRefills.length > 0 && (
                     <Button
                       variant="secondary"
-                      className="min-h-[44px] px-3.5 text-sm"
+                      className="min-h-[48px] px-3.5 text-sm"
                       onClick={handleCopyRefillList}
                     >
                       <Copy className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} />
@@ -1612,7 +1638,7 @@ function CaregiverDashboardInner() {
                   </div>
                   <p className="text-xl font-medium text-[var(--safe)] tabular-nums">
                     {fmtBdt(savings?.total_monthly_savings_bdt ?? 0, bn)}
-                    <span className="text-xs font-normal text-[var(--muted)]">
+                    <span className="text-sm font-normal text-[var(--muted)]">
                       {t(lang, 'perMonth')}
                     </span>
                   </p>
@@ -1660,7 +1686,7 @@ function CaregiverDashboardInner() {
                         {canWriteSchedule && (
                           <Button
                             variant="secondary"
-                            className="min-h-[44px] px-4 text-sm"
+                            className="min-h-[48px] px-4 text-sm"
                             onClick={() => {
                               setSwitchTarget(item);
                               setNewStock('0');

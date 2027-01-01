@@ -81,7 +81,7 @@ function MiniTrendChart({
 
   return (
     <div className="rounded-2xl bg-[var(--navbar)] p-4 print:border print:border-[var(--border)] print:bg-white">
-      <div className="mb-1 flex items-center justify-between text-xs text-[var(--muted)] tabular-nums">
+      <div className="mb-1 flex items-center justify-between text-sm text-[var(--muted)] tabular-nums">
         <span className="font-semibold text-[var(--ink)]">{label}</span>
         <span>
           {fmtNum(min, bn)}–{fmtNum(max, bn)}
@@ -96,7 +96,7 @@ function MiniTrendChart({
         })}
       </svg>
       {dates.length >= 2 && (
-        <div className="mt-1 flex justify-between text-xs text-[var(--muted)] tabular-nums">
+        <div className="mt-1 flex justify-between text-sm text-[var(--muted)] tabular-nums">
           <span>{dates[0]}</span>
           <span>{dates[dates.length - 1]}</span>
         </div>
@@ -187,10 +187,10 @@ function PatientSummaryCardInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-rose)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-rose)] text-white">
                 <FileText className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--ink)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--ink)]">
                 {bn ? 'A4 ভিজিট কার্ড' : 'A4 Visit Card'}
               </span>
             </div>
@@ -209,7 +209,7 @@ function PatientSummaryCardInner() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/patient/history"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--navbar)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--navbar)]"
             >
               <ArrowLeft className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
               <span>{bn ? 'হিস্ট্রিতে ফিরুন' : 'Back to History'}</span>
@@ -217,7 +217,7 @@ function PatientSummaryCardInner() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
             >
               <Printer className="h-4 w-4" strokeWidth={1.75} />
               <span>{bn ? 'A4 প্রিন্ট করুন' : 'Print A4'}</span>

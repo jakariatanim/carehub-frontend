@@ -370,10 +370,10 @@ function AdminOpsInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <Shield className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
                 {t(lang, 'roleAdmin')}
               </span>
             </div>
@@ -381,7 +381,7 @@ function AdminOpsInner() {
               <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
                 {t(lang, 'adminOpsTitle')}
               </h1>
-              <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] sm:text-sm">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)] sm:text-sm">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                 <span>{t(lang, 'catalogPrivacyNote')}</span>
               </p>
@@ -393,7 +393,7 @@ function AdminOpsInner() {
               type="button"
               disabled={loading || refreshing}
               onClick={() => void loadAll(true)}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)] disabled:opacity-60"
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)] disabled:opacity-60"
             >
               <RefreshCw
                 className={`h-4 w-4 text-[var(--primary)] ${refreshing ? 'animate-spin' : ''}`}
@@ -403,7 +403,7 @@ function AdminOpsInner() {
             </button>
             <Link
               href="/admin/catalog"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
             >
               <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />
               <span>{t(lang, 'openCatalogBtn')}</span>
@@ -416,13 +416,13 @@ function AdminOpsInner() {
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Link
               href="/admin/catalog?tab=users"
-              className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
             >
-              <p className="text-xs font-medium text-white/80">{t(lang, 'kpiUsersLabel')}</p>
+              <p className="text-sm font-medium text-white/80">{t(lang, 'kpiUsersLabel')}</p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(overview.users.total, bn)}
               </p>
-              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
+              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
                 {t(lang, 'rolePatient')} {fmtNum(overview.users.active_patients, bn)} ·{' '}
                 {t(lang, 'roleCaregiver')} {fmtNum(overview.users.active_caregivers, bn)}
               </p>
@@ -436,45 +436,45 @@ function AdminOpsInner() {
                     ? '/admin/catalog?tab=users&filter=inactive'
                     : '/admin/catalog?tab=users'
               }
-              className={`rounded-2xl px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90 ${
+              className={`rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90 ${
                 lockedUsersCount > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-emerald)]'
               }`}
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'লকড অ্যাকাউন্ট' : 'Locked accounts'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(lockedUsersCount, bn)}
               </p>
-              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
+              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
                 {t(lang, 'inactiveBadge')}: {fmtNum(inactiveUsersCount, bn)}
               </p>
             </Link>
 
             <Link
               href="/admin/catalog?tab=brands&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-amber)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-amber)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
             >
-              <p className="text-xs font-medium text-white/80">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'যাচাই বাকি ব্র্যান্ড' : 'Unverified brands'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(dq?.unverified_brands_count ?? 0, bn)}
               </p>
-              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
+              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
                 {bn ? 'মোট ব্র্যান্ড' : 'Total brands'}: {fmtNum(overview.catalog.brands, bn)}
               </p>
             </Link>
 
             <Link
               href="/admin/catalog?tab=interactions&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
             >
-              <p className="text-xs font-medium text-white/80">{t(lang, 'dqDraftRules')}</p>
+              <p className="text-sm font-medium text-white/80">{t(lang, 'dqDraftRules')}</p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                 {fmtNum(dq?.draft_interactions_count ?? 0, bn)}
               </p>
-              <p className="mt-1.5 text-xs text-white/85 tabular-nums">
+              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
                 {t(lang, 'verifiedBadge')}: {fmtNum(overview.catalog.verified_interactions, bn)}
               </p>
             </Link>
@@ -514,10 +514,10 @@ function AdminOpsInner() {
                         : t(lang, 'delayedLabel')}
                   </span>
                 </span>
-                <span className="text-xs text-[var(--muted)] tabular-nums">
+                <span className="text-sm text-[var(--muted)] tabular-nums">
                   {fmtHeartbeat(heartbeatAge, bn)}
                 </span>
-                <span className="text-xs font-semibold tabular-nums">
+                <span className="text-sm font-semibold tabular-nums">
                   <span
                     className={
                       failedJobsCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--muted)]'
@@ -529,7 +529,7 @@ function AdminOpsInner() {
                 {(dq?.generics_without_brands_count ?? 0) > 0 && (
                   <Link
                     href="/admin/catalog?tab=generics&filter=empty"
-                    className="text-xs font-medium text-[var(--primary)] underline underline-offset-4 hover:opacity-80"
+                    className="text-sm font-medium text-[var(--primary)] underline underline-offset-4 hover:opacity-80"
                   >
                     {t(lang, 'dqEmptyGenerics')}: {fmtNum(dq?.generics_without_brands_count ?? 0, bn)}
                   </Link>
@@ -537,7 +537,7 @@ function AdminOpsInner() {
                 {(dq?.brands_missing_pill_info_count ?? 0) > 0 && (
                   <Link
                     href="/admin/catalog?tab=brands&filter=missing-pill"
-                    className="text-xs font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                    className="text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
                   >
                     {t(lang, 'dqMissingPill')}: {fmtNum(dq?.brands_missing_pill_info_count ?? 0, bn)}
                   </Link>
@@ -548,7 +548,7 @@ function AdminOpsInner() {
                 type="button"
                 onClick={() => setShowJobsPanel((v) => !v)}
                 aria-expanded={showJobsPanel}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
               >
                 <Activity className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{showJobsPanel ? (bn ? 'জব কিউ লুকান' : 'Hide jobs') : t(lang, 'jobsTitle')}</span>
@@ -572,10 +572,10 @@ function AdminOpsInner() {
                           setJobFilter(st);
                           setShowAllJobs(false);
                         }}
-                        className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
+                        className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                           jobFilter === st
-                            ? 'bg-[var(--jewel-indigo)] text-white shadow-sm'
-                            : 'bg-[var(--card)] text-[var(--muted)] shadow-sm hover:text-[var(--ink)]'
+                            ? 'bg-[var(--jewel-indigo)] text-white'
+                            : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]'
                         }`}
                       >
                         {jobStatusLabel(st)}
@@ -584,7 +584,7 @@ function AdminOpsInner() {
                   </div>
                   <Button
                     variant="secondary"
-                    className="min-h-[44px] rounded-full px-4 text-sm"
+                    className="min-h-[48px] rounded-full px-4 text-sm"
                     disabled={busyKey !== null || failedJobsCount === 0}
                     onClick={() => void handleRetryAllFailed()}
                   >
@@ -619,7 +619,7 @@ function AdminOpsInner() {
                               <p className="font-semibold text-[var(--ink)]">
                                 {fmtJobTrigger(j.trigger, bn)}
                               </p>
-                              <p className="text-xs text-[var(--muted)] tabular-nums">
+                              <p className="text-sm text-[var(--muted)] tabular-nums">
                                 {t(lang, 'attemptsLabel')}: {fmtNum(j.attempts, bn)}
                                 {j.duration_ms !== null
                                   ? bn
@@ -630,7 +630,7 @@ function AdminOpsInner() {
                                 {new Date(j.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
                               </p>
                               {j.last_error && (
-                                <p className="mt-1 text-xs font-medium text-[var(--danger)]">
+                                <p className="mt-1 text-sm font-medium text-[var(--danger)]">
                                   {j.last_error}
                                 </p>
                               )}
@@ -640,7 +640,7 @@ function AdminOpsInner() {
                           {j.status === 'failed' ? (
                             <Button
                               variant="accent"
-                              className="min-h-[44px] rounded-full px-4 text-sm"
+                              className="min-h-[48px] rounded-full px-4 text-sm"
                               disabled={busyKey !== null}
                               onClick={() => void handleRetryJob(j.id)}
                             >
@@ -648,7 +648,7 @@ function AdminOpsInner() {
                             </Button>
                           ) : (
                             <span
-                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              className={`rounded-full px-3 py-1 text-sm font-semibold ${
                                 j.status === 'done'
                                   ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
                                   : 'bg-[var(--tint-amber)] text-[var(--warn)]'
@@ -665,7 +665,7 @@ function AdminOpsInner() {
                         <button
                           type="button"
                           onClick={() => setShowAllJobs((v) => !v)}
-                          className="cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
+                          className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
                         >
                           {showAllJobs
                             ? bn
@@ -686,7 +686,7 @@ function AdminOpsInner() {
           {/* Recent Audit Logs (last 5 by default) */}
           <section className={softCard}>
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white shadow-sm">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white">
                 <ClipboardList className="h-4 w-4" strokeWidth={1.75} />
               </span>
               <h2 className="text-[17px] font-bold text-[var(--ink)]">{t(lang, 'auditTitle')}</h2>
@@ -709,11 +709,11 @@ function AdminOpsInner() {
                           <p className="font-semibold text-[var(--ink)]">
                             {fmtAuditAction(a.action, bn)}
                           </p>
-                          <span className="text-xs text-[var(--muted)] tabular-nums">
+                          <span className="text-sm text-[var(--muted)] tabular-nums">
                             {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
                           </span>
                         </div>
-                        <p className="text-xs text-[var(--muted)]">
+                        <p className="text-sm text-[var(--muted)]">
                           {a.actor.name} · {fmtRole(a.actor.role, bn)}
                         </p>
                         {diffItems.length > 0 && (
@@ -721,7 +721,7 @@ function AdminOpsInner() {
                             {diffItems.map((item) => (
                               <span
                                 key={item}
-                                className="rounded-full bg-[var(--navbar)] px-3 py-1 text-xs font-medium text-[var(--muted)] tabular-nums"
+                                className="rounded-full bg-[var(--navbar)] px-3 py-1 text-sm font-medium text-[var(--muted)] tabular-nums"
                               >
                                 {item}
                               </span>
@@ -737,7 +737,7 @@ function AdminOpsInner() {
                     <button
                       type="button"
                       onClick={() => setShowAllAudits((v) => !v)}
-                      className="cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
+                      className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
                     >
                       {showAllAudits
                         ? bn

@@ -28,7 +28,7 @@ export const zakariaEn = {
   tagline: 'Family Medicine & Health Care',
   navToday: 'Today',
   navHistory: 'History',
-  navMedicines: 'Medicines & Savings',
+  navMedicines: 'Medicines',
   navMore: 'More',
   navPrescriptions: 'Prescriptions',
   navSummaryCard: 'Visit Card',

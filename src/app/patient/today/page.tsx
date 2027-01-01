@@ -529,7 +529,7 @@ function PatientTodayInner() {
   function statusLabelPill(status: DoseItem['status']) {
     if (status === 'taken' || status === 'taken_late') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-xs font-semibold text-[var(--safe)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-semibold text-[var(--safe)]">
           <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'নেওয়া হয়েছে' : 'Taken'}</span>
         </span>
@@ -537,7 +537,7 @@ function PatientTodayInner() {
     }
     if (status === 'missed') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3 py-1 text-xs font-semibold text-[var(--danger)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3 py-1 text-sm font-semibold text-[var(--danger)]">
           <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'মিস হয়েছে' : 'Missed'}</span>
         </span>
@@ -545,14 +545,14 @@ function PatientTodayInner() {
     }
     if (status === 'skipped') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3 py-1 text-xs font-semibold text-[var(--warn)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3 py-1 text-sm font-semibold text-[var(--warn)]">
           <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'এড়ানো হয়েছে' : 'Skipped'}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--canvas)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--canvas)] px-3 py-1 text-sm font-semibold text-[var(--muted)]">
         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
         <span>{bn ? 'বাকি আছে' : 'Pending'}</span>
       </span>
@@ -594,11 +594,11 @@ function PatientTodayInner() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <Pill className="h-5 w-5" strokeWidth={1.75} />
               </span>
               {data && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-medium text-[var(--muted)] shadow-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-medium text-[var(--muted)]">
                   <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>
                     {friendlyZone(data.timezone, bn)} · {formatDisplayDate(data.date, bn)}
@@ -627,7 +627,7 @@ function PatientTodayInner() {
           <button
             type="button"
             onClick={() => setShowEmergency(true)}
-            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-base font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--tint-rose)]"
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-base font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-rose)]"
           >
             <ShieldAlert className="h-5 w-5 text-[var(--danger)]" strokeWidth={1.75} />
             <span>{bn ? 'জরুরি কার্ড' : 'Emergency Card'}</span>
@@ -639,7 +639,7 @@ function PatientTodayInner() {
       {notice && (
         <div
           role="status"
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-base font-semibold shadow-sm ${
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-base font-semibold ${
             notice.tone === 'safe'
               ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
               : notice.tone === 'warn'
@@ -661,7 +661,7 @@ function PatientTodayInner() {
                   setNotice(null);
                   void updateDose(id, 'undo');
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--card)] px-4 text-sm font-bold text-[var(--ink)] shadow-sm hover:bg-[var(--navbar)]"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--card)] px-4 text-sm font-bold text-[var(--ink)] hover:bg-[var(--navbar)]"
               >
                 <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
                 <span>{bn ? 'ফিরিয়ে আনুন' : 'Undo'}</span>
@@ -703,7 +703,7 @@ function PatientTodayInner() {
           {alerts.length > 0 && (
             <Link
               href="/notifications"
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm shadow-sm transition-opacity hover:opacity-90 ${
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm transition-opacity hover:opacity-90 ${
                 alerts.some((a) => a.severity === 'RED')
                   ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
                   : 'bg-[var(--tint-amber)] text-[var(--warn)]'
@@ -715,7 +715,7 @@ function PatientTodayInner() {
                   {bn ? alerts[0].title_bn : alerts[0].title_en}
                 </span>
                 {alerts.length > 1 && (
-                  <span className="shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                  <span className="shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-sm font-bold tabular-nums">
                     +{fmtNum(alerts.length - 1, bn)}
                   </span>
                 )}
@@ -828,7 +828,7 @@ function PatientTodayInner() {
                         { medicineName: focusDose.schedule.nameEn },
                       )
                     }
-                    className="min-h-[60px] w-full rounded-full text-[20px] font-bold shadow-md"
+                    className="min-h-[60px] w-full rounded-full text-[20px] font-bold"
                   >
                     <CheckCircle2 className="h-6 w-6" strokeWidth={2.2} />
                     <span>{bn ? 'খেয়েছি' : 'Taken'}</span>
@@ -843,7 +843,7 @@ function PatientTodayInner() {
                           setSkipTarget(focusDose);
                           setSkipReason('');
                         }}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:bg-[var(--canvas)] hover:text-[var(--ink)]"
+                        className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:bg-[var(--canvas)] hover:text-[var(--ink)]"
                       >
                         <XCircle className="h-4 w-4" strokeWidth={1.75} />
                         <span>{bn ? 'এখন খেতে পারিনি / এড়িয়ে গেছি' : 'Skip this dose'}</span>
@@ -854,8 +854,8 @@ function PatientTodayInner() {
               </div>
             </section>
           ) : (
-            <section className="rounded-3xl bg-[var(--tint-emerald)] px-6 py-8 text-center shadow-sm">
-              <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--jewel-emerald)] text-white shadow-sm">
+            <section className="rounded-3xl bg-[var(--tint-emerald)] px-6 py-8 text-center">
+              <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--jewel-emerald)] text-white">
                 <CheckCircle2 className="h-8 w-8" strokeWidth={2} />
               </span>
               <h2 className="mt-4 text-2xl font-bold text-[var(--safe)]">
@@ -884,7 +884,7 @@ function PatientTodayInner() {
           ) : (
             <Link
               href="/settings"
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--card)] px-6 text-base font-semibold text-[var(--primary)] shadow-sm transition-colors hover:bg-[var(--tint-indigo)]"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--card)] px-6 text-base font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
             >
               <Phone className="h-5 w-5" strokeWidth={1.75} />
               <span>
@@ -932,7 +932,7 @@ function PatientTodayInner() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
+                          className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${
                             hasPendingOrMissed
                               ? 'bg-[var(--canvas)] text-[var(--ink)]'
                               : 'bg-[var(--tint-emerald)] text-[var(--safe)]'
@@ -1004,7 +1004,7 @@ function PatientTodayInner() {
                                     <Button
                                       type="button"
                                       variant="accent"
-                                      className="min-h-[54px] rounded-full px-7 text-lg font-bold shadow-sm"
+                                      className="min-h-[54px] rounded-full px-7 text-lg font-bold"
                                       disabled={busyId === d.id}
                                       onClick={() =>
                                         void updateDose(d.id, 'taken', {
@@ -1022,7 +1022,7 @@ function PatientTodayInner() {
                                         setSkipTarget(d);
                                         setSkipReason('');
                                       }}
-                                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
+                                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
                                     >
                                       {bn ? 'এড়িয়ে গেছি' : 'Skip'}
                                     </button>
@@ -1032,7 +1032,7 @@ function PatientTodayInner() {
                                   <Button
                                     type="button"
                                     variant="accent"
-                                    className="min-h-[54px] rounded-full px-7 text-lg font-bold shadow-sm"
+                                    className="min-h-[54px] rounded-full px-7 text-lg font-bold"
                                     disabled={busyId === d.id}
                                     onClick={() =>
                                       void updateDose(d.id, 'taken_late', {
@@ -1050,7 +1050,7 @@ function PatientTodayInner() {
                                   <Button
                                     type="button"
                                     variant="secondary"
-                                    className="min-h-[44px] rounded-full px-5 text-sm"
+                                    className="min-h-[48px] rounded-full px-5 text-sm"
                                     disabled={busyId === d.id}
                                     onClick={() => void updateDose(d.id, 'undo')}
                                   >
@@ -1074,7 +1074,7 @@ function PatientTodayInner() {
           {data.prnSchedules.length > 0 && (
             <section className={softCard}>
               <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white shadow-sm">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white">
                   <Pill className="h-4 w-4" strokeWidth={1.75} />
                 </span>
                 <h2 className="text-[17px] font-bold text-[var(--ink)]">
@@ -1126,7 +1126,7 @@ function PatientTodayInner() {
           {refills.length > 0 && (
             <section className={softCard}>
               <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-amber)] text-white shadow-sm">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-amber)] text-white">
                   <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
                 </span>
                 <h2 className="text-[17px] font-bold text-[var(--ink)]">
@@ -1152,7 +1152,7 @@ function PatientTodayInner() {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="min-h-[44px] rounded-full px-5 text-sm font-semibold"
+                      className="min-h-[48px] rounded-full px-5 text-sm font-semibold"
                       onClick={() => {
                         setRestockTarget(r);
                         setRestockQty(String(Math.max(10, Math.round(r.suggested_buy_qty || 30))));
@@ -1176,35 +1176,35 @@ function PatientTodayInner() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Link
                 href="/patient/prescriptions"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--tint-indigo)]"
+                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
               >
                 <Plus className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{bn ? 'প্রেসক্রিপশন' : 'Prescriptions'}</span>
               </Link>
               <Link
                 href="/patient/history"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--tint-teal)]"
+                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-teal)]"
               >
                 <History className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{bn ? 'প্রেশার ও সুগার' : 'History & BP'}</span>
               </Link>
               <Link
                 href="/patient/summary-card"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--tint-amber)]"
+                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-amber)]"
               >
                 <FileText className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{bn ? 'ডাক্তারের কার্ড' : 'Visit Card'}</span>
               </Link>
               <Link
                 href="/medicines"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--tint-emerald)]"
+                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-emerald)]"
               >
                 <Pill className="h-4 w-4 text-[var(--safe)]" strokeWidth={1.75} />
                 <span>{bn ? 'কম দামের ওষুধ' : 'Savings'}</span>
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4">
               <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--ink)] tabular-nums">
                 <Flame className="h-5 w-5 text-[var(--warn)]" strokeWidth={1.75} />
                 <span>
@@ -1222,7 +1222,7 @@ function PatientTodayInner() {
                     message: bn ? 'অ্যালার্ম সাউন্ড বাজানো হয়েছে।' : 'Alarm chime played.',
                   });
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-indigo)]"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-indigo)]"
               >
                 <Bell className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
                 <span>{bn ? 'অ্যালার্ম টেস্ট' : 'Test Alarm'}</span>
@@ -1234,7 +1234,7 @@ function PatientTodayInner() {
               <section className={softCard}>
                 <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white shadow-sm">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
                       <Tag className="h-4 w-4" strokeWidth={1.75} />
                     </span>
                     <h3 className="text-[16px] font-bold text-[var(--ink)]">
@@ -1268,9 +1268,10 @@ function PatientTodayInner() {
                   ))}
                 </div>
                 <div className="border-t border-[var(--border)] px-6 py-3">
+                  <Disclaimer variant="price" className="mb-2" />
                   <Link
                     href="/patient/prescriptions"
-                    className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
+                    className="inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
                   >
                     {bn
                       ? 'ডাক্তারের পরামর্শে ব্র্যান্ড পরিবর্তন দেখুন'
@@ -1425,7 +1426,7 @@ function PatientTodayInner() {
               <Link
                 href="/settings"
                 onClick={() => setShowEmergency(false)}
-                className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
+                className="mt-2 inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
               >
                 {bn ? 'সেটিংস থেকে অ্যালার্জি যোগ বা পরিবর্তন করুন' : 'Manage allergies in Settings'}
               </Link>
@@ -1434,7 +1435,7 @@ function PatientTodayInner() {
             {data.patientCard.emergencyContactPhone ? (
               <a
                 href={`tel:${data.patientCard.emergencyContactPhone}`}
-                className="mt-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--jewel-rose)] px-4 py-2 text-base font-bold text-white shadow-sm"
+                className="mt-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--jewel-rose)] px-4 py-2 text-base font-bold text-white"
               >
                 <Phone className="h-5 w-5" strokeWidth={1.75} />
                 <span>

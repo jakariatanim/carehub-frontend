@@ -224,10 +224,10 @@ function MedicinesExplorerInner() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
                 <Pill className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--accent)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--accent)]">
                 {bn ? 'ওষুধ ও সাশ্রয়' : 'Medicines & savings'}
               </span>
             </div>
@@ -244,7 +244,7 @@ function MedicinesExplorerInner() {
           </div>
 
           {!loading && items.length > 0 && (
-            <span className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm tabular-nums">
+            <span className="inline-flex min-h-[38px] shrink-0 items-center rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] tabular-nums">
               {fmtNum(items.length, bn)} {t(lang, 'resultsCount')}
             </span>
           )}
@@ -309,7 +309,7 @@ function MedicinesExplorerInner() {
       ) : (
         <div className="space-y-4">
           <section className={`overflow-hidden rounded-3xl ${softCard}`}>
-            <div className="hidden grid-cols-12 gap-4 border-b border-[var(--border)] bg-[var(--navbar)] px-6 py-3 text-xs font-semibold text-[var(--muted)] lg:grid">
+            <div className="hidden grid-cols-12 gap-4 border-b border-[var(--border)] bg-[var(--navbar)] px-6 py-3 text-sm font-semibold text-[var(--muted)] lg:grid">
               <div className="col-span-5">{bn ? 'ওষুধ ও জেনেরিক' : 'Medicine & generic'}</div>
               <div className="col-span-3">{bn ? 'কোম্পানি ও ধরন' : 'Company & form'}</div>
               <div className="col-span-2 text-right">{bn ? 'একক দাম' : 'Unit price'}</div>
@@ -341,7 +341,7 @@ function MedicinesExplorerInner() {
                     >
                       <div className="flex min-w-0 items-start gap-3.5 lg:col-span-5">
                         <span
-                          className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
+                          className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white ${
                             brand.is_nti ? 'bg-[var(--jewel-amber)]' : 'bg-[var(--jewel-teal)]'
                           }`}
                           aria-hidden="true"
@@ -368,7 +368,7 @@ function MedicinesExplorerInner() {
 
                       <div className="min-w-0 pl-13 text-sm text-[var(--muted)] lg:col-span-3 lg:pl-0">
                         <p className="truncate font-medium text-[var(--ink)]">{brand.company}</p>
-                        <p className="text-xs">
+                        <p className="text-sm">
                           {brand.dosage_form} · {brand.release_type}
                           {brand.pill_color && brand.pill_shape
                             ? ` · ${brand.pill_color}, ${brand.pill_shape}`
@@ -377,14 +377,14 @@ function MedicinesExplorerInner() {
                       </div>
 
                       <div className="flex items-baseline justify-between pl-13 lg:col-span-2 lg:block lg:pl-0 lg:text-right">
-                        <span className="text-xs text-[var(--muted)] lg:hidden">
+                        <span className="text-sm text-[var(--muted)] lg:hidden">
                           {bn ? 'একক দাম' : 'Unit price'}
                         </span>
                         <div className="tabular-nums">
                           <p className="text-[16px] font-bold text-[var(--ink)]">
                             {fmtBdt(brand.unit_price, bn)}
                           </p>
-                          <p className="text-xs text-[var(--muted)]">
+                          <p className="text-sm text-[var(--muted)]">
                             / {formatUnit(lang, brand.price_unit)}
                           </p>
                         </div>
@@ -395,9 +395,9 @@ function MedicinesExplorerInner() {
                           type="button"
                           aria-expanded={isSelected}
                           onClick={() => handleToggleAlternatives(brand.id)}
-                          className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-150 lg:w-auto ${
+                          className={`inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-150 lg:w-auto ${
                             isSelected
-                              ? 'bg-[var(--primary)] text-white shadow-sm'
+                              ? 'bg-[var(--primary)] text-white'
                               : 'bg-[var(--tint-emerald)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'
                           }`}
                         >
@@ -461,17 +461,17 @@ function MedicinesExplorerInner() {
                             </p>
 
                             {(altData.savings_warning_bn || altData.savings_warning_en) && (
-                              <p className="rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-sm font-medium text-white shadow-sm">
+                              <p className="rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-sm font-medium text-white">
                                 {bn ? altData.savings_warning_bn : altData.savings_warning_en}
                               </p>
                             )}
 
                             {altData.alternatives.length === 0 ? (
-                              <p className="rounded-2xl bg-[var(--card)] px-4 py-6 text-center text-sm text-[var(--muted)] shadow-sm">
+                              <p className="rounded-2xl bg-[var(--card)] px-4 py-6 text-center text-sm text-[var(--muted)]">
                                 {t(lang, 'noAlternativesFound')}
                               </p>
                             ) : (
-                              <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl bg-[var(--card)] shadow-sm">
+                              <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl bg-[var(--card)]">
                                 {altData.alternatives.map((alt) => (
                                   <div
                                     key={alt.id}
@@ -480,7 +480,7 @@ function MedicinesExplorerInner() {
                                     <div className="min-w-0">
                                       <p className="text-[15px] font-bold text-[var(--ink)]">
                                         {bn ? alt.name_bn || alt.name_en : alt.name_en}
-                                        <span className="ml-2 text-xs font-normal text-[var(--muted)]">
+                                        <span className="ml-2 text-sm font-normal text-[var(--muted)]">
                                           {alt.company}
                                         </span>
                                       </p>
@@ -491,7 +491,7 @@ function MedicinesExplorerInner() {
 
                                     <div className="text-left tabular-nums sm:text-right">
                                       {alt.is_cheaper ? (
-                                        <span className="inline-flex items-center rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+                                        <span className="inline-flex items-center rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-bold text-[var(--accent)]">
                                           {t(lang, 'cheaperBadge')}
                                           {!alt.savings_excluded &&
                                           alt.monthly_savings_bdt !== null
@@ -499,7 +499,7 @@ function MedicinesExplorerInner() {
                                             : ''}
                                         </span>
                                       ) : (
-                                        <span className="text-xs font-medium text-[var(--muted)]">
+                                        <span className="text-sm font-medium text-[var(--muted)]">
                                           {t(lang, 'sameOrHigherBadge')}
                                         </span>
                                       )}

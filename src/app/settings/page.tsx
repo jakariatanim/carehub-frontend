@@ -85,10 +85,9 @@ function roleLabel(role: SettingsData['role'] | undefined, bn: boolean): string 
 }
 
 function permLabel(perm: LinkRow['permission'], bn: boolean): string {
-  if (!bn) return perm;
-  if (perm === 'PRIMARY') return 'প্রধান কেয়ারগিভার';
-  if (perm === 'ATTENDANT') return 'সহযোগী কেয়ারগিভার';
-  return 'পরিবারের দর্শক';
+  if (perm === 'PRIMARY') return bn ? 'প্রধান কেয়ারগিভার' : 'Primary Caregiver';
+  if (perm === 'ATTENDANT') return bn ? 'সহযোগী কেয়ারগিভার' : 'Attendant';
+  return bn ? 'পরিবারের দর্শক' : 'Family Viewer';
 }
 
 function linkStatusLabel(status: LinkRow['status'], bn: boolean): string {
@@ -895,7 +894,7 @@ function SettingsInner() {
                       key={g.generic_id}
                       type="button"
                       onClick={() => setSelectedGeneric(g)}
-                      className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors ${
+                      className={`min-h-[48px] cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors ${
                         selectedGeneric?.generic_id === g.generic_id
                           ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--secondary)]'
                           : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
@@ -1114,7 +1113,7 @@ function SettingsInner() {
                                   | 'FAMILY_VIEWER',
                               })
                             }
-                            className="min-h-[44px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
+                            className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
                           >
                             <option value="PRIMARY">{permLabel('PRIMARY', bn)}</option>
                             <option value="ATTENDANT">{permLabel('ATTENDANT', bn)}</option>

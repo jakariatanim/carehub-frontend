@@ -125,7 +125,7 @@ function PatientHistoryInner() {
   function statusTag(status: HistoryDose['status']) {
     if (status === 'taken' || status === 'taken_late') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-xs font-semibold text-[var(--safe)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-semibold text-[var(--safe)]">
           <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'নেওয়া হয়েছে' : 'Taken'}</span>
         </span>
@@ -133,7 +133,7 @@ function PatientHistoryInner() {
     }
     if (status === 'missed') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3 py-1 text-xs font-semibold text-[var(--danger)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3 py-1 text-sm font-semibold text-[var(--danger)]">
           <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'মিসড' : 'Missed'}</span>
         </span>
@@ -141,14 +141,14 @@ function PatientHistoryInner() {
     }
     if (status === 'skipped') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3 py-1 text-xs font-semibold text-[var(--warn)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3 py-1 text-sm font-semibold text-[var(--warn)]">
           <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{bn ? 'এড়ানো হয়েছে' : 'Skipped'}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--canvas)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--canvas)] px-3 py-1 text-sm font-semibold text-[var(--muted)]">
         <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
         <span>{bn ? 'বাকি' : 'Pending'}</span>
       </span>
@@ -165,10 +165,10 @@ function PatientHistoryInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white">
                 <History className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
                 {bn ? 'রোগী' : 'Patient'}
               </span>
             </div>
@@ -187,14 +187,14 @@ function PatientHistoryInner() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/patient/today"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--navbar)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--navbar)]"
             >
               <ArrowLeft className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
               <span>{bn ? 'আজকের ওষুধ' : 'Today'}</span>
             </Link>
             <Link
               href="/patient/summary-card"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
             >
               <FileText className="h-4 w-4" strokeWidth={1.75} />
               <span>{bn ? 'ডাক্তার ভিজিট কার্ড' : 'Doctor Visit Card'}</span>
@@ -208,7 +208,7 @@ function PatientHistoryInner() {
             type="button"
             aria-pressed={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold shadow-sm transition-opacity ${
+            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold transition-opacity ${
               activeTab === 'history'
                 ? 'bg-[var(--jewel-indigo)] text-white ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                 : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--navbar)]'
@@ -223,7 +223,7 @@ function PatientHistoryInner() {
             type="button"
             aria-pressed={activeTab === 'vitals'}
             onClick={() => setActiveTab('vitals')}
-            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold shadow-sm transition-opacity ${
+            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold transition-opacity ${
               activeTab === 'vitals'
                 ? 'bg-[var(--jewel-teal)] text-white ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                 : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--navbar)]'
@@ -254,9 +254,9 @@ function PatientHistoryInner() {
                     setRange(r);
                     setVisibleLimit(25);
                   }}
-                  className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
+                  className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                     range === r
-                      ? 'bg-[var(--jewel-indigo)] text-white shadow-sm'
+                      ? 'bg-[var(--jewel-indigo)] text-white'
                       : 'bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
                   }`}
                 >
@@ -278,24 +278,24 @@ function PatientHistoryInner() {
           ) : history ? (
             <>
               <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] p-6 sm:grid-cols-3">
-                <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white shadow-sm">
-                  <p className="text-xs font-medium text-white/80">
+                <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white">
+                  <p className="text-sm font-medium text-white/80">
                     {bn ? 'নিয়মিততার হার' : 'Adherence rate'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                     {fmtNum(history.adherencePct, bn)}%
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white shadow-sm">
-                  <p className="text-xs font-medium text-white/80">
+                <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white">
+                  <p className="text-sm font-medium text-white/80">
                     {bn ? 'মোট নির্ধারিত ডোজ' : 'Total scheduled'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                     {fmtNum(history.totalScheduled, bn)}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-white shadow-sm">
-                  <p className="text-xs font-medium text-white/80">
+                <div className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-white">
+                  <p className="text-sm font-medium text-white/80">
                     {bn ? 'নেওয়া হয়েছে' : 'Taken'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -326,7 +326,7 @@ function PatientHistoryInner() {
                           <p className="break-words text-base font-bold text-[var(--ink)]">
                             {bn ? d.schedule.nameBn || d.schedule.nameEn : d.schedule.nameEn}
                           </p>
-                          <p className="text-xs font-medium text-[var(--muted)] tabular-nums">
+                          <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
                             {d.localScheduledDate} · {fmtNum(d.schedule.dosageQty, bn)}{' '}
                             {fmtUnit(d.schedule.dosageUnit, bn)}
                             {d.skipReason ? ` · ${bn ? 'কারণ:' : 'Reason:'} ${d.skipReason}` : ''}

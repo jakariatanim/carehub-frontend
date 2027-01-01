@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : 'border-b border-transparent bg-[var(--navbar)]'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-3 xl:gap-3 xl:px-5">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-3 xl:gap-2.5 xl:px-4">
           {/* Left: Logo — crisp scale animation on hover, zero color fading */}
           <Link
             href="/"
@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Center: Clean text-only nav links on desktop (hidden on /login for zero distraction) */}
           {!isLoginPage && (
-            <nav aria-label="Primary Navigation" className="hidden items-center gap-0.5 lg:flex xl:gap-1">
+            <nav aria-label="Primary Navigation" className="hidden min-w-0 items-center gap-0.5 lg:flex">
               {desktopNav.map(({ href, label, Icon, badge }) => {
                 const active = !href.includes('#') && isRouteActive(href);
                 const showIcon = Boolean(role);
@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={href}
                     href={href}
                     data-active={active ? 'true' : 'false'}
-                    className={`ch-nav-link inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-3.5 xl:text-sm ${
+                    className={`ch-nav-link inline-flex min-h-[48px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-2.5 xl:text-sm ${
                       active
                         ? 'font-bold text-[var(--primary)]'
                         : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
@@ -247,7 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div
               role="group"
               aria-label={lang === 'bn' ? 'ফন্টের সাইজ' : 'Font size'}
-              className="inline-flex h-9 items-center overflow-hidden rounded-full border border-[var(--border)]/70 bg-[var(--card)]/80"
+              className="inline-flex h-12 items-center overflow-hidden rounded-full border border-[var(--border)]/70 bg-[var(--card)]/80"
             >
               <button
                 type="button"
@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 0}
                 aria-label={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
                 title={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
-                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-full w-9 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -292,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 2}
                 aria-label={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
                 title={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
-                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex h-full w-9 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -302,7 +302,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] sm:text-sm"
+              className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-2.5 text-sm font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)]"
             >
               {lang === 'bn' ? 'বাং | EN' : 'EN | বাং'}
             </button>
@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span aria-hidden="true" className="hidden h-5 w-px bg-[var(--border)]/70 xl:block" />
                 <Link
                   href="/login"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+                  className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
                 >
                   <LogIn className="h-4 w-4 shrink-0" />
                   <span>{t(lang, 'login')}</span>
@@ -326,11 +326,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   href="/settings"
                   title={t(lang, 'navSettings')}
-                  className="inline-flex min-h-[40px] max-w-[230px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)]"
+                  className="inline-flex min-h-[48px] max-w-[185px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)]"
                 >
                   <Settings className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                   <span className="truncate">{user.name}</span>
-                  <span className="shrink-0 rounded border border-[var(--border)] bg-[var(--navbar)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--primary)]">
+                  <span className="shrink-0 rounded border border-[var(--border)] bg-[var(--navbar)] px-1.5 py-0.5 text-xs font-bold text-[var(--primary)]">
                     {roleLabel}
                   </span>
                 </Link>
@@ -339,7 +339,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => void handleLogout()}
                   aria-label={t(lang, 'logout')}
                   title={t(lang, 'logout')}
-                  className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-[var(--danger)] transition-colors duration-200 hover:border-[var(--danger)] hover:bg-[var(--tint-rose)]"
+                  className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-[var(--danger)] transition-colors duration-200 hover:border-[var(--danger)] hover:bg-[var(--tint-rose)]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -369,7 +369,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
             <Link
               href="/settings"
-              className="inline-flex min-h-[40px] cursor-pointer items-center rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-200 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+              className="inline-flex min-h-[48px] cursor-pointer items-center rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-colors duration-200 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
             >
               {lang === 'bn' ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change Password'}
             </Link>
@@ -648,7 +648,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex cursor-pointer items-center gap-1.5 self-start font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 sm:self-auto"
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 self-start px-2 font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4 sm:self-auto"
             >
               <span>{lang === 'bn' ? 'উপরে ফিরুন' : 'Back to top'}</span>
               <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
