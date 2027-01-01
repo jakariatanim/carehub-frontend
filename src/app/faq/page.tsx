@@ -223,7 +223,7 @@ export default function FaqPage() {
         ))}
       </div>
 
-      {/* Support & Contact Card (WhatsApp & Gmail) */}
+      {/* Support & Contact Card (WhatsApp & Email) */}
       <Card className="space-y-5 border-[var(--border-strong)] bg-[var(--navbar)] p-6 text-center sm:p-8">
         <div className="mx-auto max-w-xl space-y-2">
           <h2 className="ch-font-display text-2xl font-bold text-[var(--ink)] sm:text-3xl">
@@ -231,8 +231,8 @@ export default function FaqPage() {
           </h2>
           <p className="text-sm text-[var(--muted)] sm:text-base">
             {bn
-              ? 'কোনো প্রশ্ন, পরামর্শ বা সমস্যার কথা সরাসরি আমাদের WhatsApp অথবা Gmail-এ পাঠান।'
-              : 'Reach out directly on WhatsApp or open Gmail to send us your question or feedback.'}
+              ? 'কোনো প্রশ্ন, পরামর্শ বা সমস্যার কথা সরাসরি আমাদের WhatsApp অথবা Email-এ পাঠান।'
+              : 'Reach out directly on WhatsApp or Email to send us your question or feedback.'}
           </p>
         </div>
 
@@ -254,7 +254,7 @@ export default function FaqPage() {
             className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--primary)] px-7 py-3 text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0 sm:w-auto"
           >
             <Mail className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>Gmail</span>
+            <span>Email</span>
           </a>
         </div>
       </Card>

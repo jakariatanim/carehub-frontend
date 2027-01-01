@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   CalendarClock,
-  Check,
   Eye,
   EyeOff,
   UserCheck,
@@ -74,7 +73,7 @@ function RegisterFormContent() {
         body: JSON.stringify({
           name: name.trim(),
           phone: phone.trim(),
-          email: email.trim() || undefined,
+          email: email.trim(),
           password,
           role,
           consentAccepted: true,
@@ -98,89 +97,10 @@ function RegisterFormContent() {
 
   const isPatient = role === 'PATIENT';
 
-  const panelContent = isPatient
-    ? {
-        bgClass: 'bg-[var(--accent)]',
-        badge: bn ? 'Patient · রোগী' : 'Patient',
-        title: bn
-          ? 'বড় লেখায় সহজ ও নিশ্চিন্ত ওষুধের রুটিন'
-          : 'Simple, large-text daily medicine routine',
-        sub: bn
-          ? 'প্রতিদিন নিজের ওষুধের তালিকা দেখে সহজেই “খেয়েছি” চাপুন ও সব রেকর্ড এক জায়গায় রাখুন।'
-          : 'Check your daily dose list, tap “Taken” easily, and keep all records together.',
-        bullets: bn
-          ? [
-              'সকাল থেকে রাতের সহজ ডোজ তালিকা',
-              'রক্তচাপ-সুগার ও প্রিন্টেবল A4 ভিজিট কার্ড',
-              'চাইলেই কেয়ারগিভারের সংযোগ বন্ধ করুন',
-            ]
-          : [
-              'Clear morning-to-night dose list',
-              'BP/sugar logs & printable A4 visit card',
-              'Revoke any caregiver link anytime',
-            ],
-      }
-    : {
-        bgClass: 'bg-[var(--primary)]',
-        badge: bn ? 'Caregiver · কেয়ারগিভার' : 'Caregiver',
-        title: bn
-          ? 'দূর থেকেও বাবা-মায়ের যত্নে পাশে থাকুন'
-          : 'Stay close to parents’ care from anywhere',
-        sub: bn
-          ? '৬-সংখ্যার কোডে যুক্ত হন অথবা বাবা-মায়ের প্রোফাইল খুলে দূর থেকে ওষুধ ও রিফিল দেখুন।'
-          : 'Join via a 6-digit code or create a parent profile to track doses and refills remotely.',
-        bullets: bn
-          ? [
-              'মিসড-ডোজ ও ৭ দিন আগের রিফিল সতর্কতা',
-              'ঢাকা ও আপনার এলাকার সময় পাশাপাশি দেখুন',
-              'পরিবারে নিরাপদ ও অনুমতিভিত্তিক সংযোগ',
-            ]
-          : [
-              'Missed-dose & 7-day refill alerts',
-              'Dual timezone (Asia/Dhaka & local time)',
-              'Safe, permission-based family linking',
-            ],
-      };
-
   return (
-    <div className="mx-auto w-full max-w-5xl py-2 sm:py-6">
-      <div className="overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[var(--card)] shadow-[0_20px_50px_-24px_rgba(11,18,32,0.18)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Dynamic Brand Panel (Desktop) */}
-          <aside
-            className={`relative hidden flex-col justify-center gap-8 overflow-hidden p-8 text-white transition-colors duration-300 lg:col-span-5 lg:flex lg:p-10 ${panelContent.bgClass}`}
-          >
-            <div
-              aria-hidden="true"
-              className="ch-ambient-drift pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full blur-3xl"
-              style={{ background: 'color-mix(in srgb, white 16%, transparent)' }}
-            />
-            <div className="relative z-10 space-y-3">
-              <span className="inline-flex items-center rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-                {panelContent.badge}
-              </span>
-              <h2 className="ch-font-display text-2xl font-bold leading-snug text-white xl:text-[1.75rem]">
-                {panelContent.title}
-              </h2>
-              <p className="text-sm leading-relaxed text-white/90">{panelContent.sub}</p>
-            </div>
-
-            <ul className="relative z-10 space-y-3 border-t border-white/20 pt-6 text-sm font-medium text-white/95">
-              {panelContent.bullets.map((line) => (
-                <li key={line} className="flex items-start gap-2.5 leading-[1.45]">
-                  <Check
-                    className="mt-[3px] h-4 w-4 shrink-0 stroke-[2.75] text-white"
-                    aria-hidden="true"
-                  />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-
-          {/* Right Form Panel */}
-          <section className="flex flex-col justify-center bg-[var(--card)] p-6 sm:p-8 lg:col-span-7 lg:p-9">
-            <div className="mx-auto w-full max-w-lg space-y-5">
+    <div className="mx-auto w-full max-w-lg py-4 sm:py-8">
+      <section className="rounded-3xl border border-[var(--border-strong)] bg-[var(--card)] p-6 shadow-[0_20px_50px_-24px_rgba(11,18,32,0.18)] sm:p-8">
+        <div className="space-y-5">
               <div className="space-y-1">
                 <h1 className="ch-font-display text-2xl font-bold leading-tight text-[var(--primary)] sm:text-[1.85rem]">
                   {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
@@ -263,7 +183,7 @@ function RegisterFormContent() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="email" className="block text-sm font-semibold text-[var(--ink)]">
-                    {bn ? 'ইমেইল (ঐচ্ছিক)' : 'Email (optional)'}
+                    {bn ? 'ইমেইল' : 'Email'}
                   </label>
                   <input
                     id="email"
@@ -272,6 +192,7 @@ function RegisterFormContent() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    required
                     className="min-h-[48px] w-full rounded-xl border border-[var(--input-border)] bg-[var(--navbar)] px-3.5 py-2 text-base text-[var(--ink)] placeholder:text-[var(--muted)]/75 transition-colors focus:border-[var(--primary)] focus:outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
                   />
                 </div>
@@ -352,10 +273,8 @@ function RegisterFormContent() {
                   {bn ? 'লগইন করুন' : 'Login'}
                 </Link>
               </p>
-            </div>
-          </section>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
