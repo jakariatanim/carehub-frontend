@@ -230,10 +230,10 @@ function NotificationsCenterInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <Bell className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm tabular-nums">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)] tabular-nums">
                 {unreadCount > 0
                   ? bn
                     ? `${fmtNum(unreadCount, bn)}টি নতুন অ্যালার্ট`
@@ -259,7 +259,7 @@ function NotificationsCenterInner() {
             type="button"
             disabled={busyId === 'all' || unreadCount === 0}
             onClick={() => void handleMarkAllRead()}
-            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
             <span>{t(lang, 'markAllReadBtn')}</span>
@@ -327,7 +327,7 @@ function NotificationsCenterInner() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilterMode(key)}
-                  className={`flex cursor-pointer items-center gap-3.5 rounded-2xl px-5 py-4 text-left text-white shadow-sm transition-opacity duration-150 ${bg} ${
+                  className={`flex cursor-pointer items-center gap-3.5 rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 ${bg} ${
                     active
                       ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                       : 'opacity-80 hover:opacity-100'
@@ -337,7 +337,7 @@ function NotificationsCenterInner() {
                     <Icon className="h-5 w-5" strokeWidth={1.75} />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-white/85">{label}</p>
+                    <p className="text-sm leading-snug font-medium text-white/90">{label}</p>
                     <p className="text-2xl leading-tight font-bold tabular-nums">
                       {fmtNum(count, bn)}
                     </p>
@@ -392,7 +392,7 @@ function NotificationsCenterInner() {
                 value={patientFilter}
                 onChange={(e) => setPatientFilter(e.target.value)}
                 aria-label={bn ? 'রোগী অনুযায়ী ফিল্টার' : 'Filter by patient'}
-                className="min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--navbar)] px-4 text-sm font-medium text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                className="min-h-[48px] rounded-full border border-[var(--border)] bg-[var(--navbar)] px-4 text-sm font-medium text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
                 <option value="all">{bn ? 'সব রোগী' : 'All patients'}</option>
                 {patientOptions.map(([id, info]) => (
@@ -456,7 +456,7 @@ function NotificationsCenterInner() {
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-4">
                       <span
-                        className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${iconBg}`}
+                        className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white ${iconBg}`}
                         aria-hidden="true"
                       >
                         <Icon className="h-5 w-5" strokeWidth={1.75} />
@@ -466,7 +466,7 @@ function NotificationsCenterInner() {
                           <h2 className="text-[16px] font-bold text-[var(--ink)]">
                             {(bn ? a.title_bn : a.title_en).replace(/\s*\(L[12]\)/gi, '')}
                           </h2>
-                          <span className={`text-xs font-semibold ${statusColor}`}>
+                          <span className={`text-sm font-semibold ${statusColor}`}>
                             {statusText}
                             {!a.is_read && !isResolved
                               ? bn
@@ -478,7 +478,7 @@ function NotificationsCenterInner() {
                         <p className="text-sm leading-relaxed text-[var(--muted)]">
                           {bn ? a.message_bn : a.message_en}
                         </p>
-                        <p className="text-xs font-medium text-[var(--muted)] tabular-nums">
+                        <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
                           {patientContact ? `${patientContact.name} · ` : ''}
                           {formatAlertDateTime(a.created_at, bn)}
                           {a.resolved_note && a.resolved_note !== 'resolved_by_user'
@@ -496,7 +496,7 @@ function NotificationsCenterInner() {
                               type="button"
                               disabled={busyId === a.id}
                               onClick={() => void handleAcknowledge(a.id)}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                              className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
                             >
                               <Check className="h-4 w-4" strokeWidth={2} />
                               <span>{bn ? 'ঠিক আছে' : 'Got it'}</span>
@@ -504,7 +504,7 @@ function NotificationsCenterInner() {
                           )}
                           <Link
                             href="/patient/today"
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                           >
                             <Pill className="h-4 w-4" strokeWidth={1.75} />
                             <span>{bn ? 'আজকের ওষুধে যান' : "Go to Today's Doses"}</span>
@@ -515,7 +515,7 @@ function NotificationsCenterInner() {
                           {patientContact && (
                             <a
                               href={`tel:${patientContact.phone}`}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--accent)] transition-colors duration-150 hover:bg-[var(--accent)] hover:text-white"
+                              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--accent)] transition-colors duration-150 hover:bg-[var(--accent)] hover:text-white"
                             >
                               <Phone className="h-4 w-4" strokeWidth={1.75} />
                               <span>{bn ? 'কল' : 'Call'}</span>
@@ -526,7 +526,7 @@ function NotificationsCenterInner() {
                               type="button"
                               disabled={busyId === a.id}
                               onClick={() => void handleAcknowledge(a.id)}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                              className="inline-flex min-h-[48px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
                             >
                               {t(lang, 'ackBtn')}
                             </button>
@@ -538,7 +538,7 @@ function NotificationsCenterInner() {
                               setResolveTarget(a);
                               setResolveNote('');
                             }}
-                            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
+                            className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                           >
                             <Check className="h-4 w-4" strokeWidth={2} />
                             <span>{bn ? 'সমাধান' : 'Resolve'}</span>

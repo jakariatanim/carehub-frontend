@@ -234,7 +234,7 @@ function LoginFormContent() {
                   <input
                     id="identifier"
                     type="text"
-                    placeholder={bn ? '017XXXXXXXX অথবা email@example.com' : '017XXXXXXXX or email@example.com'}
+                    placeholder={bn ? '017XXXXXXXX বা ইমেইল' : '017XXXXXXXX or email'}
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}

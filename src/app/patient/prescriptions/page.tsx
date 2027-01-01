@@ -400,10 +400,10 @@ function PatientPrescriptionsInner() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <FileText className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)] shadow-sm">
+              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
                 {bn ? 'রোগী' : 'Patient'}
               </span>
             </div>
@@ -422,7 +422,7 @@ function PatientPrescriptionsInner() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/patient/today"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--navbar)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--navbar)]"
             >
               <ArrowLeft className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
               <span>{bn ? 'আজকের ওষুধ' : 'Today'}</span>
@@ -430,7 +430,7 @@ function PatientPrescriptionsInner() {
             <Button
               type="button"
               variant="secondary"
-              className="min-h-[44px] rounded-full px-5 shadow-sm"
+              className="min-h-[48px] rounded-full px-5"
               onClick={() => setWizardMode((prev) => (prev === 'direct' ? 'closed' : 'direct'))}
             >
               <Plus className="h-4 w-4" strokeWidth={1.75} />
@@ -439,7 +439,7 @@ function PatientPrescriptionsInner() {
             <Button
               type="button"
               variant="accent"
-              className="min-h-[44px] rounded-full px-5 shadow-sm"
+              className="min-h-[48px] rounded-full px-5"
               onClick={() =>
                 setWizardMode((prev) => (prev === 'prescription' ? 'closed' : 'prescription'))
               }
@@ -461,8 +461,8 @@ function PatientPrescriptionsInner() {
         {/* Summary jewel tiles */}
         {!loading && !error && (
           <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-md">
-            <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white shadow-sm">
-              <p className="text-xs font-medium text-white/80">
+            <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'সক্রিয় শিডিউল' : 'Active schedules'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -473,8 +473,8 @@ function PatientPrescriptionsInner() {
                 </span>
               </p>
             </div>
-            <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white shadow-sm">
-              <p className="text-xs font-medium text-white/80">
+            <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white">
+              <p className="text-sm font-medium text-white/80">
                 {bn ? 'সংরক্ষিত প্রেসক্রিপশন' : 'Prescriptions'}
               </p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -511,7 +511,7 @@ function PatientPrescriptionsInner() {
         <>
           <section className={softCard}>
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white shadow-sm">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
                 <Pill className="h-4 w-4" strokeWidth={1.75} />
               </span>
               <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
@@ -552,7 +552,7 @@ function PatientPrescriptionsInner() {
                               {name}
                             </h3>
                             <span
-                              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold ${
                                 isActive
                                   ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
                                   : 'bg-[var(--canvas)] text-[var(--muted)]'
@@ -568,7 +568,7 @@ function PatientPrescriptionsInner() {
                               </span>
                             </span>
                           </div>
-                          <p className="mt-0.5 text-xs font-medium text-[var(--muted)]">
+                          <p className="mt-0.5 text-sm font-medium text-[var(--muted)]">
                             {sch.brand
                               ? sch.brand.company
                               : bn
@@ -581,7 +581,7 @@ function PatientPrescriptionsInner() {
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[44px] rounded-full px-4 text-sm"
+                            className="min-h-[48px] rounded-full px-4 text-sm"
                             onClick={() => startEditSchedule(sch)}
                           >
                             <Pencil className="h-4 w-4" strokeWidth={1.75} />
@@ -590,7 +590,7 @@ function PatientPrescriptionsInner() {
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[44px] rounded-full px-4 text-sm"
+                            className="min-h-[48px] rounded-full px-4 text-sm"
                             onClick={() => {
                               setRestockTarget(sch);
                               setRestockAdd('30');
@@ -603,7 +603,7 @@ function PatientPrescriptionsInner() {
                             <Button
                               type="button"
                               variant="secondary"
-                              className="min-h-[44px] rounded-full px-4 text-sm"
+                              className="min-h-[48px] rounded-full px-4 text-sm"
                               onClick={() => {
                                 setSwitchTarget(sch);
                                 setSwitchQuery('');
@@ -620,7 +620,7 @@ function PatientPrescriptionsInner() {
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[44px] rounded-full px-4 text-sm"
+                            className="min-h-[48px] rounded-full px-4 text-sm"
                             disabled={busyId !== null}
                             onClick={() => void handleToggleStatus(sch)}
                           >
@@ -700,7 +700,7 @@ function PatientPrescriptionsInner() {
                             <Button
                               type="button"
                               variant="secondary"
-                              className="min-h-[44px] rounded-full px-4 text-sm"
+                              className="min-h-[48px] rounded-full px-4 text-sm"
                               onClick={() => setEditSchId(null)}
                             >
                               {bn ? 'বাতিল' : 'Cancel'}
@@ -708,7 +708,7 @@ function PatientPrescriptionsInner() {
                             <Button
                               type="button"
                               variant="accent"
-                              className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
+                              className="min-h-[48px] rounded-full px-4 text-sm"
                               disabled={busyId !== null}
                               onClick={() => void handleSaveSchedule(sch)}
                             >
@@ -728,7 +728,7 @@ function PatientPrescriptionsInner() {
 
           <section className={softCard}>
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white shadow-sm">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <FileText className="h-4 w-4" strokeWidth={1.75} />
               </span>
               <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
@@ -755,7 +755,7 @@ function PatientPrescriptionsInner() {
                       <h3 className="break-words text-base font-bold text-[var(--ink)]">
                         {rx.doctorName}
                       </h3>
-                      <p className="text-xs font-medium text-[var(--muted)] tabular-nums">
+                      <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
                         {rx.prescribedDate} ·{' '}
                         {bn
                           ? `যুক্ত ওষুধ: ${fmtNum(rx.scheduleCount, bn)}টি`
@@ -769,7 +769,7 @@ function PatientPrescriptionsInner() {
                       <Button
                         type="button"
                         variant="secondary"
-                        className="min-h-[44px] rounded-full px-4 text-sm"
+                        className="min-h-[48px] rounded-full px-4 text-sm"
                         onClick={() => setImageRx(rx)}
                       >
                         {bn ? 'ছবি দেখুন' : 'View Photo'}
@@ -861,7 +861,7 @@ function PatientPrescriptionsInner() {
                 }
               }}
               placeholder={bn ? 'নতুন ওষুধ খুঁজুন' : 'Search new medicine'}
-              className="min-h-[44px] flex-1 rounded-full border border-[var(--input-border)] bg-[var(--canvas)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+              className="min-h-[48px] flex-1 rounded-full border border-[var(--input-border)] bg-[var(--canvas)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--primary)]"
             />
             <Button
               type="button"
@@ -880,7 +880,7 @@ function PatientPrescriptionsInner() {
                   key={item.id}
                   type="button"
                   onClick={() => setSwitchBrand(item)}
-                  className={`min-h-[46px] w-full cursor-pointer rounded-2xl px-4 py-2.5 text-left transition-colors ${
+                  className={`min-h-[48px] w-full cursor-pointer rounded-2xl px-4 py-2.5 text-left transition-colors ${
                     switchBrand?.id === item.id
                       ? 'bg-[var(--tint-indigo)] ring-2 ring-[var(--primary)]'
                       : 'bg-[var(--canvas)] hover:bg-[var(--tint-indigo)]/60'
@@ -889,7 +889,7 @@ function PatientPrescriptionsInner() {
                   <p className="font-bold text-[var(--ink)]">
                     {item.name_en} / {item.name_bn}
                   </p>
-                  <p className="text-xs text-[var(--muted)]">{item.company}</p>
+                  <p className="text-sm text-[var(--muted)]">{item.company}</p>
                 </button>
               ))}
             </div>
@@ -905,7 +905,7 @@ function PatientPrescriptionsInner() {
             required
           />
 
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm font-medium text-[var(--ink)]">
+          <label className="flex min-h-[48px] cursor-pointer items-center gap-3 text-sm font-medium text-[var(--ink)]">
             <input
               type="checkbox"
               checked={switchConfirmed}
