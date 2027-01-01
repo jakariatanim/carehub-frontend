@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum, fmtUnit, friendlyZone } from '@/lib/patient-format';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 import { VitalsPanel } from '@/components/vitals';
 import { PrescriptionWizard } from '@/components/prescription';
@@ -103,30 +104,10 @@ interface GenericOption {
   name_bn: string;
 }
 
-const ZONE_LABELS: Record<string, { bn: string; en: string }> = {
-  'Asia/Dhaka': { bn: 'ঢাকা', en: 'Dhaka' },
-  'Asia/Kolkata': { bn: 'কলকাতা', en: 'Kolkata' },
-  'Asia/Kuala_Lumpur': { bn: 'কুয়ালালামপুর', en: 'Kuala Lumpur' },
-  'Asia/Riyadh': { bn: 'রিয়াদ', en: 'Riyadh' },
-  'Asia/Dubai': { bn: 'দুবাই', en: 'Dubai' },
-  'Europe/London': { bn: 'লন্ডন', en: 'London' },
-  'America/New_York': { bn: 'নিউ ইয়র্ক', en: 'New York' },
-  'America/Toronto': { bn: 'টরন্টো', en: 'Toronto' },
-  UTC: { bn: 'UTC', en: 'UTC' },
-};
-
-function friendlyZone(tz: string, bn: boolean): string {
-  const found = ZONE_LABELS[tz];
-  if (found) return bn ? found.bn : found.en;
-  return tz.split('/').pop()?.replace(/_/g, ' ') || tz;
-}
-
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
+function scheduleTypeLabel(type: string, bn: boolean): string {
+  if (type === 'prn') return bn ? 'দরকার হলে খাবেন' : 'As needed';
+  if (type === 'meal_relative') return bn ? 'খাবারের আগে/পরে' : 'Meal relative';
+  return bn ? 'নির্দিষ্ট সময়' : 'Fixed time';
 }
 
 function permissionLabel(permission: LinkItem['permission'], bn: boolean): string {
@@ -136,7 +117,7 @@ function permissionLabel(permission: LinkItem['permission'], bn: boolean): strin
 }
 
 function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
-  const { user, lang } = useApp();
+  const { user, lang, refreshUnreadCount } = useApp();
   const bn = lang === 'bn';
   const langRef = useRef(lang);
   langRef.current = lang;
@@ -146,7 +127,10 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
   const [summary, setSummary] = useState<TodaySummary | null>(null);
   const [patientCard, setPatientCard] = useState<PatientCardInfo | null>(null);
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
+  const [schedulesFailed, setSchedulesFailed] = useState(false);
   const [allergies, setAllergies] = useState<AllergyItem[]>([]);
+  const [allergiesFailed, setAllergiesFailed] = useState(false);
+  const [allergyBusy, setAllergyBusy] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -184,61 +168,77 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
   const userRole = user?.role ?? null;
   const userMustChangePw = Boolean(user?.mustChangePassword);
 
-  const loadAll = useCallback(async () => {
-    if (!userId || userRole !== 'CAREGIVER' || userMustChangePw) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const [linksRes, dosesRes, schedRes, allergyRes] = await Promise.all([
-        apiFetch<{ success: true; data: { links: LinkItem[] } }>('/api/v1/links'),
-        apiFetch<{
-          success: true;
-          data: {
-            doses: DoseItem[];
-            summary?: TodaySummary;
-            patientCard?: PatientCardInfo;
-          };
-        }>(`/api/v1/patients/${patientId}/doses/today`),
-        apiFetch<{ success: true; data: { schedules: ScheduleItem[] } }>(
-          `/api/v1/patients/${patientId}/schedules`,
-        ).catch(() => null),
-        apiFetch<{ success: true; data: { allergies: AllergyItem[] } }>(
-          `/api/v1/patients/${patientId}/allergies`,
-        ).catch(() => null),
-      ]);
-      const matched =
-        linksRes.data.links.find((l) => l.status === 'approved' && l.patient?.id === patientId) ??
-        null;
-      setLink(matched);
-      setDoses(dosesRes.data.doses ?? []);
-      setSummary(dosesRes.data.summary ?? null);
-      setPatientCard(dosesRes.data.patientCard ?? null);
-      if (schedRes) setSchedules(schedRes.data.schedules ?? []);
-      if (allergyRes) setAllergies(allergyRes.data.allergies ?? []);
-    } catch (err) {
-      const l = langRef.current;
-      setError(
-        err instanceof ApiError
-          ? l === 'bn'
-            ? err.messageBn
-            : err.messageEn
-          : t(l, 'errorGeneric'),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [patientId, userId, userRole, userMustChangePw]);
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!userId || userRole !== 'CAREGIVER' || userMustChangePw) {
+        if (!silent) setLoading(false);
+        return;
+      }
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const [linksRes, dosesRes, schedRes, allergyRes] = await Promise.all([
+          apiFetch<{ success: true; data: { links: LinkItem[] } }>('/api/v1/links'),
+          apiFetch<{
+            success: true;
+            data: {
+              doses: DoseItem[];
+              summary?: TodaySummary;
+              patientCard?: PatientCardInfo;
+            };
+          }>(`/api/v1/patients/${patientId}/doses/today`),
+          apiFetch<{ success: true; data: { schedules: ScheduleItem[] } }>(
+            `/api/v1/patients/${patientId}/schedules`,
+          ).catch(() => null),
+          apiFetch<{ success: true; data: { allergies: AllergyItem[] } }>(
+            `/api/v1/patients/${patientId}/allergies`,
+          ).catch(() => null),
+        ]);
+        const matched =
+          linksRes.data.links.find((l) => l.status === 'approved' && l.patient?.id === patientId) ??
+          null;
+        setLink(matched);
+        setDoses(dosesRes.data.doses ?? []);
+        setSummary(dosesRes.data.summary ?? null);
+        setPatientCard(dosesRes.data.patientCard ?? null);
+        if (schedRes) {
+          setSchedules(schedRes.data.schedules ?? []);
+          setSchedulesFailed(false);
+        } else {
+          setSchedulesFailed(true);
+        }
+        if (allergyRes) {
+          setAllergies(allergyRes.data.allergies ?? []);
+          setAllergiesFailed(false);
+        } else {
+          setAllergiesFailed(true);
+        }
+      } catch (err) {
+        if (silent) return;
+        const l = langRef.current;
+        setError(
+          err instanceof ApiError
+            ? l === 'bn'
+              ? err.messageBn
+              : err.messageEn
+            : t(l, 'errorGeneric'),
+        );
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [patientId, userId, userRole, userMustChangePw],
+  );
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(false);
   }, [loadAll]);
 
   useLiveEvents(Boolean(userId && userRole === 'CAREGIVER' && !userMustChangePw), (ev) => {
     if (ev.event === 'dose_updated' || ev.event === 'alerts_updated' || ev.event === 'poll_tick') {
-      void loadAll();
+      void loadAll(true);
     }
   });
 
@@ -262,7 +262,8 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
         }),
       });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
+      void loadAll(true);
+      void refreshUnreadCount();
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -312,7 +313,8 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
       });
       setRestockTarget(null);
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
+      void loadAll(true);
+      void refreshUnreadCount();
     } catch (err) {
       setToast({
         message:
@@ -358,7 +360,8 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
 
   async function handleAddAllergy(e: FormEvent) {
     e.preventDefault();
-    if (!selectedGeneric) return;
+    if (!selectedGeneric || allergyBusy) return;
+    setAllergyBusy(true);
     try {
       await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
         method: 'POST',
@@ -372,7 +375,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
       setAllergyOptions([]);
       setReactionNote('');
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
+      void loadAll(true);
     } catch (err) {
       setToast({
         message:
@@ -383,18 +386,24 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             : t(lang, 'errorGeneric'),
         tone: 'danger',
       });
+    } finally {
+      setAllergyBusy(false);
     }
   }
 
   async function handleDeleteAllergy(allergyId: string) {
+    if (allergyBusy) return;
+    setAllergyBusy(true);
     try {
       await apiFetch(`/api/v1/patients/${patientId}/allergies/${allergyId}`, {
         method: 'DELETE',
       });
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll();
+      void loadAll(true);
     } catch {
       setToast({ message: t(lang, 'errorGeneric'), tone: 'danger' });
+    } finally {
+      setAllergyBusy(false);
     }
   }
 
@@ -434,7 +443,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/caregiver/dashboard"
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] shadow-sm transition-colors duration-150 hover:bg-[var(--navbar)]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             <span>{t(lang, 'backToDashboard')}</span>
@@ -572,10 +581,10 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
           {showWizard && isPrimary && (
             <PrescriptionWizard
               patientId={patientId}
-              onSavedItem={() => void loadAll()}
+              onSavedItem={() => void loadAll(true)}
               onComplete={() => {
                 setShowWizard(false);
-                void loadAll();
+                void loadAll(true);
               }}
               onCancel={() => setShowWizard(false)}
             />
@@ -654,7 +663,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                           </div>
                           <p className="text-sm text-[var(--muted)] tabular-nums">
                             {d.schedule?.dosageQty !== undefined
-                              ? `${fmtNum(d.schedule.dosageQty, bn)} ${d.schedule.dosageUnit ?? ''} · `
+                              ? `${fmtNum(d.schedule.dosageQty, bn)} ${fmtUnit(d.schedule.dosageUnit ?? '', bn)} · `
                               : ''}
                             {new Date(d.scheduledAt).toLocaleTimeString(bn ? 'bn-BD' : 'en-US', {
                               hour: '2-digit',
@@ -684,9 +693,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                                     medicineName: d.schedule?.nameEn || name,
                                   })
                                 }
-                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                               >
-                                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                                <Check className="h-4 w-4" strokeWidth={2} />
                                 <span>{bn ? 'খেয়েছেন' : 'Mark Taken'}</span>
                               </button>
                               <button
@@ -696,7 +705,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                                   setSkipTarget(d);
                                   setSkipReason('');
                                 }}
-                                className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--canvas)] disabled:opacity-50"
+                                className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--canvas)] disabled:opacity-50"
                               >
                                 {bn ? 'বাদ দিন' : 'Skip'}
                               </button>
@@ -711,9 +720,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                                   medicineName: d.schedule?.nameEn || name,
                                 })
                               }
-                              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
                             >
-                              <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                              <Check className="h-4 w-4" strokeWidth={2} />
                               <span>{bn ? 'খেয়েছেন' : 'Mark Taken'}</span>
                             </button>
                           )}
@@ -722,9 +731,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                               type="button"
                               disabled={busyId === d.id}
                               onClick={() => void updateDose(d.id, 'undo')}
-                              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--canvas)] disabled:opacity-50"
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--canvas)] disabled:opacity-50"
                             >
-                              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
                               <span>{bn ? 'ফিরিয়ে আনুন' : 'Undo'}</span>
                             </button>
                           )}
@@ -754,7 +763,16 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 </h2>
               </div>
 
-              {schedules.length === 0 ? (
+              {schedulesFailed ? (
+                <div className="space-y-3 px-6 py-8 text-center">
+                  <p className="text-sm font-medium text-[var(--danger)]">
+                    {bn ? 'ওষুধের তালিকা লোড করা যায়নি।' : 'Could not load schedules.'}
+                  </p>
+                  <Button variant="secondary" onClick={() => void loadAll(true)}>
+                    {t(lang, 'retry')}
+                  </Button>
+                </div>
+              ) : schedules.length === 0 ? (
                 <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
                   {bn ? 'কোনো শিডিউল এখনো যোগ করা হয়নি।' : 'No schedules yet.'}
                 </p>
@@ -769,10 +787,24 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                         key={s.id}
                         className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
                       >
-                        <div className="min-w-0">
-                          <p className="font-bold text-[var(--ink)]">{sName}</p>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-[var(--ink)]">{sName}</p>
+                            {s.status !== 'active' && (
+                              <span className="rounded-full bg-[var(--canvas)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
+                                {s.status === 'stopped'
+                                  ? bn
+                                    ? 'বন্ধ'
+                                    : 'Stopped'
+                                  : bn
+                                    ? 'সম্পন্ন'
+                                    : 'Completed'}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-sm text-[var(--muted)] tabular-nums">
-                            {fmtNum(s.dosageQty, bn)} {s.dosageUnit} · {s.scheduleType}
+                            {fmtNum(s.dosageQty, bn)} {fmtUnit(s.dosageUnit, bn)} ·{' '}
+                            {scheduleTypeLabel(s.scheduleType, bn)}
                             {s.stockCount !== null
                               ? ` · ${bn ? 'স্টক:' : 'Stock:'} ${fmtNum(s.stockCount, bn)}`
                               : ''}
@@ -785,9 +817,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                               setRestockTarget(s);
                               setRestockAdd('30');
                             }}
-                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--tint-teal)] px-3.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
+                            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--tint-teal)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
                           >
-                            <PackagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
                             <span>{t(lang, 'restockBtn')}</span>
                           </button>
                         )}
@@ -817,15 +849,21 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                         type="text"
                         value={allergyQuery}
                         onChange={(e) => setAllergyQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSearchAllergyGeneric();
+                          }
+                        }}
                         placeholder={bn ? 'জেনেরিক খুঁজুন...' : 'Search generic...'}
-                        className="min-h-[42px] min-w-0 flex-1 rounded-full border border-[var(--input-border)] bg-[var(--navbar)] px-4 text-sm text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[var(--input-border)] bg-[var(--navbar)] px-4 text-sm text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
                       />
                       <button
                         type="button"
                         onClick={() => void handleSearchAllergyGeneric()}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 text-xs font-semibold text-white hover:opacity-90"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:opacity-90"
                       >
-                        <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        <Search className="h-4 w-4" strokeWidth={1.75} />
                         <span>{t(lang, 'searchButton')}</span>
                       </button>
                     </div>
@@ -837,7 +875,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                             key={g.generic_id}
                             type="button"
                             onClick={() => setSelectedGeneric(g)}
-                            className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            className={`min-h-[44px] cursor-pointer rounded-full px-3.5 text-sm font-semibold transition-colors ${
                               selectedGeneric?.generic_id === g.generic_id
                                 ? 'bg-[var(--primary)] text-white'
                                 : 'bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-rose)]'
@@ -860,8 +898,13 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                           value={reactionNote}
                           onChange={(e) => setReactionNote(e.target.value)}
                         />
-                        <Button type="submit" variant="accent" className="min-h-[40px] rounded-full px-4 text-xs">
-                          <Plus className="h-3.5 w-3.5" />
+                        <Button
+                          type="submit"
+                          variant="accent"
+                          disabled={allergyBusy}
+                          className="min-h-[44px] rounded-full px-4 text-sm"
+                        >
+                          <Plus className="h-4 w-4" />
                           <span>{bn ? 'যোগ করুন' : 'Add'}</span>
                         </Button>
                       </form>
@@ -869,7 +912,18 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                   </div>
                 )}
 
-                {allergies.length === 0 ? (
+                {allergiesFailed ? (
+                  <div className="space-y-3 py-4 text-center">
+                    <p className="text-sm font-medium text-[var(--danger)]">
+                      {bn
+                        ? 'অ্যালার্জির তথ্য লোড করা যায়নি। নিশ্চিত হতে আবার চেষ্টা করুন।'
+                        : 'Could not load allergy information. Please retry to verify.'}
+                    </p>
+                    <Button variant="secondary" onClick={() => void loadAll(true)}>
+                      {t(lang, 'retry')}
+                    </Button>
+                  </div>
+                ) : allergies.length === 0 ? (
                   <p className="py-4 text-center text-sm text-[var(--muted)]">
                     {bn ? 'কোনো অ্যালার্জি উল্লেখ নেই।' : 'No allergies recorded.'}
                   </p>
@@ -891,9 +945,10 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                         {isPrimary && (
                           <button
                             type="button"
+                            disabled={allergyBusy}
                             onClick={() => void handleDeleteAllergy(a.id)}
                             aria-label={t(lang, 'deleteBtn')}
-                            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--card)] text-[var(--danger)] shadow-sm hover:bg-[var(--danger)] hover:text-white"
+                            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--card)] text-[var(--danger)] shadow-sm hover:bg-[var(--danger)] hover:text-white disabled:opacity-50"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                           </button>
@@ -966,10 +1021,20 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
 
       <Modal
         open={Boolean(restockTarget)}
-        title={bn ? 'ওষুধ রিস্টক করুন' : 'Restock Medicine'}
+        title={bn ? 'নতুন কেনা ওষুধ যোগ করুন' : 'Restock Medicine'}
         onClose={() => setRestockTarget(null)}
       >
         <form onSubmit={handleRestockSubmit} className="space-y-4">
+          <p className="text-base text-[var(--ink)]">
+            {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
+            <strong>
+              {bn
+                ? restockTarget?.brand?.nameBn ||
+                  restockTarget?.brand?.nameEn ||
+                  restockTarget?.customName
+                : restockTarget?.brand?.nameEn || restockTarget?.customName}
+            </strong>
+          </p>
           <Input
             id="cg-restock-add"
             type="number"

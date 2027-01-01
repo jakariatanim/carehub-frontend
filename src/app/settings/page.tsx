@@ -6,7 +6,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Bell,
-  Contrast,
   Copy,
   LogOut,
   Plus,
@@ -77,16 +76,37 @@ const TIMEZONES = [
   'UTC',
 ];
 
+function roleLabel(role: SettingsData['role'] | undefined, bn: boolean): string {
+  if (!role) return '';
+  if (!bn) return role;
+  if (role === 'PATIENT') return 'রোগী';
+  if (role === 'CAREGIVER') return 'কেয়ারগিভার';
+  return 'অ্যাডমিন';
+}
+
+function permLabel(perm: LinkRow['permission'], bn: boolean): string {
+  if (!bn) return perm;
+  if (perm === 'PRIMARY') return 'প্রধান কেয়ারগিভার';
+  if (perm === 'ATTENDANT') return 'সহযোগী কেয়ারগিভার';
+  return 'পরিবারের দর্শক';
+}
+
+function linkStatusLabel(status: LinkRow['status'], bn: boolean): string {
+  if (!bn) return status;
+  if (status === 'pending') return 'অপেক্ষমাণ';
+  if (status === 'approved') return 'যুক্ত';
+  if (status === 'rejected') return 'বাতিল';
+  return 'বিচ্ছিন্ন';
+}
+
 function SettingsInner() {
   const router = useRouter();
   const {
     user,
     lang,
     largeText,
-    highContrast,
     setLang,
     toggleLarge,
-    toggleContrast,
     setSession,
     updateUser,
     clearSession,
@@ -140,6 +160,9 @@ function SettingsInner() {
   // Password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -253,6 +276,8 @@ function SettingsInner() {
   }
 
   async function handleGenerateInvite() {
+    if (actionBusy) return;
+    setActionBusy('invite');
     setToast(null);
     try {
       const res = await apiFetch<{ success: true; data: { code: string } }>(
@@ -278,6 +303,8 @@ function SettingsInner() {
               ? 'কোড তৈরি করা যায়নি।'
               : 'Failed to generate code.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
@@ -321,6 +348,8 @@ function SettingsInner() {
     linkId: string,
     payload: { status?: 'approved' | 'rejected'; permission?: 'PRIMARY' | 'ATTENDANT' | 'FAMILY_VIEWER' },
   ) {
+    if (actionBusy) return;
+    setActionBusy(`link-${linkId}`);
     try {
       await apiFetch(`/api/v1/links/${linkId}`, {
         method: 'PATCH',
@@ -343,10 +372,14 @@ function SettingsInner() {
               ? 'আপডেট করা যায়নি।'
               : 'Update failed.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
   async function handleRevokeLink(linkId: string) {
+    if (actionBusy) return;
+    setActionBusy(`revoke-${linkId}`);
     try {
       await apiFetch(`/api/v1/links/${linkId}`, { method: 'DELETE' });
       setToast({
@@ -366,6 +399,8 @@ function SettingsInner() {
               ? 'সংযোগ বাতিল করা যায়নি।'
               : 'Could not revoke link.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
@@ -433,7 +468,8 @@ function SettingsInner() {
   }
 
   async function handleDeleteAllergy(allergyId: string) {
-    if (!settings) return;
+    if (!settings || actionBusy) return;
+    setActionBusy(`allergy-${allergyId}`);
     try {
       await apiFetch(`/api/v1/patients/${settings.id}/allergies/${allergyId}`, {
         method: 'DELETE',
@@ -448,6 +484,8 @@ function SettingsInner() {
         tone: 'danger',
         message: bn ? 'অ্যালার্জি মুছা যায়নি।' : 'Could not remove allergy.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
@@ -523,7 +561,7 @@ function SettingsInner() {
             {bn ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle'}
           </h1>
           <p className="text-base text-[var(--muted)]">
-            {settings?.phone} • {settings?.role}
+            {settings?.phone} • {roleLabel(settings?.role, bn)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -563,23 +601,53 @@ function SettingsInner() {
           {bn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
         </h2>
         <form onSubmit={handleChangePassword} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Input
-            id="currentPassword"
-            type="password"
-            label={bn ? 'বর্তমান পাসওয়ার্ড / অস্থায়ী PIN' : 'Current Password / Temporary PIN'}
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
-          />
-          <Input
-            id="newPassword"
-            type="password"
-            label={bn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}
-            minLength={6}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="currentPassword" className="text-sm font-medium text-[var(--ink)]">
+              {bn ? 'বর্তমান পাসওয়ার্ড / অস্থায়ী PIN' : 'Current Password / Temporary PIN'}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="currentPassword"
+                type={showCurrentPw ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPw((v) => !v)}
+                aria-pressed={showCurrentPw}
+                className="inline-flex min-h-[48px] min-w-[76px] shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--canvas)] px-3 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]"
+              >
+                {showCurrentPw ? (bn ? 'লুকান' : 'Hide') : bn ? 'দেখুন' : 'Show'}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="newPassword" className="text-sm font-medium text-[var(--ink)]">
+              {bn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="newPassword"
+                type={showNewPw ? 'text' : 'password'}
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPw((v) => !v)}
+                aria-pressed={showNewPw}
+                className="inline-flex min-h-[48px] min-w-[76px] shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--canvas)] px-3 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]"
+              >
+                {showNewPw ? (bn ? 'লুকান' : 'Hide') : bn ? 'দেখুন' : 'Show'}
+              </button>
+            </div>
+          </div>
           <div>
             <Button type="submit" variant={mustReset ? 'accent' : 'secondary'}>
               {bn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
@@ -602,14 +670,6 @@ function SettingsInner() {
           </Button>
           <Button variant={largeText ? 'primary' : 'secondary'} onClick={toggleLarge}>
             {bn ? `বড় ফন্ট (A+): ${largeText ? 'চালু' : 'বন্ধ'}` : `Large Text (A+): ${largeText ? 'ON' : 'OFF'}`}
-          </Button>
-          <Button variant={highContrast ? 'primary' : 'secondary'} onClick={toggleContrast}>
-            <Contrast className="h-4 w-4" />
-            <span>
-              {bn
-                ? `হাই-কনট্রাস্ট: ${highContrast ? 'চালু' : 'বন্ধ'}`
-                : `High Contrast: ${highContrast ? 'ON' : 'OFF'}`}
-            </span>
           </Button>
         </div>
       </Card>
@@ -663,7 +723,7 @@ function SettingsInner() {
                 id="birthYear"
                 type="number"
                 min={1900}
-                max={2026}
+                max={new Date().getFullYear()}
                 label={bn ? 'জন্ম সাল (ঐচ্ছিক)' : 'Birth Year (optional)'}
                 placeholder="1965"
                 value={birthYear}
@@ -705,8 +765,8 @@ function SettingsInner() {
                     onChange={(e) => setAlarmSound(e.target.value)}
                     className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
                   >
-                    <option value="soft_chime">Soft Chime</option>
-                    <option value="classic_bell">Classic Bell</option>
+                    <option value="soft_chime">{bn ? 'মৃদু চাইম' : 'Soft Chime'}</option>
+                    <option value="classic_bell">{bn ? 'সাধারণ ঘণ্টা' : 'Classic Bell'}</option>
                     <option value="voice_bn_reminder">
                       {bn ? 'রিমাইন্ডার টোন' : 'Reminder Chime'}
                     </option>
@@ -805,6 +865,12 @@ function SettingsInner() {
                   type="text"
                   value={allergyQuery}
                   onChange={(e) => setAllergyQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSearchAllergyGeneric();
+                    }
+                  }}
                   placeholder={
                     bn
                       ? 'ওষুধ বা জেনেরিক খুঁজুন (যেমন: Napa, Amoxicillin)...'
@@ -829,7 +895,7 @@ function SettingsInner() {
                       key={g.generic_id}
                       type="button"
                       onClick={() => setSelectedGeneric(g)}
-                      className={`min-h-[40px] cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors ${
+                      className={`min-h-[44px] cursor-pointer rounded-lg border px-3 text-sm font-medium transition-colors ${
                         selectedGeneric?.generic_id === g.generic_id
                           ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--secondary)]'
                           : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
@@ -887,7 +953,11 @@ function SettingsInner() {
                           <p className="text-sm text-[var(--muted)]">{a.reactionNote}</p>
                         )}
                       </div>
-                      <Button variant="danger" onClick={() => void handleDeleteAllergy(a.id)}>
+                      <Button
+                        variant="danger"
+                        disabled={actionBusy !== null}
+                        onClick={() => void handleDeleteAllergy(a.id)}
+                      >
                         <Trash2 className="h-4 w-4" />
                         <span>{bn ? 'মুছুন' : 'Remove'}</span>
                       </Button>
@@ -911,7 +981,11 @@ function SettingsInner() {
                       : 'Share this 6-digit code with a family member (valid 24 hours).'}
                   </p>
                 </div>
-                <Button variant="accent" onClick={() => void handleGenerateInvite()}>
+                <Button
+                  variant="accent"
+                  disabled={actionBusy !== null}
+                  onClick={() => void handleGenerateInvite()}
+                >
                   {bn ? 'নতুন কোড তৈরি করুন' : 'Generate New Code'}
                 </Button>
               </div>
@@ -1005,7 +1079,7 @@ function SettingsInner() {
                         </p>
                         <p className="text-sm text-[var(--muted)]">
                           {settings?.role === 'PATIENT' ? link.caregiver.phone : link.patient.phone}{' '}
-                          • {link.permission} • {link.status}
+                          • {permLabel(link.permission, bn)} • {linkStatusLabel(link.status, bn)}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -1013,12 +1087,14 @@ function SettingsInner() {
                           <>
                             <Button
                               variant="primary"
+                              disabled={actionBusy !== null}
                               onClick={() => void handleLinkUpdate(link.id, { status: 'approved' })}
                             >
                               {bn ? 'অনুমোদন' : 'Approve'}
                             </Button>
                             <Button
                               variant="danger"
+                              disabled={actionBusy !== null}
                               onClick={() => void handleLinkUpdate(link.id, { status: 'rejected' })}
                             >
                               {bn ? 'বাতিল' : 'Reject'}
@@ -1028,6 +1104,7 @@ function SettingsInner() {
                         {settings?.role === 'PATIENT' && link.status === 'approved' && (
                           <select
                             aria-label="Caregiver permission"
+                            disabled={actionBusy !== null}
                             value={link.permission}
                             onChange={(e) =>
                               void handleLinkUpdate(link.id, {
@@ -1039,14 +1116,15 @@ function SettingsInner() {
                             }
                             className="min-h-[44px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
                           >
-                            <option value="PRIMARY">PRIMARY</option>
-                            <option value="ATTENDANT">ATTENDANT</option>
-                            <option value="FAMILY_VIEWER">FAMILY_VIEWER</option>
+                            <option value="PRIMARY">{permLabel('PRIMARY', bn)}</option>
+                            <option value="ATTENDANT">{permLabel('ATTENDANT', bn)}</option>
+                            <option value="FAMILY_VIEWER">{permLabel('FAMILY_VIEWER', bn)}</option>
                           </select>
                         )}
                         {link.status === 'approved' && (
                           <Button
                             variant="secondary"
+                            disabled={actionBusy !== null}
                             onClick={() => void handleRevokeLink(link.id)}
                           >
                             {bn ? 'সংযোগ বাতিল' : 'Revoke'}

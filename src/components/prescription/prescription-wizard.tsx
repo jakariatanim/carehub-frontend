@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { FileImage, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { API_URL, ApiError, apiFetch, getStoredToken } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum, fmtUnit } from '@/lib/patient-format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -38,7 +39,11 @@ export interface PrescriptionWizardProps {
 type ScheduleTypeValue = 'fixed_time' | 'meal_relative' | 'prn';
 
 function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
 }
 
 export function PrescriptionWizard({
@@ -63,9 +68,16 @@ export function PrescriptionWizard({
   const [prescribedDate, setPrescribedDate] = useState(todayIsoDate());
   const [notes, setNotes] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [compressedInfo, setCompressedInfo] = useState<string | null>(null);
   const [createdPrescriptionId, setCreatedPrescriptionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   // Step 2: Medicine & schedule
   const [query, setQuery] = useState('');
@@ -75,6 +87,7 @@ export function PrescriptionWizard({
   const [customName, setCustomName] = useState('');
   const [dosageQty, setDosageQty] = useState('1');
   const [dosageUnit, setDosageUnit] = useState('tablet');
+  const [pillColor, setPillColor] = useState('');
   const [scheduleType, setScheduleType] = useState<ScheduleTypeValue>('fixed_time');
   const [timeSlots, setTimeSlots] = useState<string[]>(['08:00', '20:00']);
   const [newSlot, setNewSlot] = useState('13:00');
@@ -85,6 +98,7 @@ export function PrescriptionWizard({
 
   async function handleFileSelect(file: File | null) {
     setImageFile(file);
+    setCompressedBlob(null);
     setCompressedInfo(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
@@ -92,17 +106,19 @@ export function PrescriptionWizard({
     try {
       const compressed = await compressImageTo300KB(file);
       const kb = Math.round(compressed.size / 1024);
+      setCompressedBlob(compressed);
       setPreviewUrl(URL.createObjectURL(compressed));
       setCompressedInfo(
         bn
-          ? `কমপ্রেস সম্পন্ন: ${kb} KB (${compressed.type.replace('image/', '').toUpperCase()})`
-          : `Compressed: ${kb} KB (${compressed.type.replace('image/', '').toUpperCase()})`,
+          ? `কমপ্রেস সম্পন্ন: ${fmtNum(kb, bn)} KB (${compressed.type.replace('image/', '').toUpperCase()})`
+          : `Compressed: ${fmtNum(kb, bn)} KB (${compressed.type.replace('image/', '').toUpperCase()})`,
       );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : bn ? 'ছবি কমপ্রেস করা যায়নি।' : 'Could not compress image.',
       );
       setImageFile(null);
+      setCompressedBlob(null);
     }
   }
 
@@ -111,26 +127,29 @@ export function PrescriptionWizard({
     setError(null);
     setBusy(true);
     try {
-      const payload: Record<string, unknown> = {
-        doctorName: doctorName.trim(),
-        prescribedDate,
-      };
-      if (patientId) payload.patientId = patientId;
-      if (diagnosis.trim()) payload.diagnosis = diagnosis.trim();
-      if (notes.trim()) payload.notes = notes.trim();
+      let rxId = createdPrescriptionId;
+      if (!rxId) {
+        const payload: Record<string, unknown> = {
+          doctorName: doctorName.trim(),
+          prescribedDate,
+        };
+        if (patientId) payload.patientId = patientId;
+        if (diagnosis.trim()) payload.diagnosis = diagnosis.trim();
+        if (notes.trim()) payload.notes = notes.trim();
 
-      const res = await apiFetch<{ success: true; data: { prescription: { id: string } } }>(
-        '/api/v1/prescriptions',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
-      const rxId = res.data.prescription.id;
-      setCreatedPrescriptionId(rxId);
+        const res = await apiFetch<{ success: true; data: { prescription: { id: string } } }>(
+          '/api/v1/prescriptions',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          },
+        );
+        rxId = res.data.prescription.id;
+        setCreatedPrescriptionId(rxId);
+      }
 
       if (imageFile) {
-        const compressed = await compressImageTo300KB(imageFile);
+        const compressed = compressedBlob ?? (await compressImageTo300KB(imageFile));
         const token = getStoredToken();
         const uploadRes = await fetch(`${API_URL}/api/v1/prescriptions/${rxId}/image`, {
           method: 'POST',
@@ -143,8 +162,8 @@ export function PrescriptionWizard({
         if (!uploadRes.ok) {
           throw new Error(
             bn
-              ? 'প্রেসক্রিপশন সেভ হয়েছে, কিন্তু ছবি আপলোড ব্যর্থ হয়েছে।'
-              : 'Prescription saved, but image upload failed.',
+              ? 'প্রেসক্রিপশন সেভ হয়েছে, কিন্তু ছবি আপলোড ব্যর্থ হয়েছে। আবার চাপলে শুধু ছবিই আপলোড হবে।'
+              : 'Prescription saved, but image upload failed. Retry to upload only the photo.',
           );
         }
       }
@@ -242,6 +261,7 @@ export function PrescriptionWizard({
         body.customName = customName.trim();
       }
       if (endDate) body.endDate = endDate;
+      if (pillColor.trim()) body.pillColor = pillColor.trim();
       if (stockCount.trim() !== '') body.stockCount = Number(stockCount);
       if (refillThresholdDays.trim() !== '') body.refillThresholdDays = Number(refillThresholdDays);
 
@@ -253,6 +273,7 @@ export function PrescriptionWizard({
       setAddedCount((c) => c + 1);
       setSelectedBrand(null);
       setCustomName('');
+      setPillColor('');
       setQuery('');
       setSearchResults([]);
       setStockCount('');
@@ -307,7 +328,9 @@ export function PrescriptionWizard({
           </h2>
           {addedCount > 0 && (
             <p className="text-sm font-medium text-[var(--safe)]">
-              {bn ? `এই সেশনে যুক্ত ওষুধ: ${addedCount}টি` : `Medicines added: ${addedCount}`}
+              {bn
+                ? `এই সেশনে যুক্ত ওষুধ: ${fmtNum(addedCount, bn)}টি`
+                : `Medicines added: ${fmtNum(addedCount, bn)}`}
             </p>
           )}
         </div>
@@ -430,6 +453,12 @@ export function PrescriptionWizard({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSearch();
+                    }
+                  }}
                   placeholder={bn ? 'যেমন: Napa, Amlodipine, Seclo...' : 'e.g. Napa, Amlodipine, Seclo...'}
                   className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
                 />
@@ -466,8 +495,9 @@ export function PrescriptionWizard({
                         <p className="text-base font-bold text-[var(--ink)]">
                           {item.name_en} / {item.name_bn}
                         </p>
-                        <p className="text-sm text-[var(--muted)]">
-                          {item.company} • ৳{item.unit_price} / {item.price_unit}
+                        <p className="text-sm text-[var(--muted)] tabular-nums">
+                          {item.company} · ৳{fmtNum(item.unit_price, bn)} /{' '}
+                          {fmtUnit(item.price_unit, bn)}
                         </p>
                       </button>
                     );
@@ -498,13 +528,13 @@ export function PrescriptionWizard({
               />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Input
                 id="dosage-qty"
                 label={bn ? 'প্রতিবারে পরিমাণ *' : 'Dosage qty *'}
                 type="number"
-                step="0.5"
-                min="0.5"
+                step="any"
+                min="0.25"
                 value={dosageQty}
                 onChange={(e) => setDosageQty(e.target.value)}
                 required
@@ -515,6 +545,13 @@ export function PrescriptionWizard({
                 value={dosageUnit}
                 onChange={(e) => setDosageUnit(e.target.value)}
                 required
+              />
+              <Input
+                id="pill-color"
+                label={bn ? 'পিলের রঙ ও আকৃতি (ঐচ্ছিক)' : 'Pill color/shape (optional)'}
+                placeholder={bn ? 'যেমন: সাদা গোল' : 'e.g. White round'}
+                value={pillColor}
+                onChange={(e) => setPillColor(e.target.value)}
               />
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="schedule-type" className="text-sm font-medium text-[var(--ink)]">

@@ -11,6 +11,7 @@ import {
   FileText,
   PackagePlus,
   PauseCircle,
+  Pencil,
   Pill,
   PlayCircle,
   Plus,
@@ -30,6 +31,8 @@ import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toast } from '@/components/ui/toast';
 import { PrescriptionWizard, type MedicineSearchItem } from '@/components/prescription';
+import { PillVisual } from '@/components/patient/pill-visual';
+import { fmtNum, fmtUnit, formatClock24ToLabel } from '@/lib/patient-format';
 
 interface PrescriptionItem {
   id: string;
@@ -51,6 +54,7 @@ interface ScheduleItem {
   dosageUnit: string;
   scheduleType: 'fixed_time' | 'meal_relative' | 'prn';
   timeSlots: Array<{ key: string; time: string; label?: string }>;
+  pillColor?: string | null;
   startDate: string;
   endDate: string | null;
   version: number;
@@ -67,14 +71,6 @@ interface ScheduleItem {
     priceUnit: string;
     lastVerifiedAt: string | null;
   } | null;
-}
-
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
 }
 
 function PatientPrescriptionsInner() {
@@ -96,6 +92,12 @@ function PatientPrescriptionsInner() {
   );
   const [wizardMode, setWizardMode] = useState<'closed' | 'prescription' | 'direct'>('closed');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Inline schedule edit state
+  const [editSchId, setEditSchId] = useState<string | null>(null);
+  const [editQty, setEditQty] = useState('1');
+  const [editTimes, setEditTimes] = useState('');
+  const [editPillColor, setEditPillColor] = useState('');
 
   // Restock modal state
   const [restockTarget, setRestockTarget] = useState<ScheduleItem | null>(null);
@@ -209,6 +211,89 @@ function PatientPrescriptionsInner() {
             : bn
               ? 'শিডিউল পরিবর্তন করা যায়নি।'
               : 'Failed to update schedule.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function startEditSchedule(sch: ScheduleItem) {
+    if (editSchId === sch.id) {
+      setEditSchId(null);
+      return;
+    }
+    setEditSchId(sch.id);
+    setEditQty(String(sch.dosageQty));
+    setEditTimes(sch.timeSlots.map((s) => s.time).join(', '));
+    setEditPillColor(sch.pillColor ?? '');
+  }
+
+  async function handleSaveSchedule(sch: ScheduleItem) {
+    if (busyId) return;
+    const qty = Number(editQty);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'সঠিক ওষুধের পরিমাণ দিন।' : 'Enter a valid dosage quantity.',
+      });
+      return;
+    }
+    const payload: Record<string, unknown> = {
+      version: sch.version,
+      dosageQty: qty,
+      pillColor: editPillColor.trim() || null,
+    };
+    if (sch.scheduleType !== 'prn') {
+      const parsedTimes = editTimes
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => {
+          const m = s.match(/^(\d{1,2}):(\d{2})$/);
+          if (!m) return false;
+          const h = Number(m[1]);
+          const min = Number(m[2]);
+          return h >= 0 && h <= 23 && min >= 0 && min <= 59;
+        })
+        .map((tm) => {
+          const [hh, mm] = tm.split(':');
+          const norm = `${hh.padStart(2, '0')}:${mm}`;
+          return { key: norm, time: norm };
+        });
+      if (parsedTimes.length === 0) {
+        setToast({
+          tone: 'danger',
+          message: bn
+            ? 'সঠিক সময় দিন (যেমন: 08:00, 21:00)।'
+            : 'Enter valid times like 08:00, 21:00.',
+        });
+        return;
+      }
+      payload.timeSlots = parsedTimes;
+    }
+
+    setBusyId(sch.id);
+    try {
+      await apiFetch(`/api/v1/schedules/${sch.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setEditSchId(null);
+      setToast({
+        tone: 'safe',
+        message: bn ? 'ওষুধের সময়সূচি আপডেট হয়েছে।' : 'Schedule updated.',
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'শিডিউল আপডেট করা যায়নি।'
+              : 'Could not update schedule.',
       });
     } finally {
       setBusyId(null);
@@ -496,20 +581,29 @@ function PatientPrescriptionsInner() {
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[38px] rounded-full px-4 text-xs"
+                            className="min-h-[44px] rounded-full px-4 text-sm"
+                            onClick={() => startEditSchedule(sch)}
+                          >
+                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                            <span>{editSchId === sch.id ? (bn ? 'বাতিল' : 'Cancel') : bn ? 'এডিট' : 'Edit'}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-[44px] rounded-full px-4 text-sm"
                             onClick={() => {
                               setRestockTarget(sch);
                               setRestockAdd('30');
                             }}
                           >
-                            <PackagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>{bn ? 'রিস্টক' : 'Restock'}</span>
+                            <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
+                            <span>{bn ? 'নতুন কিনেছি' : 'Restock'}</span>
                           </Button>
                           {isActive && sch.brand && (
                             <Button
                               type="button"
                               variant="secondary"
-                              className="min-h-[38px] rounded-full px-4 text-xs"
+                              className="min-h-[44px] rounded-full px-4 text-sm"
                               onClick={() => {
                                 setSwitchTarget(sch);
                                 setSwitchQuery('');
@@ -519,25 +613,25 @@ function PatientPrescriptionsInner() {
                                 setSwitchConfirmed(false);
                               }}
                             >
-                              <ArrowLeftRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <ArrowLeftRight className="h-4 w-4" strokeWidth={1.75} />
                               <span>{bn ? 'ব্র্যান্ড বদলান' : 'Switch Brand'}</span>
                             </Button>
                           )}
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[38px] rounded-full px-4 text-xs"
+                            className="min-h-[44px] rounded-full px-4 text-sm"
                             disabled={busyId !== null}
                             onClick={() => void handleToggleStatus(sch)}
                           >
                             {isActive ? (
                               <>
-                                <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <PauseCircle className="h-4 w-4" strokeWidth={1.75} />
                                 <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
                               </>
                             ) : (
                               <>
-                                <PlayCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <PlayCircle className="h-4 w-4" strokeWidth={1.75} />
                                 <span>{bn ? 'চালু করুন' : 'Reactivate'}</span>
                               </>
                             )}
@@ -545,33 +639,84 @@ function PatientPrescriptionsInner() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--muted)] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--muted)] tabular-nums">
                         <span>
                           {bn ? 'পরিমাণ:' : 'Dosage:'}{' '}
                           <strong className="text-[var(--ink)]">
-                            {fmtNum(sch.dosageQty, bn)} {sch.dosageUnit}
+                            {fmtNum(sch.dosageQty, bn)} {fmtUnit(sch.dosageUnit, bn)}
                           </strong>
                         </span>
                         {sch.stockCount !== null && (
                           <span>
-                            {bn ? 'স্টক:' : 'Stock:'}{' '}
+                            {bn ? 'বাকি আছে:' : 'Stock:'}{' '}
                             <strong className="text-[var(--ink)]">
                               {fmtNum(sch.stockCount, bn)}
                             </strong>
+                            {bn ? 'টি' : ''}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1.5">
                           <Clock className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
                           {sch.scheduleType === 'prn' ? (
-                            <span>{bn ? 'প্রয়োজন হলে (PRN)' : 'As needed (PRN)'}</span>
+                            <span>{bn ? 'দরকার হলে খাবেন' : 'As needed'}</span>
                           ) : (
                             <span>
                               {bn ? 'সময়:' : 'Times:'}{' '}
-                              {sch.timeSlots.map((slot) => slot.time).join(', ')}
+                              {sch.timeSlots
+                                .map((slot) => formatClock24ToLabel(slot.time, bn))
+                                .join(', ')}
                             </span>
                           )}
                         </span>
+                        <PillVisual colorLabel={sch.pillColor} />
                       </div>
+
+                      {editSchId === sch.id && (
+                        <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[var(--tint-indigo)]/55 p-4 sm:grid-cols-3 sm:items-end">
+                          <Input
+                            id={`edit-qty-${sch.id}`}
+                            type="number"
+                            step="any"
+                            min="0.25"
+                            label={bn ? 'পরিমাণ' : 'Dosage qty'}
+                            value={editQty}
+                            onChange={(e) => setEditQty(e.target.value)}
+                          />
+                          {sch.scheduleType !== 'prn' && (
+                            <Input
+                              id={`edit-times-${sch.id}`}
+                              label={bn ? 'সময় (যেমন: 08:00, 21:00)' : 'Times (HH:MM, comma)'}
+                              value={editTimes}
+                              onChange={(e) => setEditTimes(e.target.value)}
+                            />
+                          )}
+                          <Input
+                            id={`edit-color-${sch.id}`}
+                            label={bn ? 'পিলের রঙ ও আকৃতি' : 'Pill color/shape'}
+                            value={editPillColor}
+                            onChange={(e) => setEditPillColor(e.target.value)}
+                          />
+                          <div className="flex justify-end gap-2 sm:col-span-3">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="min-h-[44px] rounded-full px-4 text-sm"
+                              onClick={() => setEditSchId(null)}
+                            >
+                              {bn ? 'বাতিল' : 'Cancel'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="accent"
+                              className="min-h-[44px] rounded-full px-4 text-sm shadow-sm"
+                              disabled={busyId !== null}
+                              onClick={() => void handleSaveSchedule(sch)}
+                            >
+                              {bn ? 'সংরক্ষণ করুন' : 'Save'}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -624,7 +769,7 @@ function PatientPrescriptionsInner() {
                       <Button
                         type="button"
                         variant="secondary"
-                        className="min-h-[38px] rounded-full px-4 text-xs"
+                        className="min-h-[44px] rounded-full px-4 text-sm"
                         onClick={() => setImageRx(rx)}
                       >
                         {bn ? 'ছবি দেখুন' : 'View Photo'}
@@ -643,13 +788,19 @@ function PatientPrescriptionsInner() {
       {/* Restock Modal */}
       <Modal
         open={!!restockTarget}
-        title={bn ? 'স্টক যোগ করুন (Restock)' : 'Restock Medicine'}
+        title={bn ? 'নতুন কেনা ওষুধ যোগ করুন' : 'Restock Medicine'}
         onClose={() => setRestockTarget(null)}
       >
         <form onSubmit={handleRestockSubmit} className="space-y-4">
           <p className="text-base text-[var(--ink)]">
             {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
-            <strong>{restockTarget?.brand?.nameEn || restockTarget?.customName}</strong>
+            <strong>
+              {bn
+                ? restockTarget?.brand?.nameBn ||
+                  restockTarget?.brand?.nameEn ||
+                  restockTarget?.customName
+                : restockTarget?.brand?.nameEn || restockTarget?.customName}
+            </strong>
           </p>
           <Input
             id="restock-add"
@@ -703,6 +854,12 @@ function PatientPrescriptionsInner() {
               type="text"
               value={switchQuery}
               onChange={(e) => setSwitchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSwitchSearch();
+                }
+              }}
               placeholder={bn ? 'নতুন ওষুধ খুঁজুন' : 'Search new medicine'}
               className="min-h-[44px] flex-1 rounded-full border border-[var(--input-border)] bg-[var(--canvas)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--primary)]"
             />

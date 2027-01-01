@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Bell,
@@ -8,6 +9,7 @@ import {
   CheckCheck,
   Info,
   Phone,
+  Pill,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -98,12 +100,12 @@ function NotificationsCenterInner() {
   const userRole = user?.role ?? null;
   const userMustChangePw = Boolean(user?.mustChangePassword);
 
-  const loadAlerts = useCallback(async () => {
+  const loadAlerts = useCallback(async (silent = false) => {
     if (!userId || userMustChangePw) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<{
@@ -114,15 +116,16 @@ function NotificationsCenterInner() {
       setUnreadCount(res.data.unread_count);
     } catch (err) {
       const l = langRef.current;
-      setError(
+      const msg =
         err instanceof ApiError
           ? l === 'bn'
             ? err.messageBn
             : err.messageEn
-          : t(l, 'errorGeneric'),
-      );
+          : t(l, 'errorGeneric');
+      if (silent) setToast({ message: msg, tone: 'danger' });
+      else setError(msg);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [userId, userMustChangePw]);
 
@@ -153,7 +156,7 @@ function NotificationsCenterInner() {
       ev.event === 'dose_updated' ||
       ev.event === 'poll_tick'
     ) {
-      void loadAlerts();
+      void loadAlerts(true);
       void refreshUnreadCount();
     }
   });
@@ -288,14 +291,28 @@ function NotificationsCenterInner() {
                 },
                 {
                   key: 'RED' as const,
-                  label: bn ? 'জরুরি (মিসড ডোজ)' : 'Critical',
+                  label:
+                    userRole === 'PATIENT'
+                      ? bn
+                        ? 'জরুরি'
+                        : 'Urgent'
+                      : bn
+                        ? 'জরুরি (মিসড ডোজ)'
+                        : 'Critical',
                   count: redCount,
                   bg: 'bg-[var(--jewel-rose)]',
                   Icon: AlertTriangle,
                 },
                 {
                   key: 'YELLOW' as const,
-                  label: bn ? 'সতর্কতা (রিফিল)' : 'Warnings',
+                  label:
+                    userRole === 'PATIENT'
+                      ? bn
+                        ? 'রিমাইন্ডার ও সতর্কতা'
+                        : 'Reminders & warnings'
+                      : bn
+                        ? 'সতর্কতা (রিফিল)'
+                        : 'Warnings',
                   count: yellowCount,
                   bg: 'bg-[var(--jewel-amber)]',
                   Icon: Bell,
@@ -375,7 +392,7 @@ function NotificationsCenterInner() {
                 value={patientFilter}
                 onChange={(e) => setPatientFilter(e.target.value)}
                 aria-label={bn ? 'রোগী অনুযায়ী ফিল্টার' : 'Filter by patient'}
-                className="min-h-[38px] rounded-full border border-[var(--border)] bg-[var(--navbar)] px-4 text-sm font-medium text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                className="min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--navbar)] px-4 text-sm font-medium text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
                 <option value="all">{bn ? 'সব রোগী' : 'All patients'}</option>
                 {patientOptions.map(([id, info]) => (
@@ -447,7 +464,7 @@ function NotificationsCenterInner() {
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                           <h2 className="text-[16px] font-bold text-[var(--ink)]">
-                            {bn ? a.title_bn : a.title_en}
+                            {(bn ? a.title_bn : a.title_en).replace(/\s*\(L[12]\)/gi, '')}
                           </h2>
                           <span className={`text-xs font-semibold ${statusColor}`}>
                             {statusText}
@@ -471,41 +488,63 @@ function NotificationsCenterInner() {
                       </div>
                     </div>
 
-                    {!isResolved && (
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 lg:pl-4">
-                        {patientContact && (
-                          <a
-                            href={`tel:${patientContact.phone}`}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3.5 text-xs font-semibold text-[var(--accent)] transition-colors duration-150 hover:bg-[var(--accent)] hover:text-white"
+                    {!isResolved &&
+                      (userRole === 'PATIENT' ? (
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 lg:pl-4">
+                          {!a.acknowledged_at && (
+                            <button
+                              type="button"
+                              disabled={busyId === a.id}
+                              onClick={() => void handleAcknowledge(a.id)}
+                              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                            >
+                              <Check className="h-4 w-4" strokeWidth={2} />
+                              <span>{bn ? 'ঠিক আছে' : 'Got it'}</span>
+                            </button>
+                          )}
+                          <Link
+                            href="/patient/today"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                           >
-                            <Phone className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>{bn ? 'কল' : 'Call'}</span>
-                          </a>
-                        )}
-                        {!a.acknowledged_at && (
+                            <Pill className="h-4 w-4" strokeWidth={1.75} />
+                            <span>{bn ? 'আজকের ওষুধে যান' : "Go to Today's Doses"}</span>
+                          </Link>
+                        </div>
+                      ) : (
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 lg:pl-4">
+                          {patientContact && (
+                            <a
+                              href={`tel:${patientContact.phone}`}
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--accent)] transition-colors duration-150 hover:bg-[var(--accent)] hover:text-white"
+                            >
+                              <Phone className="h-4 w-4" strokeWidth={1.75} />
+                              <span>{bn ? 'কল' : 'Call'}</span>
+                            </a>
+                          )}
+                          {!a.acknowledged_at && (
+                            <button
+                              type="button"
+                              disabled={busyId === a.id}
+                              onClick={() => void handleAcknowledge(a.id)}
+                              className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                            >
+                              {t(lang, 'ackBtn')}
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={busyId === a.id}
-                            onClick={() => void handleAcknowledge(a.id)}
-                            className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full bg-[var(--navbar)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                            onClick={() => {
+                              setResolveTarget(a);
+                              setResolveNote('');
+                            }}
+                            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
                           >
-                            {t(lang, 'ackBtn')}
+                            <Check className="h-4 w-4" strokeWidth={2} />
+                            <span>{bn ? 'সমাধান' : 'Resolve'}</span>
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busyId === a.id}
-                          onClick={() => {
-                            setResolveTarget(a);
-                            setResolveNote('');
-                          }}
-                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-white shadow-sm transition-opacity duration-150 hover:opacity-90 disabled:opacity-50"
-                        >
-                          <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                          <span>{bn ? 'সমাধান' : 'Resolve'}</span>
-                        </button>
-                      </div>
-                    )}
+                        </div>
+                      ))}
                   </article>
                 );
               })}

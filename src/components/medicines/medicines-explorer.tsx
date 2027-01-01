@@ -395,7 +395,7 @@ function MedicinesExplorerInner() {
                           type="button"
                           aria-expanded={isSelected}
                           onClick={() => handleToggleAlternatives(brand.id)}
-                          className={`inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors duration-150 lg:w-auto ${
+                          className={`inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-150 lg:w-auto ${
                             isSelected
                               ? 'bg-[var(--primary)] text-white shadow-sm'
                               : 'bg-[var(--tint-emerald)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'

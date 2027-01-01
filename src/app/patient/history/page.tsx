@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VitalsPanel } from '@/components/vitals';
+import { fmtNum, fmtUnit } from '@/lib/patient-format';
 
 interface HistoryDose {
   id: string;
@@ -47,14 +48,6 @@ interface HistoryResponse {
   };
 }
 
-function fmtNum(val: number, bn: boolean): string {
-  try {
-    return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US').format(val);
-  } catch {
-    return String(val);
-  }
-}
-
 function PatientHistoryInner() {
   const { user, lang } = useApp();
   const bn = lang === 'bn';
@@ -67,6 +60,7 @@ function PatientHistoryInner() {
 
   const [activeTab, setActiveTab] = useState<'history' | 'vitals'>('history');
   const [range, setRange] = useState<'7d' | '30d'>('7d');
+  const [visibleLimit, setVisibleLimit] = useState(25);
   const [history, setHistory] = useState<HistoryResponse['data'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +174,7 @@ function PatientHistoryInner() {
             </div>
             <div className="space-y-1">
               <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
-                {bn ? 'হিস্ট্রি ও Vitals' : 'History & Vitals'}
+                {bn ? 'হিস্ট্রি ও প্রেশার-সুগার' : 'History & Vitals'}
               </h1>
               <p className="max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
                 {bn
@@ -237,7 +231,7 @@ function PatientHistoryInner() {
           >
             <span className="inline-flex items-center gap-2">
               <Activity className="h-4 w-4" strokeWidth={1.75} />
-              <span>{bn ? 'Vitals ট্র্যাকার' : 'Vitals Tracker'}</span>
+              <span>{bn ? 'প্রেশার ও সুগার' : 'Vitals Tracker'}</span>
             </span>
           </button>
         </div>
@@ -256,8 +250,11 @@ function PatientHistoryInner() {
                 <button
                   key={r}
                   type="button"
-                  onClick={() => setRange(r)}
-                  className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors ${
+                  onClick={() => {
+                    setRange(r);
+                    setVisibleLimit(25);
+                  }}
+                  className={`min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
                     range === r
                       ? 'bg-[var(--jewel-indigo)] text-white shadow-sm'
                       : 'bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
@@ -318,26 +315,41 @@ function PatientHistoryInner() {
                   />
                 </div>
               ) : (
-                <div className="divide-y divide-[var(--border)]">
-                  {history.doses.slice(0, 50).map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-[var(--navbar)]"
-                    >
-                      <div className="min-w-0">
-                        <p className="break-words text-base font-bold text-[var(--ink)]">
-                          {bn ? d.schedule.nameBn || d.schedule.nameEn : d.schedule.nameEn}
-                        </p>
-                        <p className="text-xs font-medium text-[var(--muted)] tabular-nums">
-                          {d.localScheduledDate} · {fmtNum(d.schedule.dosageQty, bn)}{' '}
-                          {d.schedule.dosageUnit}
-                          {d.skipReason ? ` · ${bn ? 'কারণ:' : 'Reason:'} ${d.skipReason}` : ''}
-                        </p>
+                <>
+                  <div className="divide-y divide-[var(--border)]">
+                    {history.doses.slice(0, visibleLimit).map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-[var(--navbar)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="break-words text-base font-bold text-[var(--ink)]">
+                            {bn ? d.schedule.nameBn || d.schedule.nameEn : d.schedule.nameEn}
+                          </p>
+                          <p className="text-xs font-medium text-[var(--muted)] tabular-nums">
+                            {d.localScheduledDate} · {fmtNum(d.schedule.dosageQty, bn)}{' '}
+                            {fmtUnit(d.schedule.dosageUnit, bn)}
+                            {d.skipReason ? ` · ${bn ? 'কারণ:' : 'Reason:'} ${d.skipReason}` : ''}
+                          </p>
+                        </div>
+                        {statusTag(d.status)}
                       </div>
-                      {statusTag(d.status)}
+                    ))}
+                  </div>
+                  {history.doses.length > visibleLimit && (
+                    <div className="border-t border-[var(--border)] px-6 py-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleLimit((prev) => prev + 25)}
+                        className="cursor-pointer rounded-full bg-[var(--tint-indigo)] px-5 py-2 text-sm font-semibold text-[var(--primary)] hover:opacity-85"
+                      >
+                        {bn
+                          ? `আরও দেখুন (${fmtNum(history.doses.length - visibleLimit, bn)}টি বাকি)`
+                          : `Show more (${fmtNum(history.doses.length - visibleLimit, bn)} left)`}
+                      </button>
                     </div>
-                  ))}
-                </div>
+                  )}
+                </>
               )}
             </>
           ) : null}
