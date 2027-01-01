@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Check, Eye, EyeOff, HelpCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, HelpCircle, MailCheck } from 'lucide-react';
 import { Toast } from '@/components/ui/toast';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp, type AuthUser } from '@/lib/app-context';
@@ -22,6 +22,14 @@ function safeNextPath(raw: string | null): string | null {
   return raw;
 }
 
+interface SimpleMessageResponse {
+  success: true;
+  data: {
+    messageBn: string;
+    messageEn: string;
+  };
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -32,9 +40,14 @@ function LoginFormContent() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const [mode, setMode] = useState<'login' | 'forgot-email' | 'forgot-otp'>('login');
+  const [resetEmail, setResetEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (authReady && user) {
@@ -47,6 +60,7 @@ function LoginFormContent() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     if (!identifier.trim() || !password) {
       setErrorMsg(
@@ -86,77 +100,129 @@ function LoginFormContent() {
     }
   }
 
-  const trustLines = bn
-    ? [
-        'বিজ্ঞাপনমুক্ত ও শতভাগ ফ্রি',
-        'স্বাস্থ্যতথ্য অ্যাডমিনের কাছেও তালাবদ্ধ',
-        'রোগী ও কেয়ারগিভার — দুজনের জন্যই সহজ',
-      ]
-    : [
-        'Ad-free and 100% free to use',
-        'Health records locked even from admins',
-        'Simple for both patients and caregivers',
-      ];
+  async function handleSendOtp(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!resetEmail.trim()) {
+      setErrorMsg(bn ? 'আপনার নিবন্ধিত ইমেইল দিন।' : 'Please enter your registered email.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<SimpleMessageResponse>('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      });
+      setSuccessMsg(bn ? res.data.messageBn : res.data.messageEn);
+      setMode('forgot-otp');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(bn ? err.messageBn : err.messageEn);
+      } else {
+        setErrorMsg(
+          bn
+            ? 'OTP পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'
+            : 'Unable to send OTP. Check your connection and try again.',
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setErrorMsg(bn ? '৬-সংখ্যার সঠিক OTP কোড দিন।' : 'Please enter the 6-digit OTP code.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setErrorMsg(
+        bn
+          ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'New password must be at least 6 characters.',
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<SimpleMessageResponse>('/api/v1/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: resetEmail.trim(),
+          otp: otp.trim(),
+          newPassword,
+        }),
+      });
+      setIdentifier(resetEmail.trim());
+      setPassword('');
+      setOtp('');
+      setNewPassword('');
+      setSuccessMsg(bn ? res.data.messageBn : res.data.messageEn);
+      setMode('login');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(bn ? err.messageBn : err.messageEn);
+      } else {
+        setErrorMsg(
+          bn
+            ? 'পাসওয়ার্ড পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'
+            : 'Unable to reset password. Please try again.',
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="mx-auto w-full max-w-5xl py-2 sm:py-6">
-      <div className="overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[var(--card)] shadow-[0_20px_50px_-24px_rgba(11,18,32,0.18)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Left Brand Panel (Desktop) — Calm Emerald echoing Closing CTA */}
-          <aside className="relative hidden flex-col justify-center gap-8 overflow-hidden bg-[var(--accent)] p-8 text-white lg:col-span-5 lg:flex lg:p-10">
-            <div
-              aria-hidden="true"
-              className="ch-ambient-drift pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full blur-3xl"
-              style={{ background: 'color-mix(in srgb, white 18%, transparent)' }}
-            />
-            <div className="relative z-10 space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{bn ? 'CareHub · নিরাপদ প্রবেশ' : 'CareHub · Secure Sign In'}</span>
-              </span>
-              <h2 className="ch-font-display text-2xl font-bold leading-snug text-white xl:text-[1.75rem]">
-                {bn
-                  ? 'পরিবারের প্রতিদিনের ওষুধ, এক জায়গায়'
-                  : 'Your family’s daily medicines, together'}
-              </h2>
-              <p className="text-sm leading-relaxed text-white/90">
-                {bn
-                  ? 'সময়মতো ডোজ ট্র্যাক করুন, ইন্টারঅ্যাকশন সতর্কতা জানুন ও দূর থেকেও বাবা-মায়ের যত্নে পাশে থাকুন।'
-                  : 'Track doses on time, spot interaction risks early, and stay close to your parents’ care from afar.'}
-              </p>
-            </div>
-
-            <ul className="relative z-10 space-y-3 border-t border-white/20 pt-6 text-sm font-medium text-white/95">
-              {trustLines.map((line) => (
-                <li key={line} className="flex items-start gap-2.5 leading-[1.45]">
-                  <Check
-                    className="mt-[3px] h-4 w-4 shrink-0 stroke-[2.75] text-white"
-                    aria-hidden="true"
-                  />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-
-          {/* Right Form Panel */}
-          <section className="flex flex-col justify-center bg-[var(--card)] p-6 sm:p-8 lg:col-span-7 lg:p-10">
-            <div className="mx-auto w-full max-w-md space-y-6">
+    <div className="mx-auto w-full max-w-md py-4 sm:py-8">
+      <section className="rounded-3xl border border-[var(--border-strong)] bg-[var(--card)] p-6 shadow-[0_20px_50px_-24px_rgba(11,18,32,0.18)] sm:p-8">
+        <div className="space-y-6">
               <div className="space-y-1.5">
                 <h1 className="ch-font-display text-2xl font-bold leading-tight text-[var(--primary)] sm:text-[1.85rem]">
-                  {bn ? 'আপনার অ্যাকাউন্টে প্রবেশ করুন' : 'Sign in to your account'}
+                  {mode === 'login'
+                    ? bn
+                      ? 'আপনার অ্যাকাউন্টে প্রবেশ করুন'
+                      : 'Sign in to your account'
+                    : mode === 'forgot-email'
+                      ? bn
+                        ? 'পাসওয়ার্ড রিসেট করুন'
+                        : 'Reset your password'
+                      : bn
+                        ? 'OTP যাচাই করুন'
+                        : 'Verify OTP code'}
                 </h1>
                 <p className="text-base leading-relaxed text-[var(--muted)]">
-                  {bn
-                    ? 'মোবাইল নম্বর বা ইমেইল এবং পাসওয়ার্ড দিয়ে লগইন করুন।'
-                    : 'Enter your mobile number or email and password to sign in.'}
+                  {mode === 'login'
+                    ? bn
+                      ? 'মোবাইল নম্বর বা ইমেইল এবং পাসওয়ার্ড দিয়ে লগইন করুন।'
+                      : 'Enter your mobile number or email and password to sign in.'
+                    : mode === 'forgot-email'
+                      ? bn
+                        ? 'আপনার নিবন্ধিত ইমেইল দিন—আমরা ৬-সংখ্যার একটি OTP কোড পাঠাবো।'
+                        : 'Enter your registered email and we will send a 6-digit OTP code.'
+                      : bn
+                        ? `${resetEmail} ইমেইলে পাঠানো ৬-সংখ্যার OTP ও নতুন পাসওয়ার্ড দিন।`
+                        : `Enter the 6-digit OTP sent to ${resetEmail} and your new password.`}
                 </p>
               </div>
 
               {errorMsg && (
                 <Toast tone="danger" message={errorMsg} onClose={() => setErrorMsg(null)} />
               )}
+              {successMsg && (
+                <Toast tone="safe" message={successMsg} onClose={() => setSuccessMsg(null)} />
+              )}
 
+              {mode === 'login' && (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-1.5">
                   <label
@@ -216,25 +282,21 @@ function LoginFormContent() {
                   <div className="pt-1">
                     <button
                       type="button"
-                      onClick={() => setShowForgotHelp((v) => !v)}
-                      aria-expanded={showForgotHelp}
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                        if (identifier.includes('@')) setResetEmail(identifier.trim());
+                        setMode('forgot-email');
+                      }}
                       className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 text-left text-sm font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
                     >
                       <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>
                         {bn
-                          ? 'পাসওয়ার্ড ভুলে গেছেন? সাহায্য নিন'
-                          : 'Forgot password? Get help'}
+                          ? 'পাসওয়ার্ড ভুলে গেছেন? ইমেইল OTP নিন'
+                          : 'Forgot password? Reset via Email OTP'}
                       </span>
                     </button>
-
-                    {showForgotHelp && (
-                      <div className="mt-2 rounded-xl border border-[var(--solid-amber)]/35 bg-[var(--tint-amber)] p-3.5 text-sm leading-relaxed text-[var(--ink)]">
-                        {bn
-                          ? 'নিরাপত্তার জন্য এখন নিজে নিজে পাসওয়ার্ড রিসেট করা যায় না। অনুগ্রহ করে আপনার পরিবারের কেয়ারগিভার অথবা CareHub অ্যাডমিনের সাথে যোগাযোগ করুন—তারা আপনাকে একটি নতুন অস্থায়ী পাসওয়ার্ড দেবেন। লগইন করার পর আপনি নিজের পছন্দমতো নতুন পাসওয়ার্ড দিতে পারবেন।'
-                          : 'Self-service password reset is not available right now. Please contact your family caregiver or a CareHub admin so they can set a temporary password for you. After logging in, you can choose your own new password.'}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -260,6 +322,161 @@ function LoginFormContent() {
                   )}
                 </button>
               </form>
+              )}
+
+              {mode === 'forgot-email' && (
+              <form onSubmit={handleSendOtp} className="space-y-5">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reset-email"
+                    className="block text-sm font-semibold text-[var(--ink)]"
+                  >
+                    {bn ? 'নিবন্ধিত ইমেইল' : 'Registered Email'}
+                  </label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    placeholder="example@email.com"
+                    autoComplete="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    required
+                    className="min-h-[50px] w-full rounded-xl border border-[var(--input-border)] bg-[var(--navbar)] px-4 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)]/75 transition-colors focus:border-[var(--primary)] focus:outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <MailCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {submitting
+                      ? bn
+                        ? 'OTP পাঠানো হচ্ছে...'
+                        : 'Sending OTP...'
+                      : bn
+                        ? 'ইমেইলে OTP পাঠান'
+                        : 'Send OTP to Email'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                    setMode('login');
+                  }}
+                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--navbar)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{bn ? 'লগইনে ফিরে যান' : 'Back to Login'}</span>
+                </button>
+              </form>
+              )}
+
+              {mode === 'forgot-otp' && (
+              <form onSubmit={handleResetPassword} className="space-y-5">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reset-otp"
+                    className="block text-sm font-semibold text-[var(--ink)]"
+                  >
+                    {bn ? '৬-সংখ্যার OTP কোড' : '6-digit OTP code'}
+                  </label>
+                  <input
+                    id="reset-otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="123456"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    required
+                    className="min-h-[50px] w-full rounded-xl border border-[var(--input-border)] bg-[var(--navbar)] px-4 py-2.5 text-center text-xl font-bold tracking-[0.35em] text-[var(--ink)] placeholder:tracking-normal placeholder:text-[var(--muted)]/60 transition-colors focus:border-[var(--primary)] focus:outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="new-password"
+                    className="block text-sm font-semibold text-[var(--ink)]"
+                  >
+                    {bn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 characters)'}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="new-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      placeholder={bn ? 'নতুন নিরাপদ পাসওয়ার্ড দিন' : 'Choose a new password'}
+                      autoComplete="new-password"
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      className="min-h-[50px] min-w-0 flex-1 rounded-xl border border-[var(--input-border)] bg-[var(--navbar)] px-4 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--muted)]/75 transition-colors focus:border-[var(--primary)] focus:outline-none focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      className="inline-flex min-h-[50px] min-w-[50px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--input-border)] bg-[var(--navbar)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+                    >
+                      {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <span>
+                    {submitting
+                      ? bn
+                        ? 'আপডেট হচ্ছে...'
+                        : 'Updating...'
+                      : bn
+                        ? 'পাসওয়ার্ড পরিবর্তন করুন'
+                        : 'Reset Password'}
+                  </span>
+                  {!submitting && (
+                    <ArrowRight
+                      className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+
+                <div className="flex items-center justify-between gap-3 pt-1 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                      setMode('forgot-email');
+                    }}
+                    className="cursor-pointer font-semibold text-[var(--primary)] underline underline-offset-4 hover:text-[var(--accent)]"
+                  >
+                    {bn ? 'আবার OTP পাঠান' : 'Resend OTP'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                      setMode('login');
+                    }}
+                    className="cursor-pointer font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+                  >
+                    {bn ? 'লগইনে ফিরে যান' : 'Back to Login'}
+                  </button>
+                </div>
+              </form>
+              )}
 
               <div className="border-t border-[var(--border)] pt-5 text-center text-sm text-[var(--muted)] sm:text-base">
                 {bn ? 'অ্যাকাউন্ট নেই?' : "Don't have an account?"}{' '}
@@ -270,10 +487,8 @@ function LoginFormContent() {
                   {bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Account'}
                 </Link>
               </div>
-            </div>
-          </section>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
