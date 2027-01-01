@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Pill, Search } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { fmtNum } from '@/lib/patient-format';
 import { t, type Lang } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
@@ -72,11 +73,26 @@ interface AlternativesResponse {
   };
 }
 
-function fmtNum(val: number, bn: boolean, maxFrac = 0): string {
+const PAGE_STEP = 20;
+
+const CATEGORY_CHIPS: Array<{ key: string; bn: string; en: string }> = [
+  { key: '', bn: 'সব ওষুধ', en: 'All' },
+  { key: 'Gastric', bn: 'গ্যাস্ট্রিক', en: 'Gastric' },
+  { key: 'Blood Pressure', bn: 'ব্লাড প্রেশার', en: 'Blood Pressure' },
+  { key: 'Cardiac', bn: 'হার্ট', en: 'Cardiac' },
+  { key: 'Diabetes', bn: 'ডায়াবেটিস', en: 'Diabetes' },
+  { key: 'Pain', bn: 'জ্বর ও ব্যথা', en: 'Pain & Fever' },
+  { key: 'Allergy', bn: 'অ্যালার্জি ও শ্বাসকষ্ট', en: 'Allergy & Asthma' },
+  { key: 'Antibiotic', bn: 'অ্যান্টিবায়োটিক', en: 'Antibiotic' },
+  { key: 'Supplement', bn: 'ভিটামিন ও সাপ্লিমেন্ট', en: 'Vitamins' },
+];
+
+function fmtDecimal(val: number, bn: boolean, maxFrac = 0): string {
+  if (maxFrac === 0) return fmtNum(val, bn);
   try {
     return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', {
       maximumFractionDigits: maxFrac,
-      minimumFractionDigits: maxFrac > 0 ? maxFrac : 0,
+      minimumFractionDigits: maxFrac,
     }).format(val);
   } catch {
     return String(val);
@@ -84,7 +100,21 @@ function fmtNum(val: number, bn: boolean, maxFrac = 0): string {
 }
 
 function fmtBdt(val: number, bn: boolean, maxFrac = 2): string {
-  return `৳${fmtNum(val, bn, maxFrac)}`;
+  return `৳${fmtDecimal(val, bn, maxFrac)}`;
+}
+
+function formatDosageForm(form: string, bn: boolean): string {
+  if (!bn) return form;
+  const map: Record<string, string> = {
+    tablet: 'ট্যাবলেট',
+    capsule: 'ক্যাপসুল',
+    syrup: 'সিরাপ',
+    sachet: 'স্যাসেট',
+    inhaler: 'ইনহেলার',
+    injection: 'ইনজেকশন',
+    drops: 'ড্রপস',
+  };
+  return map[form.toLowerCase()] ?? form;
 }
 
 function formatUnit(lang: Lang, unit: MedicineBrand['price_unit']): string {
@@ -107,6 +137,8 @@ function MedicinesExplorerInner() {
   langRef.current = lang;
 
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP);
   const [items, setItems] = useState<MedicineBrand[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +161,7 @@ function MedicinesExplorerInner() {
   const userMustChangePw = Boolean(user?.mustChangePassword);
 
   const loadMedicines = useCallback(
-    async (searchText: string) => {
+    async (searchText: string, activeCategory = '') => {
       if (!userId || userMustChangePw) {
         setLoading(false);
         return;
@@ -139,9 +171,11 @@ function MedicinesExplorerInner() {
       try {
         const params = new URLSearchParams();
         if (searchText.trim()) params.set('q', searchText.trim());
-        params.set('limit', '24');
+        if (activeCategory) params.set('category', activeCategory);
+        params.set('limit', '100');
         const res = await apiFetch<SearchResponse>(`/api/v1/medicines/search?${params.toString()}`);
         setItems(res.data.items);
+        setVisibleLimit(PAGE_STEP);
       } catch (err) {
         const l = langRef.current;
         const msg =
@@ -160,7 +194,7 @@ function MedicinesExplorerInner() {
   );
 
   useEffect(() => {
-    void loadMedicines('');
+    void loadMedicines('', '');
   }, [loadMedicines]);
 
   const loadAlternatives = useCallback(
@@ -212,8 +246,17 @@ function MedicinesExplorerInner() {
     e.preventDefault();
     setSelectedBrandId(null);
     setAltData(null);
-    void loadMedicines(query);
+    void loadMedicines(query, category);
   };
+
+  const handleCategoryChange = (nextCategory: string) => {
+    setCategory(nextCategory);
+    setSelectedBrandId(null);
+    setAltData(null);
+    void loadMedicines(query, nextCategory);
+  };
+
+  const visibleItems = items.slice(0, visibleLimit);
 
   const softCard = 'bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
 
@@ -282,6 +325,27 @@ function MedicinesExplorerInner() {
             {t(lang, 'searchButton')}
           </Button>
         </form>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label={bn ? 'ওষুধের ধরন' : 'Medicine categories'}>
+          {CATEGORY_CHIPS.map((chip) => {
+            const active = category === chip.key;
+            return (
+              <button
+                key={chip.key || 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleCategoryChange(chip.key)}
+                className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors duration-150 ${
+                  active
+                    ? 'bg-[var(--jewel-emerald)] text-white'
+                    : 'border border-[var(--border)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--navbar)]'
+                }`}
+              >
+                {bn ? chip.bn : chip.en}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* Pure white borderless-feel medicine catalog sheet */}
@@ -300,7 +364,7 @@ function MedicinesExplorerInner() {
         <ErrorState
           message={error}
           retryLabel={t(lang, 'retry')}
-          onRetry={() => void loadMedicines(query)}
+          onRetry={() => void loadMedicines(query, category)}
         />
       ) : items.length === 0 ? (
         <div className={`rounded-3xl p-12 text-center text-sm text-[var(--muted)] ${softCard}`}>
@@ -317,14 +381,14 @@ function MedicinesExplorerInner() {
             </div>
 
             <div className="divide-y divide-[var(--border)]">
-              {items.map((brand) => {
+              {visibleItems.map((brand) => {
                 const isSelected = selectedBrandId === brand.id;
                 const primaryName = bn ? brand.name_bn || brand.name_en : brand.name_en;
                 const secondaryName = bn ? brand.name_en : brand.name_bn;
                 const genericText = brand.ingredients
                   .map(
                     (ing) =>
-                      `${bn ? ing.name_bn : ing.name_en} ${fmtNum(
+                      `${bn ? ing.name_bn : ing.name_en} ${fmtDecimal(
                         ing.strength_value,
                         bn,
                         ing.strength_value % 1 !== 0 ? 1 : 0,
@@ -357,7 +421,7 @@ function MedicinesExplorerInner() {
                               <span className="text-sm text-[var(--muted)]">{secondaryName}</span>
                             )}
                             {brand.is_nti && (
-                              <span className="rounded-full bg-[var(--tint-amber)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warn)]">
+                              <span className="rounded-full bg-[var(--tint-amber)] px-2 py-0.5 text-sm font-semibold text-[var(--warn)]">
                                 NTI
                               </span>
                             )}
@@ -369,7 +433,7 @@ function MedicinesExplorerInner() {
                       <div className="min-w-0 pl-13 text-sm text-[var(--muted)] lg:col-span-3 lg:pl-0">
                         <p className="truncate font-medium text-[var(--ink)]">{brand.company}</p>
                         <p className="text-sm">
-                          {brand.dosage_form} · {brand.release_type}
+                          {formatDosageForm(brand.dosage_form, bn)} · {brand.release_type}
                           {brand.pill_color && brand.pill_shape
                             ? ` · ${brand.pill_color}, ${brand.pill_shape}`
                             : ''}
@@ -432,6 +496,12 @@ function MedicinesExplorerInner() {
                               label={t(lang, 'weeklyUnitsLabel')}
                               value={weeklyUnits}
                               onChange={(e) => setWeeklyUnits(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void loadAlternatives(brand.id, weeklyUnits, true);
+                                }
+                              }}
                             />
                           </div>
                           <Button
@@ -524,6 +594,20 @@ function MedicinesExplorerInner() {
                 );
               })}
             </div>
+
+            {items.length > visibleLimit && (
+              <div className="border-t border-[var(--border)] px-6 py-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((prev) => prev + PAGE_STEP)}
+                  className="min-h-[48px] cursor-pointer rounded-full bg-[var(--tint-emerald)] px-6 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white"
+                >
+                  {bn
+                    ? `আরও দেখুন (${fmtNum(items.length - visibleLimit, bn)}টি বাকি)`
+                    : `Show more (${fmtNum(items.length - visibleLimit, bn)} remaining)`}
+                </button>
+              </div>
+            )}
           </section>
 
           <Disclaimer variant="price" />
