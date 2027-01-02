@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, HelpCircle, MailCheck } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp, type AuthUser } from '@/lib/app-context';
@@ -31,10 +31,15 @@ interface SimpleMessageResponse {
 
 function LoginFormContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextPath = safeNextPath(searchParams.get('next'));
+  const [nextPath, setNextPath] = useState<string | null>(null);
   const { user, authReady, lang, setSession } = useApp();
   const bn = lang === 'bn';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    setNextPath(safeNextPath(sp.get('next')));
+  }, []);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -529,9 +534,5 @@ function LoginFormContent() {
 }
 
 export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="mx-auto w-full max-w-md p-6" />}>
-      <LoginFormContent />
-    </Suspense>
-  );
+  return <LoginFormContent />;
 }

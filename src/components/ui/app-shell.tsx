@@ -452,8 +452,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="group flex min-h-[48px] shrink-0 items-center py-1 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
           >
             <img
-              src="/logo.png"
+              src="/logo.webp"
               alt="CareHub"
+              width={320}
+              height={79}
+              loading="eager"
+              fetchPriority="high"
+              decoding="sync"
               className="h-[26px] w-auto max-w-[104px] object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95 sm:h-7 sm:max-w-none xl:h-8"
             />
           </Link>
@@ -679,8 +684,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="group inline-flex w-fit items-center focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
                 <img
-                  src="/logo.png"
+                  src="/logo.webp"
                   alt="CareHub"
+                  width={320}
+                  height={79}
+                  loading="lazy"
+                  decoding="async"
                   className="h-8 w-auto object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95"
                 />
               </Link>

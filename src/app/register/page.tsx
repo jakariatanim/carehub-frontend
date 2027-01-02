@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CalendarClock,
@@ -24,10 +24,6 @@ interface RegisterResponse {
 
 function RegisterFormContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const requestedRole = searchParams.get('role')?.toUpperCase();
-  const initialRole: 'PATIENT' | 'CAREGIVER' =
-    requestedRole === 'CAREGIVER' ? 'CAREGIVER' : 'PATIENT';
   const { user, authReady, lang, setSession } = useApp();
   const bn = lang === 'bn';
 
@@ -36,16 +32,18 @@ function RegisterFormContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<'PATIENT' | 'CAREGIVER'>(initialRole);
+  const [role, setRole] = useState<'PATIENT' | 'CAREGIVER'>('PATIENT');
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (requestedRole === 'CAREGIVER' || requestedRole === 'PATIENT') {
-      setRole(requestedRole);
+    if (typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('role')?.toUpperCase();
+    if (requested === 'CAREGIVER' || requested === 'PATIENT') {
+      setRole(requested);
     }
-  }, [requestedRole]);
+  }, []);
 
   useEffect(() => {
     if (authReady && user) {
@@ -280,9 +278,5 @@ function RegisterFormContent() {
 }
 
 export default function RegisterPage() {
-  return (
-    <Suspense fallback={<div className="mx-auto w-full max-w-md p-6" />}>
-      <RegisterFormContent />
-    </Suspense>
-  );
+  return <RegisterFormContent />;
 }
