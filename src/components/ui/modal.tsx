@@ -7,10 +7,17 @@ interface ModalProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  size?: 'md' | 'lg' | 'xl';
   children: ReactNode;
 }
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+const sizeClasses: Record<NonNullable<ModalProps['size']>, string> = {
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-3xl',
+};
+
+export function Modal({ open, title, onClose, size = 'md', children }: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -36,7 +43,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-5"
+        className={`max-h-[90vh] w-full ${sizeClasses[size]} overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-3">

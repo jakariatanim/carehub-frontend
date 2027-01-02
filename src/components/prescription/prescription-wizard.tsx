@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { FileImage, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { API_URL, ApiError, apiFetch, getStoredToken } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { fmtNum, fmtUnit, formatMedicineName } from '@/lib/patient-format';
+import { fmtNum, formatClock24ToLabel, formatMedicineName } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -34,6 +35,8 @@ export interface PrescriptionWizardProps {
   /** Called whenever a schedule is added while keeping wizard open for more drugs. */
   onSavedItem?: () => void;
   onCancel?: () => void;
+  /** Hide outer Card border and duplicate Close button when rendered inside a Modal. */
+  embedded?: boolean;
 }
 
 type ScheduleTypeValue = 'fixed_time' | 'meal_relative' | 'prn';
@@ -52,6 +55,7 @@ export function PrescriptionWizard({
   onComplete,
   onSavedItem,
   onCancel,
+  embedded = false,
 }: PrescriptionWizardProps) {
   const { lang } = useApp();
   const bn = lang === 'bn';
@@ -94,7 +98,7 @@ export function PrescriptionWizard({
   const [startDate, setStartDate] = useState(todayIsoDate());
   const [endDate, setEndDate] = useState('');
   const [stockCount, setStockCount] = useState('');
-  const [refillThresholdDays, setRefillThresholdDays] = useState('3');
+  const [refillThresholdDays] = useState('3');
 
   async function handleFileSelect(file: File | null) {
     setImageFile(file);
@@ -191,16 +195,39 @@ export function PrescriptionWizard({
     }
   }
 
-  async function handleSearch() {
+  async function handleSearch(overrideQuery?: string) {
+    const raw = (overrideQuery ?? query).trim();
+    if (!raw) {
+      setSearchResults([]);
+      return;
+    }
     setSearching(true);
     setError(null);
     try {
-      const q = encodeURIComponent(query.trim());
+      const q = encodeURIComponent(raw);
       const res = await apiFetch<{
         success: true;
         data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
       }>(`/api/v1/medicines/search?q=${q}&limit=10`);
-      setSearchResults(res.data.items ?? res.data.brands ?? []);
+      const found = res.data.items ?? res.data.brands ?? [];
+      if (found.length > 0) {
+        setSearchResults(found);
+      } else {
+        // Typo-tolerant fallback across catalog (Bangla & English)
+        const catRes = await apiFetch<{
+          success: true;
+          data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
+        }>('/api/v1/medicines/search?limit=100');
+        const pool = catRes.data.items ?? catRes.data.brands ?? [];
+        setSearchResults(
+          smartFilterAndRank(pool, raw, (b) => [
+            b.name_en,
+            b.name_bn,
+            b.company,
+            b.dosage_form,
+          ]).slice(0, 10),
+        );
+      }
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -215,6 +242,19 @@ export function PrescriptionWizard({
       setSearching(false);
     }
   }
+
+  // Live instant suggestions from the very first typed character (Bangla, English, or typo)
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleSearch(trimmed);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   function addTimeSlot() {
     if (/^\d{2}:\d{2}$/.test(newSlot) && !timeSlots.includes(newSlot)) {
@@ -309,37 +349,61 @@ export function PrescriptionWizard({
     void saveSchedule(false);
   }
 
-  return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-        <div>
-          <h2 className="text-lg font-bold text-[var(--ink)]">
-            {directScheduleMode
-              ? bn
-                ? 'সরাসরি নতুন ওষুধের শিডিউল যোগ করুন'
-                : 'Add Medicine Schedule Directly'
-              : step === 1
+  const content = (
+    <div className="space-y-5">
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {directScheduleMode
                 ? bn
-                  ? 'ধাপ ১/২: প্রেসক্রিপশন তথ্য ও ছবি'
-                  : 'Step 1/2: Prescription Info & Photo'
-                : bn
-                  ? 'ধাপ ২/২: ওষুধ ও খাওয়ার সময় যোগ করুন'
-                  : 'Step 2/2: Add Medicine & Schedule'}
-          </h2>
-          {addedCount > 0 && (
-            <p className="text-sm font-medium text-[var(--safe)]">
-              {bn
-                ? `এই সেশনে যুক্ত ওষুধ: ${fmtNum(addedCount, bn)}টি`
-                : `Medicines added: ${fmtNum(addedCount, bn)}`}
-            </p>
+                  ? 'সরাসরি নতুন ওষুধ যোগ করুন'
+                  : 'Add Medicine Directly'
+                : step === 1
+                  ? bn
+                    ? 'ধাপ ১/২: ডাক্তার ও ছবি'
+                    : 'Step 1/2: Doctor & Photo'
+                  : bn
+                    ? 'ধাপ ২/২: ওষুধ ও সময় যোগ করুন'
+                    : 'Step 2/2: Add Medicine & Times'}
+            </h2>
+          </div>
+          {onCancel && (
+            <Button type="button" variant="secondary" onClick={onCancel}>
+              {bn ? 'বন্ধ করুন' : 'Close'}
+            </Button>
           )}
         </div>
-        {onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            {bn ? 'বন্ধ করুন' : 'Close'}
-          </Button>
-        )}
-      </div>
+      )}
+
+      {embedded && !directScheduleMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--tint-indigo)] px-4 py-2.5 text-sm font-bold text-[var(--primary)]">
+          <span>
+            {step === 1
+              ? bn
+                ? 'ধাপ ১/২: ডাক্তারের তথ্য ও ছবি'
+                : 'Step 1/2: Doctor Info & Photo'
+              : bn
+                ? 'ধাপ ২/২: ওষুধ ও খাওয়ার সময় যোগ করুন'
+                : 'Step 2/2: Add Medicines & Times'}
+          </span>
+          {addedCount > 0 && (
+            <span className="text-[var(--safe)]">
+              {bn
+                ? `যুক্ত ওষুধ: ${fmtNum(addedCount, bn)}টি`
+                : `Added: ${fmtNum(addedCount, bn)}`}
+            </span>
+          )}
+        </div>
+      )}
+
+      {embedded && directScheduleMode && addedCount > 0 && (
+        <p className="rounded-xl bg-[var(--tint-emerald)] px-4 py-2 text-sm font-bold text-[var(--safe)]">
+          {bn
+            ? `এই সেশনে যুক্ত ওষুধ: ${fmtNum(addedCount, bn)}টি`
+            : `Medicines added: ${fmtNum(addedCount, bn)}`}
+        </p>
+      )}
 
       {error && <Toast tone="danger" message={error} onClose={() => setError(null)} />}
       {successMsg && (
@@ -474,7 +538,7 @@ export function PrescriptionWizard({
               </div>
 
               {searchResults.length > 0 && (
-                <div className="grid gap-2 pt-2 sm:grid-cols-2">
+                <div className="max-h-[216px] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--card)] divide-y divide-[var(--border)]">
                   {searchResults.map((item) => {
                     const isSelected = selectedBrand?.id === item.id;
                     return (
@@ -485,20 +549,17 @@ export function PrescriptionWizard({
                           setSelectedBrand(item);
                           setCustomName('');
                           setDosageUnit(item.dosage_form || 'tablet');
+                          setSearchResults([]);
                         }}
-                        className={`min-h-[48px] rounded-lg border p-3 text-left transition ${
+                        className={`flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
                           isSelected
-                            ? 'border-[var(--primary)] bg-[var(--navbar)]'
-                            : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--navbar)]'
+                            ? 'bg-[var(--tint-emerald)] font-bold text-[var(--safe)]'
+                            : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'
                         }`}
                       >
-                        <p className="text-base font-bold text-[var(--ink)]">
+                        <span className="truncate">
                           {formatMedicineName(item.name_en, item.name_bn)}
-                        </p>
-                        <p className="text-sm text-[var(--muted)] tabular-nums">
-                          {item.company} · ৳{fmtNum(item.unit_price, bn)} /{' '}
-                          {fmtUnit(item.price_unit, bn)}
-                        </p>
+                        </span>
                       </button>
                     );
                   })}
@@ -528,10 +589,10 @@ export function PrescriptionWizard({
               />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 id="dosage-qty"
-                label={bn ? 'প্রতিবারে পরিমাণ *' : 'Dosage qty *'}
+                label={bn ? 'পরিমাণ *' : 'Dosage qty *'}
                 type="number"
                 step="any"
                 min="0.25"
@@ -546,16 +607,9 @@ export function PrescriptionWizard({
                 onChange={(e) => setDosageUnit(e.target.value)}
                 required
               />
-              <Input
-                id="pill-color"
-                label={bn ? 'পিলের রঙ ও আকৃতি (ঐচ্ছিক)' : 'Pill color/shape (optional)'}
-                placeholder={bn ? 'যেমন: সাদা গোল' : 'e.g. White round'}
-                value={pillColor}
-                onChange={(e) => setPillColor(e.target.value)}
-              />
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="schedule-type" className="text-sm font-medium text-[var(--ink)]">
-                  {bn ? 'ধরন' : 'Type'}
+                  {bn ? 'কখন খাবেন' : 'When to take'}
                 </label>
                 <select
                   id="schedule-type"
@@ -565,7 +619,7 @@ export function PrescriptionWizard({
                 >
                   <option value="fixed_time">{bn ? 'নির্দিষ্ট সময়' : 'Fixed time'}</option>
                   <option value="meal_relative">{bn ? 'খাবারের আগে/পরে' : 'Meal relative'}</option>
-                  <option value="prn">{bn ? 'প্রয়োজন হলে (PRN)' : 'As needed (PRN)'}</option>
+                  <option value="prn">{bn ? 'প্রয়োজন হলে' : 'As needed'}</option>
                 </select>
               </div>
             </div>
@@ -579,9 +633,9 @@ export function PrescriptionWizard({
                   {timeSlots.map((slot) => (
                     <span
                       key={slot}
-                      className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--navbar)] px-3 text-base font-medium text-[var(--ink)]"
+                      className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--navbar)] px-3 text-base font-medium text-[var(--ink)] tabular-nums"
                     >
-                      {slot}
+                      {formatClock24ToLabel(slot, bn)}
                       <button
                         type="button"
                         onClick={() => removeTimeSlot(slot)}
@@ -593,22 +647,29 @@ export function PrescriptionWizard({
                     </span>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="time"
-                    value={newSlot}
-                    onChange={(e) => setNewSlot(e.target.value)}
-                    className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                  />
-                  <Button type="button" variant="secondary" onClick={addTimeSlot}>
-                    <Plus className="h-5 w-5" />
-                    <span>{bn ? 'সময় যোগ করুন' : 'Add Time'}</span>
-                  </Button>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="time"
+                      value={newSlot}
+                      onChange={(e) => setNewSlot(e.target.value)}
+                      className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                    />
+                    <Button type="button" variant="secondary" onClick={addTimeSlot}>
+                      <Plus className="h-5 w-5" />
+                      <span>{bn ? 'সময় যোগ করুন' : 'Add Time'}</span>
+                    </Button>
+                  </div>
+                  <p className="text-sm text-[var(--muted)]">
+                    {bn
+                      ? 'উপরে যোগ করা সময়গুলোতে রিমাইন্ডার যাবে। নতুন সময় বেছে নিয়ে "+ সময় যোগ করুন" চাপুন।'
+                      : 'Reminders fire at the listed times above. Pick a time and click "+ Add Time" to include it.'}
+                  </p>
                 </div>
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 id="start-date"
                 label={bn ? 'শুরুর তারিখ *' : 'Start Date *'}
@@ -633,14 +694,6 @@ export function PrescriptionWizard({
                 value={stockCount}
                 onChange={(e) => setStockCount(e.target.value)}
               />
-              <Input
-                id="refill-days"
-                label={bn ? 'রিফিল অ্যালার্ট (দিন আগে)' : 'Refill alert (days)'}
-                type="number"
-                min="1"
-                value={refillThresholdDays}
-                onChange={(e) => setRefillThresholdDays(e.target.value)}
-              />
             </div>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -660,23 +713,15 @@ export function PrescriptionWizard({
                 onClick={() => void saveSchedule(true)}
               >
                 <Plus className="h-5 w-5" />
-                <span>{bn ? 'সেভ করে আরেকটি যোগ করুন' : 'Save & Add Another'}</span>
+                <span>{bn ? 'আরেকটি ওষুধ যোগ করুন' : 'Save & Add Another'}</span>
               </Button>
-              {onComplete && (
-                <Button type="button" variant="secondary" onClick={onComplete}>
-                  {addedCount > 0
-                    ? bn
-                      ? 'শেষ করুন'
-                      : 'Done'
-                    : bn
-                      ? 'পরে যোগ করব'
-                      : 'Add Later'}
-                </Button>
-              )}
             </div>
           </form>
         </div>
       )}
-    </Card>
+    </div>
   );
+
+  if (embedded) return content;
+  return <Card>{content}</Card>;
 }

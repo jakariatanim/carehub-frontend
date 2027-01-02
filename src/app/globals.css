@@ -96,6 +96,59 @@ body {
   overflow-x: hidden;
 }
 
+/* Force native form controls & dropdown options across the entire site to use Bornomala + Inter */
+button,
+input,
+select,
+option,
+optgroup,
+textarea {
+  font-family: var(--font-sans);
+}
+
+/* Force consistent CareHub fonts across ALL form controls & dropdown options */
+button,
+input,
+select,
+optgroup,
+option,
+textarea {
+  font-family: var(--font-sans);
+}
+
+/* Modern browsers (Chrome/Edge 135+): style native <select> popup with web fonts & theme tokens */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+    font-family: var(--font-sans);
+  }
+  select::picker(select) {
+    border: 1px solid var(--border-strong);
+    border-radius: 1rem;
+    background: var(--card);
+    color: var(--ink);
+    padding: 0.35rem;
+    margin-top: 0.25rem;
+  }
+  select option {
+    font-family: var(--font-sans);
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.65rem;
+    color: var(--ink);
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--tint-indigo);
+    color: var(--primary);
+  }
+  select option:checked {
+    background: var(--tint-emerald);
+    color: var(--safe);
+    font-weight: 600;
+  }
+}
+
 /* Harmonious editorial pairing: Li Ador Noirrit for headings/display, Bornomala for reading, Inter for English */
 h1,
 h2,
@@ -507,10 +560,36 @@ h3,
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
   .no-print {
     display: none !important;
   }
+  html,
   body {
-    background: var(--card) !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 8mm !important;
+    margin: 0 !important;
+  }
+  .print-exact {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
   }
 }

@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowLeftRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileText,
   PackagePlus,
@@ -23,7 +22,6 @@ import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { AuthImage } from '@/components/ui/auth-image';
 import { Button } from '@/components/ui/button';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Input } from '@/components/ui/input';
@@ -31,8 +29,8 @@ import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toast } from '@/components/ui/toast';
 import { PrescriptionWizard, type MedicineSearchItem } from '@/components/prescription';
-import { PillVisual } from '@/components/patient/pill-visual';
 import { fmtNum, fmtUnit, formatClock24ToLabel, formatMedicineName } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 
 interface PrescriptionItem {
   id: string;
@@ -115,6 +113,13 @@ function PatientPrescriptionsInner() {
 
   // Image preview modal
   const [imageRx, setImageRx] = useState<PrescriptionItem | null>(null);
+  // Collapsible per-schedule "পরিবর্তন করুন" menu for calm elderly-friendly cards
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  // Two-tab view: default to 'prescriptions' so the page stays uncluttered; click 'medicines' to manage all active meds
+  const [activeTab, setActiveTab] = useState<'prescriptions' | 'medicines'>('prescriptions');
+  const [medSearch, setMedSearch] = useState('');
+  const [medFilter, setMedFilter] = useState<'all' | 'active' | 'stopped'>('all');
+  const [popupRx, setPopupRx] = useState<PrescriptionItem | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -332,14 +337,36 @@ function PatientPrescriptionsInner() {
     }
   }
 
-  async function handleSwitchSearch() {
+  async function handleSwitchSearch(overrideQuery?: string) {
+    const raw = (overrideQuery ?? switchQuery).trim();
+    if (!raw) {
+      setSwitchResults([]);
+      return;
+    }
     try {
-      const q = encodeURIComponent(switchQuery.trim());
+      const q = encodeURIComponent(raw);
       const res = await apiFetch<{
         success: true;
         data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
       }>(`/api/v1/medicines/search?q=${q}&limit=8`);
-      setSwitchResults(res.data.items ?? res.data.brands ?? []);
+      const found = res.data.items ?? res.data.brands ?? [];
+      if (found.length > 0) {
+        setSwitchResults(found);
+      } else {
+        const catRes = await apiFetch<{
+          success: true;
+          data: { items?: MedicineSearchItem[]; brands?: MedicineSearchItem[] };
+        }>('/api/v1/medicines/search?limit=100');
+        const pool = catRes.data.items ?? catRes.data.brands ?? [];
+        setSwitchResults(
+          smartFilterAndRank(pool, raw, (b) => [
+            b.name_en,
+            b.name_bn,
+            b.company,
+            b.dosage_form,
+          ]).slice(0, 8),
+        );
+      }
     } catch {
       setToast({
         tone: 'danger',
@@ -347,6 +374,20 @@ function PatientPrescriptionsInner() {
       });
     }
   }
+
+  // Live instant suggestions in Switch Brand modal from 1st typed character
+  useEffect(() => {
+    if (!switchTarget) return;
+    const trimmed = switchQuery.trim();
+    if (!trimmed) {
+      setSwitchResults([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleSwitchSearch(trimmed);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [switchQuery, switchTarget]);
 
   async function handleSwitchSubmit(e: FormEvent) {
     e.preventDefault();
@@ -390,115 +431,139 @@ function PatientPrescriptionsInner() {
   }
 
   const activeCount = schedules.filter((s) => s.status === 'active').length;
-  const softCard =
-    'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  const popupRxSchedules = popupRx
+    ? schedules.filter((s) => s.prescriptionId === popupRx.id)
+    : [];
+  const statusFiltered = schedules.filter((s) => {
+    if (medFilter === 'active' && s.status !== 'active') return false;
+    if (medFilter === 'stopped' && s.status === 'active') return false;
+    return true;
+  });
+  const filteredSchedules = smartFilterAndRank(statusFiltered, medSearch, (s) => [
+    s.brand?.nameEn,
+    s.brand?.nameBn,
+    s.brand?.company,
+    s.customName,
+  ]);
+  const softCard = 'overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]';
 
   return (
     <div className="space-y-6">
-      {/* Airy CareHub-matched hero band */}
-      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-7 sm:px-8 sm:py-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
-                <FileText className="h-5 w-5" strokeWidth={1.75} />
-              </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
-                {bn ? 'রোগী' : 'Patient'}
-              </span>
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
-                {bn ? 'প্রেসক্রিপশন ও শিডিউল' : 'Prescriptions & Schedules'}
-              </h1>
-              <p className="max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
-                {bn
-                  ? 'আপনার প্রেসক্রিপশন, ওষুধের সময়সূচি ও স্টক এক জায়গায় পরিচালনা করুন।'
-                  : 'Manage prescriptions, medicine schedules, and stock levels.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/patient/today"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--navbar)]"
-            >
-              <ArrowLeft className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-              <span>{bn ? 'আজকের ওষুধ' : 'Today'}</span>
-            </Link>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-[48px] rounded-full px-5"
-              onClick={() => setWizardMode((prev) => (prev === 'direct' ? 'closed' : 'direct'))}
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.75} />
-              <span>{bn ? 'সরাসরি ওষুধ যোগ' : 'Add Medicine'}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="accent"
-              className="min-h-[48px] rounded-full px-5"
-              onClick={() =>
-                setWizardMode((prev) => (prev === 'prescription' ? 'closed' : 'prescription'))
-              }
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.75} />
-              <span>
-                {wizardMode === 'prescription'
-                  ? bn
-                    ? 'ফর্ম বন্ধ করুন'
-                    : 'Close Form'
-                  : bn
-                    ? 'নতুন প্রেসক্রিপশন'
-                    : 'New Prescription'}
-              </span>
-            </Button>
-          </div>
+      {/* Centered, ultra-clean hero header (no icon box, no "রোগী" badge, no "শিডিউল" jargon) */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 py-7 text-center sm:px-8 sm:py-9">
+        <div className="mx-auto flex max-w-2xl flex-col items-center space-y-2">
+          <h1 className="text-[30px] leading-tight font-bold text-[var(--ink)] sm:text-[36px]">
+            {bn ? 'আমার প্রেসক্রিপশন' : 'My Prescriptions'}
+          </h1>
+          <p className="text-base text-[var(--muted)] sm:text-[17px]">
+            {bn
+              ? 'ডাক্তারের প্রেসক্রিপশন দেখুন, অথবা নিচের কার্ডে ক্লিক করে আপনার ওষুধগুলো পরিচালনা করুন।'
+              : 'View doctor prescriptions, or tap a card below to manage your medicines.'}
+          </p>
         </div>
 
-        {/* Summary jewel tiles */}
+        {/* Centered clickable 2-tab cards: Prescriptions vs Active Medicines */}
         {!loading && !error && (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-md">
-            <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white">
-              <p className="text-sm font-medium text-white/80">
-                {bn ? 'সক্রিয় শিডিউল' : 'Active schedules'}
+          <div className="mx-auto mt-6 grid max-w-lg grid-cols-2 gap-3">
+            <button
+              type="button"
+              aria-pressed={activeTab === 'prescriptions'}
+              onClick={() => setActiveTab('prescriptions')}
+              className={`min-h-[96px] cursor-pointer rounded-2xl px-5 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${
+                activeTab === 'prescriptions'
+                  ? 'bg-[var(--jewel-indigo)] text-white ring-4 ring-[var(--primary)]/30'
+                  : 'border-2 border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] hover:bg-[var(--tint-indigo)]'
+              }`}
+            >
+              <p
+                className={`text-sm font-semibold ${
+                  activeTab === 'prescriptions' ? 'text-white/90' : 'text-[var(--muted)]'
+                }`}
+              >
+                {bn ? 'প্রেসক্রিপশন তালিকা' : 'Prescriptions'}
               </p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+              <p className="mt-1.5 text-[30px] leading-none font-bold tabular-nums">
+                {fmtNum(prescriptions.length, bn)}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={activeTab === 'medicines'}
+              onClick={() => setActiveTab('medicines')}
+              className={`min-h-[96px] cursor-pointer rounded-2xl px-5 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${
+                activeTab === 'medicines'
+                  ? 'bg-[var(--jewel-emerald)] text-white ring-4 ring-[var(--accent)]/30'
+                  : 'border-2 border-[var(--tint-emerald-border)] bg-[var(--card)] text-[var(--safe)] hover:bg-[var(--tint-emerald)]'
+              }`}
+            >
+              <p
+                className={`text-sm font-semibold ${
+                  activeTab === 'medicines' ? 'text-white/90' : 'text-[var(--muted)]'
+                }`}
+              >
+                {bn ? 'আমার ওষুধগুলো' : 'My Medicines'}
+              </p>
+              <p className="mt-1.5 text-[30px] leading-none font-bold tabular-nums">
                 {fmtNum(activeCount, bn)}
-                <span className="text-base font-medium text-white/75">
+                <span
+                  className={`text-base font-medium ${
+                    activeTab === 'medicines' ? 'text-white/80' : 'text-[var(--muted)]'
+                  }`}
+                >
                   {' '}
                   / {fmtNum(schedules.length, bn)}
                 </span>
               </p>
-            </div>
-            <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white">
-              <p className="text-sm font-medium text-white/80">
-                {bn ? 'সংরক্ষিত প্রেসক্রিপশন' : 'Prescriptions'}
-              </p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                {fmtNum(prescriptions.length, bn)}
-              </p>
-            </div>
+            </button>
           </div>
         )}
+
+        {/* Centered single clear action: Direct Add Medicine (opens popup modal) */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Button
+            type="button"
+            variant="accent"
+            className="min-h-[52px] rounded-full px-7 text-base font-bold"
+            onClick={() => setWizardMode('direct')}
+          >
+            <Plus className="h-5 w-5" strokeWidth={2.2} />
+            <span>{bn ? 'সরাসরি ওষুধ যোগ করুন' : 'Add Medicine Directly'}</span>
+          </Button>
+        </div>
       </section>
 
       {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
 
-      {wizardMode !== 'closed' && userId && (
-        <PrescriptionWizard
-          patientId={userId}
-          directScheduleMode={wizardMode === 'direct'}
-          onCancel={() => setWizardMode('closed')}
-          onSavedItem={() => void loadAll()}
-          onComplete={() => {
-            setWizardMode('closed');
-            void loadAll();
-          }}
-        />
-      )}
+      {/* Popup Modal for Direct Add Medicine / New Prescription */}
+      <Modal
+        open={wizardMode !== 'closed' && Boolean(userId)}
+        size="xl"
+        title={
+          wizardMode === 'direct'
+            ? bn
+              ? 'সরাসরি ওষুধ যোগ করুন'
+              : 'Add Medicine Directly'
+            : bn
+              ? 'নতুন প্রেসক্রিপশন যুক্ত করুন'
+              : 'Add New Prescription'
+        }
+        onClose={() => setWizardMode('closed')}
+      >
+        {wizardMode !== 'closed' && userId && (
+          <PrescriptionWizard
+            embedded
+            patientId={userId}
+            directScheduleMode={wizardMode === 'direct'}
+            onCancel={() => setWizardMode('closed')}
+            onSavedItem={() => void loadAll()}
+            onComplete={() => {
+              setWizardMode('closed');
+              void loadAll();
+            }}
+          />
+        )}
+      </Modal>
 
       {loading ? (
         <div className="space-y-4">
@@ -509,16 +574,65 @@ function PatientPrescriptionsInner() {
         <ErrorState message={error} onRetry={() => void loadAll()} />
       ) : (
         <>
+          {activeTab === 'medicines' && (
           <section className={softCard}>
-            <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
-                <Pill className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
-                {bn
-                  ? `ওষুধের শিডিউল (${fmtNum(schedules.length, bn)})`
-                  : `Medicine Schedules (${fmtNum(schedules.length, bn)})`}
-              </h2>
+            <div className="space-y-4 border-b border-[var(--border)] px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
+                    <Pill className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                  <h2 className="text-[18px] font-bold text-[var(--ink)] tabular-nums">
+                    {bn
+                      ? `আমার সব ওষুধ (${fmtNum(filteredSchedules.length, bn)})`
+                      : `All My Medicines (${fmtNum(filteredSchedules.length, bn)})`}
+                  </h2>
+                </div>
+              </div>
+
+              {schedules.length > 0 && (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+                      strokeWidth={2}
+                    />
+                    <input
+                      type="search"
+                      value={medSearch}
+                      onChange={(e) => setMedSearch(e.target.value)}
+                      placeholder={
+                        bn ? 'ওষুধ বা কোম্পানির নাম লিখে খুঁজুন...' : 'Search medicine or company...'
+                      }
+                      aria-label={bn ? 'ওষুধ খুঁজুন' : 'Search medicines'}
+                      className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-4 pl-10 text-base text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ['all', bn ? 'সব' : 'All'],
+                        ['active', bn ? 'সক্রিয়' : 'Active'],
+                        ['stopped', bn ? 'বন্ধ' : 'Stopped'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={medFilter === key}
+                        onClick={() => setMedFilter(key)}
+                        className={`inline-flex min-h-[48px] cursor-pointer items-center rounded-full px-5 text-sm font-bold transition-colors ${
+                          medFilter === key
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-[var(--border)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--tint-emerald)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {schedules.length === 0 ? (
@@ -526,27 +640,41 @@ function PatientPrescriptionsInner() {
                 <EmptyState
                   message={
                     bn
-                      ? "এখনো কোনো ওষুধের শিডিউল যোগ করা হয়নি। উপরে 'নতুন প্রেসক্রিপশন' বা 'সরাসরি ওষুধ যোগ' বাটনে চাপ দিন।"
-                      : "No medicine schedules yet. Click 'New Prescription' or 'Add Medicine' above."
+                      ? "এখনো কোনো ওষুধ যোগ করা হয়নি। উপরে 'নতুন প্রেসক্রিপশন' বা 'সরাসরি ওষুধ যোগ' বাটনে চাপ দিন।"
+                      : "No medicines yet. Click 'New Prescription' or 'Add Medicine' above."
+                  }
+                />
+              </div>
+            ) : filteredSchedules.length === 0 ? (
+              <div className="p-8 text-center">
+                <EmptyState
+                  message={
+                    bn
+                      ? 'এই সার্চ বা ফিল্টারে কোনো ওষুধ পাওয়া যায়নি।'
+                      : 'No medicines match this search or filter.'
                   }
                 />
               </div>
             ) : (
               <div className="divide-y divide-[var(--border)]">
-                {schedules.map((sch) => {
+                {filteredSchedules.map((sch) => {
                   const name = sch.brand
                     ? formatMedicineName(sch.brand.nameEn, sch.brand.nameBn)
                     : sch.customName || (bn ? 'ওষুধ' : 'Medicine');
                   const isActive = sch.status === 'active';
+                  const isLowStock = sch.stockCount !== null && sch.stockCount <= 5;
+                  const menuOpen = openMenuId === sch.id;
                   return (
                     <div
                       key={sch.id}
-                      className="space-y-3 px-6 py-5 transition-colors hover:bg-[var(--navbar)]"
+                      className={`space-y-4 px-6 py-5 transition-colors ${
+                        isActive ? 'bg-[var(--card)]' : 'bg-[var(--canvas)]/60'
+                      }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-2">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="break-words text-lg font-bold text-[var(--ink)]">
+                            <h3 className="break-words text-[20px] font-bold text-[var(--ink)]">
                               {name}
                             </h3>
                             <span
@@ -557,120 +685,139 @@ function PatientPrescriptionsInner() {
                               }`}
                             >
                               {isActive ? (
-                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
                               ) : (
-                                <PauseCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <PauseCircle className="h-3.5 w-3.5" strokeWidth={2} />
                               )}
                               <span>
                                 {isActive ? (bn ? 'সক্রিয়' : 'Active') : bn ? 'বন্ধ' : 'Stopped'}
                               </span>
                             </span>
+                            {isLowStock && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--danger)] px-3 py-1 text-sm font-bold text-white tabular-nums">
+                                {bn
+                                  ? `${fmtNum(sch.stockCount!, bn)}টি বাকি`
+                                  : `${fmtNum(sch.stockCount!, bn)} left`}
+                              </span>
+                            )}
                           </div>
-                          <p className="mt-0.5 text-sm font-medium text-[var(--muted)]">
-                            {sch.brand
-                              ? sch.brand.company
-                              : bn
-                                ? 'কাস্টম ওষুধ (স্বয়ংক্রিয় যাচাই হয়নি)'
-                                : 'Custom medicine (not auto-checked)'}
-                          </p>
+
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-base text-[var(--muted)] tabular-nums">
+                            <span className="font-semibold text-[var(--ink)]">
+                              {fmtNum(sch.dosageQty, bn)} {fmtUnit(sch.dosageUnit, bn)}
+                            </span>
+                            {sch.stockCount !== null && !isLowStock && (
+                              <span>
+                                ·{' '}
+                                {bn
+                                  ? `বাকি ${fmtNum(sch.stockCount, bn)}টি`
+                                  : `${fmtNum(sch.stockCount, bn)} left`}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--primary)]">
+                              <Clock className="h-4 w-4 shrink-0" strokeWidth={2} />
+                              {sch.scheduleType === 'prn' ? (
+                                <span>{bn ? 'দরকার হলে খাবেন' : 'As needed'}</span>
+                              ) : (
+                                <span>
+                                  {sch.timeSlots
+                                    .map((slot) => formatClock24ToLabel(slot.time, bn))
+                                    .join(', ')}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          {sch.brand && (
+                            <p className="text-sm font-medium text-[var(--muted)]">
+                              {sch.brand.company}
+                            </p>
+                          )}
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
+                        {/* Simplified 2-button layout for elderly usability */}
+                        <div className="flex shrink-0 flex-wrap gap-2">
                           <Button
                             type="button"
-                            variant="secondary"
-                            className="min-h-[48px] rounded-full px-4 text-sm"
-                            onClick={() => startEditSchedule(sch)}
-                          >
-                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                            <span>{editSchId === sch.id ? (bn ? 'বাতিল' : 'Cancel') : bn ? 'এডিট' : 'Edit'}</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="min-h-[48px] rounded-full px-4 text-sm"
+                            variant="accent"
+                            className="min-h-[48px] rounded-full px-5 text-base font-bold"
                             onClick={() => {
                               setRestockTarget(sch);
-                              setRestockAdd('30');
+                              setRestockAdd('10');
                             }}
                           >
-                            <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
+                            <PackagePlus className="h-4 w-4" strokeWidth={2} />
                             <span>{bn ? 'নতুন কিনেছি' : 'Restock'}</span>
                           </Button>
-                          {isActive && sch.brand && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              className="min-h-[48px] rounded-full px-4 text-sm"
-                              onClick={() => {
-                                setSwitchTarget(sch);
-                                setSwitchQuery('');
-                                setSwitchResults([]);
-                                setSwitchBrand(null);
-                                setSwitchStock('');
-                                setSwitchConfirmed(false);
-                              }}
-                            >
-                              <ArrowLeftRight className="h-4 w-4" strokeWidth={1.75} />
-                              <span>{bn ? 'ব্র্যান্ড বদলান' : 'Switch Brand'}</span>
-                            </Button>
-                          )}
                           <Button
                             type="button"
                             variant="secondary"
-                            className="min-h-[48px] rounded-full px-4 text-sm"
-                            disabled={busyId !== null}
-                            onClick={() => void handleToggleStatus(sch)}
+                            aria-expanded={menuOpen}
+                            className="min-h-[48px] rounded-full px-5 text-base font-semibold"
+                            onClick={() => setOpenMenuId((prev) => (prev === sch.id ? null : sch.id))}
                           >
-                            {isActive ? (
-                              <>
-                                <PauseCircle className="h-4 w-4" strokeWidth={1.75} />
-                                <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
-                              </>
+                            <span>{bn ? 'পরিবর্তন করুন' : 'More'}</span>
+                            {menuOpen ? (
+                              <ChevronUp className="h-4 w-4" strokeWidth={2} />
                             ) : (
-                              <>
-                                <PlayCircle className="h-4 w-4" strokeWidth={1.75} />
-                                <span>{bn ? 'চালু করুন' : 'Reactivate'}</span>
-                              </>
+                              <ChevronDown className="h-4 w-4" strokeWidth={2} />
                             )}
                           </Button>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--muted)] tabular-nums">
-                        <span>
-                          {bn ? 'পরিমাণ:' : 'Dosage:'}{' '}
-                          <strong className="text-[var(--ink)]">
-                            {fmtNum(sch.dosageQty, bn)} {fmtUnit(sch.dosageUnit, bn)}
-                          </strong>
-                        </span>
-                        {sch.stockCount !== null && (
-                          <span>
-                            {bn ? 'বাকি আছে:' : 'Stock:'}{' '}
-                            <strong className="text-[var(--ink)]">
-                              {fmtNum(sch.stockCount, bn)}
-                            </strong>
-                            {bn ? 'টি' : ''}
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
-                          {sch.scheduleType === 'prn' ? (
-                            <span>{bn ? 'দরকার হলে খাবেন' : 'As needed'}</span>
-                          ) : (
+                      {/* Expandable large action buttons (Edit, Switch Brand, Stop/Reactivate) */}
+                      {menuOpen && (
+                        <div className="flex flex-wrap gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-3.5">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-[48px] rounded-full px-5 text-base"
+                            onClick={() => {
+                              startEditSchedule(sch);
+                              setOpenMenuId(null);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" strokeWidth={2} />
                             <span>
-                              {bn ? 'সময়:' : 'Times:'}{' '}
-                              {sch.timeSlots
-                                .map((slot) => formatClock24ToLabel(slot.time, bn))
-                                .join(', ')}
+                              {editSchId === sch.id
+                                ? bn
+                                  ? 'এডিট বাতিল'
+                                  : 'Cancel Edit'
+                                : bn
+                                  ? 'সময় / পরিমাণ এডিট'
+                                  : 'Edit Time / Dose'}
                             </span>
-                          )}
-                        </span>
-                        <PillVisual colorLabel={sch.pillColor} />
-                      </div>
+                          </Button>
+                          <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              void handleToggleStatus(sch);
+                            }}
+                            className={`inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border px-5 text-base font-semibold transition-colors disabled:opacity-50 ${
+                              isActive
+                                ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white'
+                                : 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)] hover:bg-[var(--accent)] hover:text-white'
+                            }`}
+                          >
+                            {isActive ? (
+                              <>
+                                <PauseCircle className="h-4 w-4" strokeWidth={2} />
+                                <span>{bn ? 'ওষুধ বন্ধ করুন' : 'Stop Medicine'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-4 w-4" strokeWidth={2} />
+                                <span>{bn ? 'পুনরায় চালু করুন' : 'Reactivate'}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
 
                       {editSchId === sch.id && (
-                        <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[var(--tint-indigo)]/55 p-4 sm:grid-cols-3 sm:items-end">
+                        <div className="grid grid-cols-1 gap-3 rounded-2xl bg-[var(--tint-indigo)]/55 p-4 sm:grid-cols-2 sm:items-end">
                           <Input
                             id={`edit-qty-${sch.id}`}
                             type="number"
@@ -688,13 +835,7 @@ function PatientPrescriptionsInner() {
                               onChange={(e) => setEditTimes(e.target.value)}
                             />
                           )}
-                          <Input
-                            id={`edit-color-${sch.id}`}
-                            label={bn ? 'পিলের রঙ ও আকৃতি' : 'Pill color/shape'}
-                            value={editPillColor}
-                            onChange={(e) => setEditPillColor(e.target.value)}
-                          />
-                          <div className="flex justify-end gap-2 sm:col-span-3">
+                          <div className="flex justify-end gap-2 sm:col-span-2">
                             <Button
                               type="button"
                               variant="secondary"
@@ -721,19 +862,30 @@ function PatientPrescriptionsInner() {
               </div>
             )}
           </section>
+          )}
 
-          {schedules.some((s) => s.brand) && <Disclaimer variant="price" />}
-
+          {activeTab === 'prescriptions' && (
           <section className={softCard}>
-            <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
-                <FileText className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
-                {bn
-                  ? `প্রেসক্রিপশন তালিকা (${fmtNum(prescriptions.length, bn)})`
-                  : `Prescriptions (${fmtNum(prescriptions.length, bn)})`}
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
+                  <FileText className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+                <h2 className="text-[18px] font-bold text-[var(--ink)] tabular-nums">
+                  {bn
+                    ? `প্রেসক্রিপশন তালিকা (${fmtNum(prescriptions.length, bn)})`
+                    : `Prescriptions (${fmtNum(prescriptions.length, bn)})`}
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="accent"
+                className="min-h-[48px] rounded-full px-5 text-sm font-bold"
+                onClick={() => setWizardMode('prescription')}
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.2} />
+                <span>{bn ? 'নতুন প্রেসক্রিপশন যুক্ত করুন' : 'Add Prescription'}</span>
+              </Button>
             </div>
 
             {prescriptions.length === 0 ? (
@@ -763,25 +915,118 @@ function PatientPrescriptionsInner() {
                         <p className="mt-1 text-sm text-[var(--ink)]">{rx.diagnosis}</p>
                       )}
                     </div>
-                    {rx.hasFile && (
+                    <div className="flex shrink-0 flex-wrap gap-2">
                       <Button
                         type="button"
-                        variant="secondary"
-                        className="min-h-[48px] rounded-full px-4 text-sm"
-                        onClick={() => setImageRx(rx)}
+                        variant="accent"
+                        className="min-h-[48px] rounded-full px-5 text-sm font-bold"
+                        onClick={() => setPopupRx(rx)}
                       >
-                        {bn ? 'ছবি দেখুন' : 'View Photo'}
+                        <Pill className="h-4 w-4" strokeWidth={2} />
+                        <span>{bn ? 'ওষুধ দেখুন' : 'View Medicines'}</span>
                       </Button>
-                    )}
+                      {rx.hasFile && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="min-h-[48px] rounded-full px-4 text-sm"
+                          onClick={() => setImageRx(rx)}
+                        >
+                          {bn ? 'ছবি দেখুন' : 'View Photo'}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </section>
-
-          <Disclaimer variant="card" />
+          )}
         </>
       )}
+
+      {/* Doctor Prescription Medicines Popup Modal (stays on same page!) */}
+      <Modal
+        open={!!popupRx}
+        size="lg"
+        title={popupRx ? popupRx.doctorName : ''}
+        onClose={() => setPopupRx(null)}
+      >
+        {popupRx && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-4 py-3 text-sm">
+              <p className="font-semibold text-[var(--primary)] tabular-nums">
+                {popupRx.prescribedDate}
+                {popupRx.diagnosis ? ` · ${popupRx.diagnosis}` : ''}
+              </p>
+              {popupRx.notes && <p className="mt-1 text-[var(--ink)]">{popupRx.notes}</p>}
+            </div>
+
+            {popupRxSchedules.length === 0 ? (
+              <p className="py-4 text-center text-base text-[var(--muted)]">
+                {bn ? 'এই প্রেসক্রিপশনে এখনো কোনো ওষুধ যুক্ত নেই।' : 'No medicines linked yet.'}
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {popupRxSchedules.map((sch) => {
+                  const name = sch.brand
+                    ? formatMedicineName(sch.brand.nameEn, sch.brand.nameBn)
+                    : sch.customName || (bn ? 'ওষুধ' : 'Medicine');
+                  const isActive = sch.status === 'active';
+                  const isLow = sch.stockCount !== null && sch.stockCount <= 5;
+                  return (
+                    <div
+                      key={sch.id}
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--navbar)] px-4 py-3.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="break-words text-base font-bold text-[var(--ink)]">{name}</p>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
+                              isActive
+                                ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                                : 'bg-[var(--canvas)] text-[var(--muted)]'
+                            }`}
+                          >
+                            {isActive ? (bn ? 'সক্রিয়' : 'Active') : bn ? 'বন্ধ' : 'Stopped'}
+                          </span>
+                          {sch.stockCount !== null && (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${
+                                isLow
+                                  ? 'bg-[var(--danger)] text-white'
+                                  : 'bg-[var(--card)] text-[var(--ink)]'
+                              }`}
+                            >
+                              {bn
+                                ? `${fmtNum(sch.stockCount, bn)}টি বাকি`
+                                : `${fmtNum(sch.stockCount, bn)} left`}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-1 text-sm font-medium text-[var(--primary)] tabular-nums">
+                        {fmtNum(sch.dosageQty, bn)} {fmtUnit(sch.dosageUnit, bn)} ·{' '}
+                        {sch.scheduleType === 'prn'
+                          ? bn
+                            ? 'দরকার হলে খাবেন'
+                            : 'As needed'
+                          : sch.timeSlots
+                              .map((slot) => formatClock24ToLabel(slot.time, bn))
+                              .join(', ')}
+                      </p>
+                      {sch.brand && (
+                        <p className="mt-0.5 text-sm text-[var(--muted)]">{sch.brand.company}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Restock Modal */}
       <Modal
@@ -798,6 +1043,22 @@ function PatientPrescriptionsInner() {
                 : restockTarget?.customName}
             </strong>
           </p>
+          <div className="flex flex-wrap gap-2">
+            {['10', '20', '30'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setRestockAdd(preset)}
+                className={`inline-flex min-h-[48px] cursor-pointer items-center rounded-full px-4 text-sm font-bold tabular-nums transition-colors ${
+                  restockAdd === preset
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
+                }`}
+              >
+                +{fmtNum(Number(preset), bn)}
+              </button>
+            ))}
+          </div>
           <Input
             id="restock-add"
             label={bn ? 'কতগুলো যোগ করবেন?' : 'Units to add'}

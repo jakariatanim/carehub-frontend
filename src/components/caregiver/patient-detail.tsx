@@ -330,13 +330,17 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
     }
   }
 
-  async function handleSearchAllergyGeneric() {
-    if (!allergyQuery.trim()) return;
+  async function handleSearchAllergyGeneric(overrideQuery?: string) {
+    const raw = (overrideQuery ?? allergyQuery).trim();
+    if (!raw) {
+      setAllergyOptions([]);
+      return;
+    }
     try {
       const res = await apiFetch<{
         success: true;
         data: { items: Array<{ ingredients?: GenericOption[] }> };
-      }>(`/api/v1/medicines/search?q=${encodeURIComponent(allergyQuery.trim())}&limit=12`);
+      }>(`/api/v1/medicines/search?q=${encodeURIComponent(raw)}&limit=12`);
       const map = new Map<string, GenericOption>();
       for (const brand of res.data.items || []) {
         for (const ing of brand.ingredients || []) {
@@ -357,6 +361,19 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
       });
     }
   }
+
+  // Live instant allergy generic suggestions from the 1st typed character
+  useEffect(() => {
+    const trimmed = allergyQuery.trim();
+    if (!trimmed) {
+      setAllergyOptions([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleSearchAllergyGeneric(trimmed);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [allergyQuery]);
 
   async function handleAddAllergy(e: FormEvent) {
     e.preventDefault();
@@ -871,19 +888,22 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                     </div>
 
                     {allergyOptions.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="max-h-[216px] divide-y divide-[var(--border)] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--card)]">
                         {allergyOptions.map((g) => (
                           <button
                             key={g.generic_id}
                             type="button"
-                            onClick={() => setSelectedGeneric(g)}
-                            className={`min-h-[48px] cursor-pointer rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                            onClick={() => {
+                              setSelectedGeneric(g);
+                              setAllergyOptions([]);
+                            }}
+                            className={`flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
                               selectedGeneric?.generic_id === g.generic_id
-                                ? 'bg-[var(--primary)] text-white'
-                                : 'bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-rose)]'
+                                ? 'bg-[var(--tint-emerald)] font-bold text-[var(--safe)]'
+                                : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'
                             }`}
                           >
-                            {bn ? g.name_bn : g.name_en}
+                            <span className="truncate">{bn ? g.name_bn : g.name_en}</span>
                           </button>
                         ))}
                       </div>
