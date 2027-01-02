@@ -32,7 +32,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Toast } from '@/components/ui/toast';
 import { PrescriptionWizard, type MedicineSearchItem } from '@/components/prescription';
 import { PillVisual } from '@/components/patient/pill-visual';
-import { fmtNum, fmtUnit, formatClock24ToLabel } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatClock24ToLabel, formatMedicineName } from '@/lib/patient-format';
 
 interface PrescriptionItem {
   id: string;
@@ -535,9 +535,7 @@ function PatientPrescriptionsInner() {
               <div className="divide-y divide-[var(--border)]">
                 {schedules.map((sch) => {
                   const name = sch.brand
-                    ? bn
-                      ? sch.brand.nameBn || sch.brand.nameEn
-                      : sch.brand.nameEn
+                    ? formatMedicineName(sch.brand.nameEn, sch.brand.nameBn)
                     : sch.customName || (bn ? 'ওষুধ' : 'Medicine');
                   const isActive = sch.status === 'active';
                   return (
@@ -795,11 +793,9 @@ function PatientPrescriptionsInner() {
           <p className="text-base text-[var(--ink)]">
             {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
             <strong>
-              {bn
-                ? restockTarget?.brand?.nameBn ||
-                  restockTarget?.brand?.nameEn ||
-                  restockTarget?.customName
-                : restockTarget?.brand?.nameEn || restockTarget?.customName}
+              {restockTarget?.brand
+                ? formatMedicineName(restockTarget.brand.nameEn, restockTarget.brand.nameBn)
+                : restockTarget?.customName}
             </strong>
           </p>
           <Input
@@ -887,7 +883,7 @@ function PatientPrescriptionsInner() {
                   }`}
                 >
                   <p className="font-bold text-[var(--ink)]">
-                    {item.name_en} / {item.name_bn}
+                    {formatMedicineName(item.name_en, item.name_bn)}
                   </p>
                   <p className="text-sm text-[var(--muted)]">{item.company}</p>
                 </button>

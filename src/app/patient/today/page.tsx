@@ -4,21 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Link from 'next/link';
 import {
   AlertTriangle,
-  Bell,
+  Boxes,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   FileText,
-  Flame,
   History,
+  Moon,
   PackagePlus,
   Phone,
   Pill,
   Plus,
   RotateCcw,
-  ShieldAlert,
-  Tag,
+  Sun,
+  Sunrise,
+  Sunset,
   XCircle,
 } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -29,11 +30,10 @@ import {
   fmtUnit,
   formatDisplayDate,
   formatLocalTime,
-  friendlyZone,
+  formatMedicineName,
   getLocalHour,
 } from '@/lib/patient-format';
 import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
-import { PillVisual } from '@/components/patient/pill-visual';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
 import { Disclaimer } from '@/components/ui/disclaimer';
@@ -73,32 +73,10 @@ interface PrnScheduleItem {
   stockCount: number | null;
 }
 
-interface AllergyItem {
-  id: string;
-  generic: { id: string; nameEn: string; nameBn: string };
-  reactionNote: string | null;
-}
-
-interface RefillItem {
-  schedule_id: string;
-  medicine_name_en: string;
-  medicine_name_bn: string;
-  stock_count: number;
-  dosage_unit: string;
-  remaining_days: number;
-  suggested_buy_qty: number;
-  estimated_cost_bdt: number | null;
-}
-
-interface SavingsSummary {
-  total_monthly_savings_bdt: number;
-  items: Array<{
-    schedule_id: string;
-    current_brand: { name_en: string; name_bn: string; unit_price: number };
-    suggested_brand: { name_en: string; name_bn: string; unit_price: number };
-    monthly_savings_bdt: number;
-  }>;
-  excluded_nti: Array<{ schedule_id: string; name_en: string; name_bn: string }>;
+interface StockTarget {
+  scheduleId: string;
+  nameEn: string;
+  nameBn: string;
 }
 
 interface AlertPreviewItem {
@@ -145,6 +123,46 @@ function periodOfHour(hour: number): DayPeriod {
   return 'night';
 }
 
+function formatLiveClock(date: Date, tz: string, lang: 'bn' | 'en'): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-US', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(date);
+  } catch {
+    return date.toTimeString().slice(0, 8);
+  }
+}
+
+function periodShortLabel(hour: number, bn: boolean): string {
+  if (hour >= 5 && hour < 12) return bn ? 'সকাল' : 'Morning';
+  if (hour >= 12 && hour < 16) return bn ? 'দুপুর' : 'Noon';
+  if (hour >= 16 && hour < 20) return bn ? 'বিকেল' : 'Evening';
+  return bn ? 'রাত' : 'Night';
+}
+
+function mealHintFromDose(d: DoseItem, bn: boolean): string {
+  const key = (d.slotKey ?? '').toLowerCase();
+  if (key.includes('empty')) return bn ? 'খালি পেটে' : 'Empty stomach';
+  if (key.includes('before')) return bn ? 'খাবার আগে' : 'Before meal';
+  if (key.includes('after')) return bn ? 'খাবার পরে' : 'After meal';
+  if (d.schedule.scheduleType === 'meal_relative') {
+    return bn ? 'খাবারের সাথে' : 'With meal';
+  }
+  return '';
+}
+
+function formatFullDoseWhen(d: DoseItem, tz: string, lang: 'bn' | 'en'): string {
+  const bn = lang === 'bn';
+  const timeStr = formatLocalTime(d.scheduledAt, tz, lang);
+  const period = periodShortLabel(getLocalHour(d.scheduledAt, tz), bn);
+  const meal = mealHintFromDose(d, bn);
+  return meal ? `${timeStr} · ${period} (${meal})` : `${timeStr} · ${period}`;
+}
+
 function PatientTodayInner() {
   const { user, lang, refreshUnreadCount } = useApp();
   const bn = lang === 'bn';
@@ -156,9 +174,6 @@ function PatientTodayInner() {
   const mustChangePw = Boolean(user?.mustChangePassword);
 
   const [data, setData] = useState<TodayResponse['data'] | null>(null);
-  const [allergies, setAllergies] = useState<AllergyItem[]>([]);
-  const [refills, setRefills] = useState<RefillItem[]>([]);
-  const [savings, setSavings] = useState<SavingsSummary | null>(null);
   const [alerts, setAlerts] = useState<AlertPreviewItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +188,7 @@ function PatientTodayInner() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openPeriods, setOpenPeriods] = useState<Partial<Record<DayPeriod, boolean>>>({});
 
-  const [restockTarget, setRestockTarget] = useState<RefillItem | null>(null);
+  const [restockTarget, setRestockTarget] = useState<StockTarget | null>(null);
   const [restockQty, setRestockQty] = useState('30');
   const [restockBusy, setRestockBusy] = useState(false);
 
@@ -187,8 +202,16 @@ function PatientTodayInner() {
     medicineName: string;
   } | null>(null);
 
-  const [showEmergency, setShowEmergency] = useState(false);
+  const [showStockModal, setShowStockModal] = useState(false);
+  const [earlyWarningDose, setEarlyWarningDose] = useState<DoseItem | null>(null);
+  const [nowClock, setNowClock] = useState<Date>(() => new Date());
   const [offlineFallback, setOfflineFallback] = useState(false);
+
+  // Live clock tick every second for the centered hero clock
+  useEffect(() => {
+    const id = window.setInterval(() => setNowClock(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Keep confirmation/Undo visible for 9 full seconds (easier for elderly readers)
   useEffect(() => {
@@ -214,22 +237,10 @@ function PatientTodayInner() {
       const timer = window.setTimeout(() => controller.abort(), 8000);
 
       try {
-        const [res, allergyRes, refillRes, savingsRes, alertsRes] = await Promise.all([
+        const [res, alertsRes] = await Promise.all([
           apiFetch<TodayResponse>(`/api/v1/patients/${userId}/doses/today`, {
             signal: controller.signal,
           }),
-          apiFetch<{ success: true; data: { allergies: AllergyItem[] } }>(
-            `/api/v1/patients/${userId}/allergies`,
-            { signal: controller.signal },
-          ).catch(() => null),
-          apiFetch<{ success: true; data: { items: RefillItem[] } }>(
-            `/api/v1/patients/${userId}/refill-list?days=7`,
-            { signal: controller.signal },
-          ).catch(() => null),
-          apiFetch<{ success: true; data: SavingsSummary }>(
-            `/api/v1/patients/${userId}/savings-summary`,
-            { signal: controller.signal },
-          ).catch(() => null),
           apiFetch<{ success: true; data: { items: AlertPreviewItem[] } }>(
             '/api/v1/alerts?unreadOnly=true',
             { signal: controller.signal },
@@ -237,9 +248,6 @@ function PatientTodayInner() {
         ]);
         setData(res.data);
         setOfflineFallback(false);
-        if (allergyRes) setAllergies(allergyRes.data.allergies);
-        if (refillRes) setRefills(refillRes.data.items);
-        if (savingsRes) setSavings(savingsRes.data);
         if (alertsRes) setAlerts(alertsRes.data.items.filter((a) => !a.resolved_at));
         window.localStorage.setItem(`carehub_doses_${userId}`, JSON.stringify(res.data));
       } catch (err) {
@@ -321,8 +329,8 @@ function PatientTodayInner() {
           setNotice({
             tone: 'warn',
             message: bn
-              ? `ওষুধ খাওয়ার সময় হয়েছে: ${d.schedule.nameBn || d.schedule.nameEn}`
-              : `Time for medicine: ${d.schedule.nameEn}`,
+              ? `ওষুধ খাওয়ার সময় হয়েছে: ${formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)}`
+              : `Time for medicine: ${formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)}`,
           });
         }
       }
@@ -336,6 +344,22 @@ function PatientTodayInner() {
     options?: { skipReason?: string; confirm?: boolean; medicineName?: string },
   ) {
     if (busyId) return;
+    if (status === 'taken' && data) {
+      const target = data.doses.find((d) => d.id === doseId);
+      if (target && target.status === 'pending') {
+        const minutesEarly = (new Date(target.scheduledAt).getTime() - Date.now()) / 60_000;
+        if (minutesEarly > 30) {
+          setEarlyWarningDose(target);
+          setNotice({
+            tone: 'danger',
+            message: bn
+              ? `এখনো "${formatMedicineName(target.schedule.nameEn, target.schedule.nameBn)}" খাওয়ার সময় হয়নি! নির্ধারিত সময়: ${formatFullDoseWhen(target, data.timezone, lang)}।`
+              : `It is not time for "${formatMedicineName(target.schedule.nameEn, target.schedule.nameBn)}" yet. Scheduled: ${formatFullDoseWhen(target, data.timezone, lang)}.`,
+          });
+          return;
+        }
+      }
+    }
     if (offlineFallback) {
       setNotice({
         tone: 'warn',
@@ -483,14 +507,17 @@ function PatientTodayInner() {
     if (!Number.isFinite(qty) || qty < 1) return;
     setRestockBusy(true);
     try {
-      await apiFetch(`/api/v1/schedules/${restockTarget.schedule_id}/restock`, {
+      await apiFetch(`/api/v1/schedules/${restockTarget.scheduleId}/restock`, {
         method: 'PATCH',
         body: JSON.stringify({ addCount: qty }),
       });
+      const updatedName = formatMedicineName(restockTarget.nameEn, restockTarget.nameBn);
       setRestockTarget(null);
       setNotice({
         tone: 'safe',
-        message: bn ? 'ওষুধের সংখ্যা যোগ করা হয়েছে।' : 'Medicine stock updated.',
+        message: bn
+          ? `${updatedName}-এর স্টকে +${fmtNum(qty, bn)}টি যোগ করা হয়েছে!`
+          : `Added +${fmtNum(qty, bn)} to ${updatedName} stock!`,
       });
       await loadToday(true);
       void refreshUnreadCount();
@@ -559,23 +586,87 @@ function PatientTodayInner() {
     );
   }
 
+  // Build deduplicated medicine stock list sorted LOW -> HIGH
+  const stockList = useMemo(() => {
+    if (!data) return [];
+    const map = new Map<
+      string,
+      {
+        scheduleId: string;
+        nameEn: string;
+        nameBn: string;
+        dosageQty: number;
+        dosageUnit: string;
+        stockCount: number | null;
+        isPrn: boolean;
+      }
+    >();
+    for (const d of data.doses) {
+      if (!map.has(d.scheduleId)) {
+        map.set(d.scheduleId, {
+          scheduleId: d.scheduleId,
+          nameEn: d.schedule.nameEn,
+          nameBn: d.schedule.nameBn,
+          dosageQty: d.schedule.dosageQty,
+          dosageUnit: d.schedule.dosageUnit,
+          stockCount: d.schedule.stockCount,
+          isPrn: false,
+        });
+      }
+    }
+    for (const s of data.prnSchedules) {
+      if (!map.has(s.id)) {
+        map.set(s.id, {
+          scheduleId: s.id,
+          nameEn: s.nameEn,
+          nameBn: s.nameBn,
+          dosageQty: s.dosageQty,
+          dosageUnit: s.dosageUnit,
+          stockCount: s.stockCount,
+          isPrn: true,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => {
+      if (a.stockCount === null && b.stockCount === null) return 0;
+      if (a.stockCount === null) return 1;
+      if (b.stockCount === null) return -1;
+      return a.stockCount - b.stockCount;
+    });
+  }, [data]);
+
   const periodOrder: DayPeriod[] = ['morning', 'noon', 'evening', 'night'];
-  const periodMeta: Record<DayPeriod, { label: string; dot: string }> = {
+  const periodMeta: Record<
+    DayPeriod,
+    { label: string; dot: string; boxClass: string; badgeClass: string; Icon: typeof Sun }
+  > = {
     morning: {
-      label: bn ? 'সকাল (ভোর ৫ – দুপুর ১২)' : 'Morning (5 AM – 12 PM)',
+      label: bn ? 'সকালের ওষুধ' : 'Morning Medicines',
       dot: 'bg-[var(--jewel-amber)]',
+      boxClass: 'bg-[var(--jewel-amber)] text-white',
+      badgeClass: 'bg-white/20 text-white',
+      Icon: Sunrise,
     },
     noon: {
-      label: bn ? 'দুপুর (১২ – বিকেল ৪)' : 'Noon (12 PM – 4 PM)',
+      label: bn ? 'দুপুরের ওষুধ' : 'Noon Medicines',
       dot: 'bg-[var(--jewel-emerald)]',
+      boxClass: 'bg-[var(--jewel-emerald)] text-white',
+      badgeClass: 'bg-white/20 text-white',
+      Icon: Sun,
     },
     evening: {
-      label: bn ? 'বিকেল / সন্ধ্যা (৪ – রাত ৮)' : 'Evening (4 PM – 8 PM)',
+      label: bn ? 'বিকেলের ওষুধ' : 'Evening Medicines',
       dot: 'bg-[var(--jewel-teal)]',
+      boxClass: 'bg-[var(--jewel-teal)] text-white',
+      badgeClass: 'bg-white/20 text-white',
+      Icon: Sunset,
     },
     night: {
-      label: bn ? 'রাত (৮ – ভোর ৫)' : 'Night (8 PM – 5 AM)',
+      label: bn ? 'রাতের ওষুধ' : 'Night Medicines',
       dot: 'bg-[var(--jewel-indigo)]',
+      boxClass: 'bg-[var(--jewel-indigo)] text-white',
+      badgeClass: 'bg-white/20 text-white',
+      Icon: Moon,
     },
   };
 
@@ -584,31 +675,40 @@ function PatientTodayInner() {
       ? Math.round((data.summary.taken / data.summary.total) * 100)
       : 0;
 
-  const softCard =
-    'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  const softCard = 'overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]';
+
+  const focusIsDueNow = focusDose
+    ? Math.abs(new Date(focusDose.scheduledAt).getTime() - nowClock.getTime()) <= 30 * 60_000
+    : false;
 
   return (
     <div className="space-y-6">
-      {/* #2 Calm, uncluttered hero header */}
-      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-6 sm:px-8">
+      {/* #2 Calm hero header with centered larger live clock (Time first, then Date, no "ঢাকা") */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 py-6 sm:px-8">
+        {/* Centered Live Time + Date */}
+        <div className="mb-5 flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--card)] px-5 py-3.5 text-center">
+          <div className="inline-flex items-center gap-2 text-2xl font-bold tracking-wide text-[var(--primary)] tabular-nums sm:text-[30px]">
+            <Clock className="h-6 w-6 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+            <span>{formatLiveClock(nowClock, data?.timezone ?? 'Asia/Dhaka', lang)}</span>
+          </div>
+          <p className="mt-1 text-base font-medium text-[var(--muted)]">
+            {formatDisplayDate(
+              data?.date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(nowClock),
+              bn,
+            )}
+          </p>
+        </div>
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-3">
               <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                 <Pill className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              {data && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-medium text-[var(--muted)]">
-                  <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>
-                    {friendlyZone(data.timezone, bn)} · {formatDisplayDate(data.date, bn)}
-                  </span>
-                </span>
-              )}
+              <h1 className="text-[28px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
+                {bn ? 'আজকের ওষুধ' : "Today's Medicines"}
+              </h1>
             </div>
-            <h1 className="text-[28px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
-              {bn ? 'আজকের ওষুধ' : "Today's Medicines"}
-            </h1>
             {data && data.summary.total > 0 && (
               <div className="flex max-w-sm items-center gap-3 pt-1">
                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--card)]">
@@ -626,11 +726,16 @@ function PatientTodayInner() {
 
           <button
             type="button"
-            onClick={() => setShowEmergency(true)}
-            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-base font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-rose)]"
+            onClick={() => setShowStockModal(true)}
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
           >
-            <ShieldAlert className="h-5 w-5 text-[var(--danger)]" strokeWidth={1.75} />
-            <span>{bn ? 'জরুরি কার্ড' : 'Emergency Card'}</span>
+            <Boxes className="h-5 w-5 text-white" strokeWidth={2} />
+            <span>{bn ? 'ওষুধের স্টক' : 'Medicine Stock'}</span>
+            {stockList.length > 0 && (
+              <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-sm font-bold text-white tabular-nums">
+                {fmtNum(stockList.length, bn)}
+              </span>
+            )}
           </button>
         </div>
       </section>
@@ -752,45 +857,43 @@ function PatientTodayInner() {
             </div>
           ) : focusDose ? (
             <section
-              className={`rounded-3xl p-6 shadow-[0_12px_36px_rgba(15,23,42,0.08)] sm:p-8 ${
+              className={`rounded-3xl p-6 sm:p-8 ${
                 focusDose.status === 'missed'
-                  ? 'border-2 border-[var(--danger)]/25 bg-[var(--tint-rose)]'
-                  : 'bg-[var(--card)]'
+                  ? 'border-2 border-[var(--danger)]/35 bg-[var(--tint-rose)]'
+                  : 'border border-[var(--border-strong)] bg-[var(--card)]'
               }`}
             >
               <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span
-                    className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold ${
+                    className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-bold ${
                       focusDose.status === 'missed'
                         ? 'bg-[var(--jewel-rose)] text-white'
-                        : 'bg-[var(--tint-indigo)] text-[var(--primary)]'
+                        : focusIsDueNow
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'bg-[var(--tint-indigo)] text-[var(--primary)]'
                     }`}
                   >
                     {focusDose.status === 'missed' ? (
                       <>
                         <AlertTriangle className="h-4 w-4" strokeWidth={2} />
-                        <span>
-                          {bn ? 'সময় পার হয়েছে — মনে করে খেয়ে নিন' : 'Missed — please take it'}
-                        </span>
+                        <span>{bn ? 'মিসড' : 'Missed'}</span>
                       </>
                     ) : (
                       <>
                         <Clock className="h-4 w-4" strokeWidth={2} />
-                        <span>{bn ? 'এখন / পরবর্তী ওষুধ' : 'Next medicine'}</span>
+                        <span>{focusIsDueNow ? (bn ? 'এখন' : 'Now') : bn ? 'পরবর্তী' : 'Next'}</span>
                       </>
                     )}
                   </span>
-                  <span className="text-lg font-bold text-[var(--ink)] tabular-nums">
-                    {formatLocalTime(focusDose.scheduledAt, data.timezone, lang)}
+                  <span className="rounded-xl bg-[var(--tint-amber)] px-4 py-2 text-lg font-bold text-[var(--ink)] tabular-nums sm:text-xl">
+                    {formatFullDoseWhen(focusDose, data.timezone, lang)}
                   </span>
                 </div>
 
                 <div className="space-y-3">
-                  <h2 className="text-[26px] leading-snug font-bold text-[var(--ink)] sm:text-[30px]">
-                    {bn
-                      ? focusDose.schedule.nameBn || focusDose.schedule.nameEn
-                      : focusDose.schedule.nameEn}
+                  <h2 className="text-[26px] leading-snug font-bold text-[var(--ink)] sm:text-[32px]">
+                    {formatMedicineName(focusDose.schedule.nameEn, focusDose.schedule.nameBn)}
                   </h2>
 
                   <div className="flex flex-wrap items-center gap-3">
@@ -798,10 +901,9 @@ function PatientTodayInner() {
                       {fmtNum(focusDose.schedule.dosageQty, bn)}{' '}
                       {fmtUnit(focusDose.schedule.dosageUnit, bn)}
                     </span>
-                    <PillVisual colorLabel={focusDose.schedule.pillColor} large />
                     {focusDose.schedule.stockCount !== null && (
                       <span
-                        className={`text-sm font-semibold tabular-nums ${
+                        className={`text-base font-semibold tabular-nums ${
                           focusDose.schedule.stockCount <= 5
                             ? 'text-[var(--danger)]'
                             : 'text-[var(--muted)]'
@@ -869,28 +971,32 @@ function PatientTodayInner() {
             </section>
           )}
 
-          {/* #5 Direct One-Tap Family Call Button (always visible outside modal!) */}
+          {/* #5 Direct One-Tap Family Call Box */}
           {data.patientCard.emergencyContactPhone ? (
-            <a
-              href={`tel:${data.patientCard.emergencyContactPhone}`}
-              className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-full bg-[var(--card)] px-6 text-lg font-bold text-[var(--ink)] shadow-[0_6px_20px_rgba(15,23,42,0.06)] transition-colors hover:bg-[var(--tint-rose)] hover:text-[var(--danger)]"
-            >
-              <Phone className="h-5 w-5 text-[var(--danger)]" strokeWidth={2} />
-              <span>
-                {bn ? 'পরিবারে কল করুন' : 'Call Family'} ·{' '}
-                <span className="tabular-nums">{data.patientCard.emergencyContactPhone}</span>
-              </span>
-            </a>
+            <div className="rounded-2xl border-2 border-[var(--tint-rose-border)] bg-[var(--tint-rose)] p-4">
+              <a
+                href={`tel:${data.patientCard.emergencyContactPhone}`}
+                className="flex min-h-[56px] w-full flex-wrap items-center justify-center gap-3 rounded-xl bg-[var(--card)] px-6 py-3 text-lg font-bold text-[var(--danger)] transition-colors hover:bg-[var(--danger)] hover:text-white"
+              >
+                <Phone className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>{bn ? 'পরিবারে কল করুন' : 'Call Family'}</span>
+                <span className="rounded-full bg-[var(--tint-rose)] px-3 py-0.5 text-base font-bold text-[var(--ink)] tabular-nums">
+                  {data.patientCard.emergencyContactPhone}
+                </span>
+              </a>
+            </div>
           ) : (
-            <Link
-              href="/settings"
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--card)] px-6 text-base font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
-            >
-              <Phone className="h-5 w-5" strokeWidth={1.75} />
-              <span>
-                {bn ? 'সেটিংস থেকে পরিবারের ফোন নম্বর যোগ করুন' : 'Add family phone in Settings'}
-              </span>
-            </Link>
+            <div className="rounded-2xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-4">
+              <Link
+                href="/settings"
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--card)] px-6 text-base font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
+              >
+                <Phone className="h-5 w-5" strokeWidth={1.75} />
+                <span>
+                  {bn ? 'সেটিংস থেকে পরিবারের ফোন নম্বর যোগ করুন' : 'Add family phone in Settings'}
+                </span>
+              </Link>
+            </div>
           )}
 
           {/* #2 Scheduled Doses — Completed Periods Auto-Collapsed */}
@@ -909,33 +1015,39 @@ function PatientTodayInner() {
                 const hasPendingOrMissed = group.some(
                   (d) => d.status === 'pending' || d.status === 'missed',
                 );
-                const isExpanded = openPeriods[period] ?? hasPendingOrMissed;
+                const isExpanded = openPeriods[period] ?? true;
                 const takenInGroup = group.filter(
                   (d) => d.status === 'taken' || d.status === 'taken_late',
                 ).length;
 
+                const PeriodIcon = periodMeta[period].Icon;
                 return (
-                  <section key={period} className={softCard}>
+                  <section
+                    key={period}
+                    className={`overflow-hidden rounded-3xl ${periodMeta[period].boxClass}`}
+                  >
                     <button
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() =>
                         setOpenPeriods((prev) => ({ ...prev, [period]: !isExpanded }))
                       }
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-6 py-4 text-left transition-colors hover:bg-[var(--navbar)]"
+                      className="grid min-h-[64px] w-full cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-3 px-5 py-4 transition-opacity hover:opacity-90 sm:px-6"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <span className={`h-3 w-3 rounded-full ${periodMeta[period].dot}`} />
-                        <h3 className="text-[17px] font-bold text-[var(--ink)]">
-                          {periodMeta[period].label}
-                        </h3>
-                      </div>
+                      <span
+                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${periodMeta[period].badgeClass}`}
+                      >
+                        <PeriodIcon className="h-5 w-5" strokeWidth={2} />
+                      </span>
+                      <h3 className="text-center text-xl font-bold text-white sm:text-2xl">
+                        {periodMeta[period].label}
+                      </h3>
                       <div className="flex items-center gap-2">
                         <span
                           className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${
                             hasPendingOrMissed
-                              ? 'bg-[var(--canvas)] text-[var(--ink)]'
-                              : 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-white text-[var(--safe)]'
                           }`}
                         >
                           {hasPendingOrMissed
@@ -945,23 +1057,21 @@ function PatientTodayInner() {
                               : 'Done ✓'}
                         </span>
                         {isExpanded ? (
-                          <ChevronUp className="h-5 w-5 text-[var(--muted)]" strokeWidth={1.75} />
+                          <ChevronUp className="h-5 w-5 text-white" strokeWidth={2.2} />
                         ) : (
-                          <ChevronDown className="h-5 w-5 text-[var(--muted)]" strokeWidth={1.75} />
+                          <ChevronDown className="h-5 w-5 text-white" strokeWidth={2.2} />
                         )}
                       </div>
                     </button>
 
                     {isExpanded && (
-                      <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+                      <div className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
                         {group.map((d) => {
-                          const medName = bn
-                            ? d.schedule.nameBn || d.schedule.nameEn
-                            : d.schedule.nameEn;
+                          const medName = formatMedicineName(d.schedule.nameEn, d.schedule.nameBn);
                           return (
                             <div
                               key={d.id}
-                              className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between"
+                              className="flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                             >
                               <div className="min-w-0 space-y-2">
                                 <div className="flex flex-wrap items-center gap-2.5">
@@ -970,28 +1080,30 @@ function PatientTodayInner() {
                                   </h4>
                                   {statusLabelPill(d.status)}
                                 </div>
-                                <p className="text-base font-medium text-[var(--muted)] tabular-nums">
-                                  {formatLocalTime(d.scheduledAt, data.timezone, lang)} ·{' '}
-                                  {fmtNum(d.schedule.dosageQty, bn)}{' '}
-                                  {fmtUnit(d.schedule.dosageUnit, bn)}
+                                <p className="text-base font-bold text-[var(--primary)] tabular-nums">
+                                  {formatFullDoseWhen(d, data.timezone, lang)}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-2.5">
-                                  <PillVisual colorLabel={d.schedule.pillColor} />
+                                <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium text-[var(--muted)] tabular-nums">
+                                  <span>
+                                    {fmtNum(d.schedule.dosageQty, bn)}{' '}
+                                    {fmtUnit(d.schedule.dosageUnit, bn)}
+                                  </span>
                                   {d.schedule.stockCount !== null && (
                                     <span
-                                      className={`text-sm font-medium tabular-nums ${
+                                      className={`font-semibold ${
                                         d.schedule.stockCount <= 5
                                           ? 'text-[var(--danger)]'
                                           : 'text-[var(--muted)]'
                                       }`}
                                     >
+                                      ·{' '}
                                       {bn
                                         ? `বাকি আছে ${fmtNum(d.schedule.stockCount, bn)}টি`
                                         : `${fmtNum(d.schedule.stockCount, bn)} left`}
                                     </span>
                                   )}
                                   {d.skipReason && (
-                                    <span className="text-sm text-[var(--muted)]">
+                                    <span>
                                       · {bn ? 'কারণ:' : 'Reason:'} {d.skipReason}
                                     </span>
                                   )}
@@ -1089,7 +1201,7 @@ function PatientTodayInner() {
                   >
                     <div className="min-w-0 space-y-1">
                       <h3 className="break-words text-lg font-bold text-[var(--ink)]">
-                        {bn ? s.nameBn || s.nameEn : s.nameEn}
+                        {formatMedicineName(s.nameEn, s.nameBn)}
                       </h3>
                       <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--muted)] tabular-nums">
                         <span>
@@ -1103,7 +1215,6 @@ function PatientTodayInner() {
                               : `${fmtNum(s.stockCount, bn)} left`}
                           </span>
                         )}
-                        <PillVisual colorLabel={s.pillColor} />
                       </div>
                     </div>
                     <Button
@@ -1122,164 +1233,42 @@ function PatientTodayInner() {
             </section>
           )}
 
-          {/* Refill reminders (next 7 days) */}
-          {refills.length > 0 && (
-            <section className={softCard}>
-              <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-amber)] text-white">
-                  <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
-                </span>
-                <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                  {bn ? 'যে ওষুধগুলো শীঘ্রই শেষ হবে' : 'Refills due soon'}
-                </h2>
-              </div>
-              <div className="divide-y divide-[var(--border)]">
-                {refills.map((r) => (
-                  <div
-                    key={r.schedule_id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="break-words text-base font-bold text-[var(--ink)]">
-                        {bn ? r.medicine_name_bn || r.medicine_name_en : r.medicine_name_en}
-                      </p>
-                      <p className="text-sm text-[var(--muted)] tabular-nums">
-                        {bn
-                          ? `বাকি আছে ${fmtNum(r.stock_count, bn)}টি · প্রায় ${fmtNum(r.remaining_days, bn)} দিন চলবে`
-                          : `${fmtNum(r.stock_count, bn)} left · ~${fmtNum(r.remaining_days, bn)} days`}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-[48px] rounded-full px-5 text-sm font-semibold"
-                      onClick={() => {
-                        setRestockTarget(r);
-                        setRestockQty(String(Math.max(10, Math.round(r.suggested_buy_qty || 30))));
-                      }}
-                    >
-                      <PackagePlus className="h-4 w-4" strokeWidth={1.75} />
-                      <span>{bn ? 'নতুন কিনেছি' : 'Restock'}</span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* #2 Quiet secondary section at the bottom (keeps first screen calm for elderly users) */}
+          {/* Focused colorful action buttons */}
           <section className="space-y-4 pt-2">
             <h2 className="px-1 text-base font-bold text-[var(--muted)]">
               {bn ? 'অন্যান্য দরকারি কাজ' : 'More options'}
             </h2>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Link
                 href="/patient/prescriptions"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
               >
-                <Plus className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                <Plus className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'প্রেসক্রিপশন' : 'Prescriptions'}</span>
               </Link>
               <Link
                 href="/patient/history"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-teal)]"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-teal)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
               >
-                <History className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                <History className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'প্রেশার ও সুগার' : 'History & BP'}</span>
               </Link>
               <Link
                 href="/patient/summary-card"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-amber)]"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
               >
-                <FileText className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                <FileText className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'ডাক্তারের কার্ড' : 'Visit Card'}</span>
               </Link>
               <Link
                 href="/medicines"
-                className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-emerald)]"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-emerald)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
               >
-                <Pill className="h-4 w-4 text-[var(--safe)]" strokeWidth={1.75} />
+                <Pill className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'কম দামের ওষুধ' : 'Savings'}</span>
               </Link>
             </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--card)] px-5 py-4">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--ink)] tabular-nums">
-                <Flame className="h-5 w-5 text-[var(--warn)]" strokeWidth={1.75} />
-                <span>
-                  {bn
-                    ? `টানা ${fmtNum(data.summary.streakDays, bn)} দিন নিয়মিত ওষুধ খাচ্ছেন`
-                    : `${fmtNum(data.summary.streakDays, bn)}-day adherence streak`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playOfflineAlarmSound(data.patientCard.alarmSound);
-                  setNotice({
-                    tone: 'safe',
-                    message: bn ? 'অ্যালার্ম সাউন্ড বাজানো হয়েছে।' : 'Alarm chime played.',
-                  });
-                }}
-                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-indigo)]"
-              >
-                <Bell className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-                <span>{bn ? 'অ্যালার্ম টেস্ট' : 'Test Alarm'}</span>
-              </button>
-            </div>
-
-            {/* Monthly Savings — tucked cleanly below for patient/family review */}
-            {savings && savings.items.length > 0 && (
-              <section className={softCard}>
-                <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
-                      <Tag className="h-4 w-4" strokeWidth={1.75} />
-                    </span>
-                    <h3 className="text-[16px] font-bold text-[var(--ink)]">
-                      {bn ? 'কম দামের একই ওষুধ (সাশ্রয়)' : 'Cheaper same-generic options'}
-                    </h3>
-                  </div>
-                  <span className="rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-bold text-[var(--safe)] tabular-nums">
-                    ৳{fmtNum(Math.round(savings.total_monthly_savings_bdt), bn)}
-                  </span>
-                </div>
-                <div className="divide-y divide-[var(--border)]">
-                  {savings.items.slice(0, 3).map((item) => (
-                    <div key={item.schedule_id} className="space-y-1 px-6 py-3.5">
-                      <p className="text-sm font-bold text-[var(--ink)]">
-                        {bn
-                          ? item.current_brand.name_bn || item.current_brand.name_en
-                          : item.current_brand.name_en}{' '}
-                        →{' '}
-                        <span className="text-[var(--safe)]">
-                          {bn
-                            ? item.suggested_brand.name_bn || item.suggested_brand.name_en
-                            : item.suggested_brand.name_en}
-                        </span>
-                      </p>
-                      <p className="text-sm text-[var(--muted)] tabular-nums">
-                        {bn
-                          ? `মাসে আনুমানিক ৳${fmtNum(Math.round(item.monthly_savings_bdt), bn)} সাশ্রয়`
-                          : `Est. ৳${fmtNum(Math.round(item.monthly_savings_bdt), bn)}/mo savings`}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="border-t border-[var(--border)] px-6 py-3">
-                  <Disclaimer variant="price" className="mb-2" />
-                  <Link
-                    href="/patient/prescriptions"
-                    className="inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
-                  >
-                    {bn
-                      ? 'ডাক্তারের পরামর্শে ব্র্যান্ড পরিবর্তন দেখুন'
-                      : 'View brand options in Prescriptions'}
-                  </Link>
-                </div>
-              </section>
-            )}
           </section>
 
           <Disclaimer variant="card" />
@@ -1296,9 +1285,7 @@ function PatientTodayInner() {
           <p className="text-base text-[var(--ink)]">
             {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
             <strong>
-              {bn
-                ? skipTarget?.schedule.nameBn || skipTarget?.schedule.nameEn
-                : skipTarget?.schedule.nameEn}
+              {formatMedicineName(skipTarget?.schedule.nameEn, skipTarget?.schedule.nameBn)}
             </strong>
           </p>
           <Input
@@ -1377,120 +1364,203 @@ function PatientTodayInner() {
         </div>
       </Modal>
 
-      {/* Emergency Card modal */}
+      {/* Medicine Stock modal (sorted LOW -> HIGH) with inline Restock */}
       <Modal
-        open={showEmergency}
-        title={bn ? 'জরুরি স্বাস্থ্য কার্ড' : 'Emergency Health Card'}
-        onClose={() => setShowEmergency(false)}
+        open={showStockModal}
+        title={bn ? 'সব ওষুধের স্টক (কমগুলো আগে)' : 'Medicine Stock (Lowest First)'}
+        onClose={() => {
+          setShowStockModal(false);
+          setRestockTarget(null);
+        }}
       >
-        {data && (
-          <div className="space-y-3 text-base text-[var(--ink)]">
-            <p>
-              {bn ? 'নাম:' : 'Patient:'} <strong>{data.patientCard.name}</strong>
-            </p>
-            <p>
-              {bn ? 'রক্তের গ্রুপ:' : 'Blood Group:'}{' '}
-              <strong>{data.patientCard.bloodGroup || (bn ? 'দেওয়া হয়নি' : 'Not set')}</strong>
-            </p>
-            <p>
-              {bn ? 'দীর্ঘমেয়াদী রোগ:' : 'Conditions:'}{' '}
-              <strong>
-                {data.patientCard.chronicConditions.length > 0
-                  ? data.patientCard.chronicConditions.join(', ')
-                  : bn
-                    ? 'উল্লেখ নেই'
-                    : 'None listed'}
-              </strong>
-            </p>
+        {stockList.length === 0 ? (
+          <p className="text-base text-[var(--muted)]">
+            {bn ? 'এখনো কোনো ওষুধ যোগ করা হয়নি।' : 'No active medicines yet.'}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {stockList.map((item) => {
+              const isLow = item.stockCount !== null && item.stockCount <= 5;
+              const isMedium =
+                item.stockCount !== null && item.stockCount > 5 && item.stockCount <= 10;
+              const isEditing = restockTarget?.scheduleId === item.scheduleId;
+              return (
+                <div
+                  key={item.scheduleId}
+                  className={`rounded-2xl border px-4 py-3.5 ${
+                    isLow
+                      ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)]'
+                      : isMedium
+                        ? 'border-[var(--tint-amber-border)] bg-[var(--tint-amber)]'
+                        : 'border-[var(--border)] bg-[var(--navbar)]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-base font-bold text-[var(--ink)]">
+                        {formatMedicineName(item.nameEn, item.nameBn)}
+                      </p>
+                      <p className="text-sm text-[var(--muted)] tabular-nums">
+                        {fmtNum(item.dosageQty, bn)} {fmtUnit(item.dosageUnit, bn)}
+                        {item.isPrn ? (bn ? ' · দরকার হলে' : ' · As needed') : ''}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${
+                          isLow
+                            ? 'bg-[var(--danger)] text-white'
+                            : isMedium
+                              ? 'bg-[var(--warn)] text-white'
+                              : 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                        }`}
+                      >
+                        {item.stockCount !== null
+                          ? bn
+                            ? `${fmtNum(item.stockCount, bn)}টি বাকি`
+                            : `${fmtNum(item.stockCount, bn)} left`
+                          : bn
+                            ? 'হিসাব নেই'
+                            : 'Not tracked'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditing) {
+                            setRestockTarget(null);
+                          } else {
+                            setRestockTarget({
+                              scheduleId: item.scheduleId,
+                              nameEn: item.nameEn,
+                              nameBn: item.nameBn,
+                            });
+                            setRestockQty('10');
+                          }
+                        }}
+                        className={`inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors ${
+                          isEditing
+                            ? 'bg-[var(--canvas)] text-[var(--ink)]'
+                            : 'bg-[var(--accent)] text-white hover:bg-[var(--primary)]'
+                        }`}
+                      >
+                        <PackagePlus className="h-4 w-4" strokeWidth={2} />
+                        <span>
+                          {isEditing
+                            ? bn
+                              ? 'বন্ধ করুন'
+                              : 'Close'
+                            : bn
+                              ? 'নতুন কিনেছি'
+                              : 'Add Stock'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
 
-            <div className="rounded-2xl bg-[var(--tint-rose)] p-4">
-              <p className="font-bold text-[var(--danger)]">
-                {bn
-                  ? `অ্যালার্জি (${fmtNum(data.patientCard.allergyCount, bn)}টি)`
-                  : `Allergies (${fmtNum(data.patientCard.allergyCount, bn)})`}
-              </p>
-              {allergies.length > 0 ? (
-                <ul className="mt-1 list-disc pl-5 text-sm text-[var(--ink)]">
-                  {allergies.map((a) => (
-                    <li key={a.id}>
-                      <strong>{bn ? a.generic.nameBn : a.generic.nameEn}</strong>
-                      {a.reactionNote ? ` — ${a.reactionNote}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  {bn ? 'কোনো অ্যালার্জি যোগ করা হয়নি।' : 'No allergies recorded.'}
-                </p>
-              )}
-              <Link
-                href="/settings"
-                onClick={() => setShowEmergency(false)}
-                className="mt-2 inline-flex min-h-[48px] items-center text-sm font-semibold text-[var(--primary)] underline underline-offset-4"
-              >
-                {bn ? 'সেটিংস থেকে অ্যালার্জি যোগ বা পরিবর্তন করুন' : 'Manage allergies in Settings'}
-              </Link>
-            </div>
-
-            {data.patientCard.emergencyContactPhone ? (
-              <a
-                href={`tel:${data.patientCard.emergencyContactPhone}`}
-                className="mt-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--jewel-rose)] px-4 py-2 text-base font-bold text-white"
-              >
-                <Phone className="h-5 w-5" strokeWidth={1.75} />
-                <span>
-                  {bn ? 'জরুরি কল:' : 'Emergency Call:'} {data.patientCard.emergencyContactPhone}
-                </span>
-              </a>
-            ) : (
-              <Link href="/settings" onClick={() => setShowEmergency(false)}>
-                <Button variant="secondary" className="w-full rounded-full">
-                  {bn ? 'সেটিংস থেকে জরুরি নম্বর যোগ করুন' : 'Add emergency phone in Settings'}
-                </Button>
-              </Link>
-            )}
+                  {isEditing && (
+                    <form
+                      onSubmit={handleRestockSubmit}
+                      className="mt-3 space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5"
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        {[10, 20, 30].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setRestockQty(String(preset))}
+                            className={`inline-flex min-h-[48px] cursor-pointer items-center rounded-full px-4 text-sm font-bold tabular-nums transition-colors ${
+                              restockQty === String(preset)
+                                ? 'bg-[var(--primary)] text-white'
+                                : 'bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
+                            }`}
+                          >
+                            +{fmtNum(preset, bn)}
+                          </button>
+                        ))}
+                      </div>
+                      <Input
+                        id={`stock-add-${item.scheduleId}`}
+                        type="number"
+                        min="1"
+                        label={bn ? 'কয়টি নতুন ওষুধ কিনেছেন?' : 'How many units bought?'}
+                        value={restockQty}
+                        onChange={(e) => setRestockQty(e.target.value)}
+                        required
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="rounded-full"
+                          onClick={() => setRestockTarget(null)}
+                        >
+                          {bn ? 'বাতিল' : 'Cancel'}
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="accent"
+                          className="rounded-full"
+                          disabled={restockBusy}
+                        >
+                          {restockBusy
+                            ? bn
+                              ? 'আপডেট হচ্ছে...'
+                              : 'Updating...'
+                            : bn
+                              ? 'আপডেট করুন'
+                              : 'Update'}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </Modal>
 
-      {/* Restock Modal */}
+      {/* Early dose warning modal */}
       <Modal
-        open={!!restockTarget}
-        title={bn ? 'নতুন কেনা ওষুধ যোগ করুন' : 'Restock Medicine'}
-        onClose={() => setRestockTarget(null)}
+        open={!!earlyWarningDose}
+        title={bn ? 'এখনো খাওয়ার সময় হয়নি!' : 'Not Time Yet!'}
+        onClose={() => setEarlyWarningDose(null)}
       >
-        <form onSubmit={handleRestockSubmit} className="space-y-4">
-          <p className="text-base text-[var(--ink)]">
-            {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
-            <strong>
-              {bn
-                ? restockTarget?.medicine_name_bn || restockTarget?.medicine_name_en
-                : restockTarget?.medicine_name_en}
-            </strong>
-          </p>
-          <Input
-            id="today-restock-qty"
-            type="number"
-            min="1"
-            label={bn ? 'নতুন কতটি কিনেছেন?' : 'Units added'}
-            value={restockQty}
-            onChange={(e) => setRestockQty(e.target.value)}
-            required
-          />
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              className="rounded-full"
-              onClick={() => setRestockTarget(null)}
-            >
-              {bn ? 'বাতিল' : 'Cancel'}
-            </Button>
-            <Button type="submit" variant="accent" className="rounded-full" disabled={restockBusy}>
-              {restockBusy ? (bn ? 'আপডেট হচ্ছে...' : 'Saving...') : bn ? 'যোগ করুন' : 'Save'}
-            </Button>
+        {earlyWarningDose && data && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-2xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] p-4 text-[var(--danger)]">
+              <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0" strokeWidth={2} />
+              <div className="space-y-1 text-base">
+                <p className="font-bold">
+                  {formatMedicineName(
+                    earlyWarningDose.schedule.nameEn,
+                    earlyWarningDose.schedule.nameBn,
+                  )}
+                </p>
+                <p className="text-[var(--ink)]">
+                  {bn
+                    ? `এই ওষুধ খাওয়ার নির্ধারিত সময়: ${formatFullDoseWhen(earlyWarningDose, data.timezone, lang)}।`
+                    : `Scheduled time: ${formatFullDoseWhen(earlyWarningDose, data.timezone, lang)}.`}
+                </p>
+                <p className="text-sm font-medium text-[var(--muted)]">
+                  {bn
+                    ? 'সময়ের আগে ওষুধ খাবেন না। নির্ধারিত সময়ের ৩০ মিনিট আগে থেকে এটি চিহ্নিত করা যাবে।'
+                    : 'Please do not take medicine before its scheduled window (opens 30 minutes before due time).'}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="primary"
+                className="min-h-[48px] rounded-full px-6"
+                onClick={() => setEarlyWarningDose(null)}
+              >
+                {bn ? 'বুঝেছি' : 'Got it'}
+              </Button>
+            </div>
           </div>
-        </form>
+        )}
       </Modal>
     </div>
   );

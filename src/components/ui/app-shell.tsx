@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -59,17 +59,210 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
+  const restoringRef = useRef(false);
+  const currentPathRef = useRef(pathname);
+  const frozenScrollRef = useRef<number | null>(null);
+
+  // Site-wide scroll position memory (StrictMode-safe, works for Browser Back + in-app Links)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+
+    const saveY = (path: string, y: number) => {
+      if (!Number.isFinite(y) || y < 0) return;
+      try {
+        window.sessionStorage.setItem(`carehub_scroll_${path}`, String(Math.round(y)));
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    // Snapshot scroll position BEFORE link click / browser auto-scroll jumps the viewport
+    const onPointerDown = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('a[href]')) {
+        const y = Math.round(window.scrollY);
+        frozenScrollRef.current = y;
+        saveY(currentPathRef.current, y);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('a[href]')) {
+          const y = Math.round(window.scrollY);
+          frozenScrollRef.current = y;
+          saveY(currentPathRef.current, y);
+        }
+      }
+    };
+
+    const onPopState = () => {
+      // Browser Back/Forward doesn't fire pointerdown inside the page; snapshot outgoing path now
+      if (!restoringRef.current && frozenScrollRef.current === null) {
+        saveY(currentPathRef.current, window.scrollY);
+      }
+    };
+
+    const onPageHide = () => {
+      if (!restoringRef.current) {
+        saveY(currentPathRef.current, window.scrollY);
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
+
+  // Restore saved scroll position whenever `pathname` changes (idempotent across React StrictMode!)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    currentPathRef.current = pathname;
+    frozenScrollRef.current = null;
+
+    if (window.location.hash) {
+      restoringRef.current = false;
+      return;
+    }
+
+    const key = `carehub_scroll_${pathname}`;
+    let savedY = 0;
+    try {
+      savedY = Number(window.sessionStorage.getItem(key) || '0');
+    } catch {
+      savedY = 0;
+    }
+
+    // If this route has no saved scroll, jump cleanly to top
+    if (!Number.isFinite(savedY) || savedY <= 0) {
+      restoringRef.current = false;
+      return;
+    }
+
+    restoringRef.current = true;
+    let cancelled = false;
+    let finished = false;
+    let userScrolled = false;
+
+    const finish = () => {
+      if (cancelled || finished) return;
+      finished = true;
+      restoringRef.current = false;
+      observer.disconnect();
+      window.clearTimeout(t0);
+      window.clearTimeout(t1);
+      window.clearInterval(pollId);
+      window.clearTimeout(maxTimer);
+    };
+
+    const jumpInstant = (y: number) => {
+      // 'instant' overrides CSS `scroll-behavior: smooth` on <html>
+      window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+    };
+
+    const tryRestore = () => {
+      if (cancelled || finished || userScrolled) return;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (maxScroll >= savedY - 12) {
+        jumpInstant(Math.min(savedY, maxScroll));
+        if (Math.abs(window.scrollY - Math.min(savedY, maxScroll)) <= 20) {
+          finish();
+        }
+      }
+    };
+
+    const onManualScroll = () => {
+      userScrolled = true;
+      finish();
+    };
+    // Only stop restoring on deliberate fresh input AFTER a tiny settle window (ignore click inertia)
+    const armManualCancel = window.setTimeout(() => {
+      if (cancelled || finished) return;
+      window.addEventListener('wheel', onManualScroll, { passive: true, once: true });
+      window.addEventListener('touchmove', onManualScroll, { passive: true, once: true });
+    }, 350);
+
+    const observer = new MutationObserver(() => tryRestore());
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    const t0 = window.setTimeout(tryRestore, 16);
+    const t1 = window.setTimeout(tryRestore, 120);
+    const pollId = window.setInterval(tryRestore, 100);
+    const maxTimer = window.setTimeout(() => {
+      if (!finished && !userScrolled) {
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (maxScroll > 0) jumpInstant(Math.min(savedY, maxScroll));
+      }
+      finish();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(armManualCancel);
+      window.clearTimeout(t0);
+      window.clearTimeout(t1);
+      window.clearInterval(pollId);
+      window.clearTimeout(maxTimer);
+      observer.disconnect();
+      window.removeEventListener('wheel', onManualScroll);
+      window.removeEventListener('touchmove', onManualScroll);
+    };
+  }, [pathname]);
 
   useEffect(() => {
-    const onScroll = () => {
+    const pathForEffect = pathname;
+    const key = `carehub_scroll_${pathForEffect}`;
+    let rafId = 0;
+    const updateProgress = () => {
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
       setScrollProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
       setIsScrolled(window.scrollY > 16);
     };
-    onScroll();
+    const onScroll = () => {
+      updateProgress();
+      // Snapshot Y synchronously for this exact path; never let a stale rAF write across routes
+      if (
+        restoringRef.current ||
+        frozenScrollRef.current !== null ||
+        currentPathRef.current !== pathForEffect
+      ) {
+        return;
+      }
+      const capturedY = Math.round(window.scrollY);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        if (
+          restoringRef.current ||
+          frozenScrollRef.current !== null ||
+          currentPathRef.current !== pathForEffect
+        ) {
+          return;
+        }
+        try {
+          window.sessionStorage.setItem(key, String(capturedY));
+        } catch {
+          // ignore storage quota errors
+        }
+      });
+    };
+    updateProgress();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [pathname]);
 
   // Keep header alert badge live when authenticated and password reset is not pending

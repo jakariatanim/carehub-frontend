@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
   Bell,
@@ -9,7 +8,6 @@ import {
   CheckCheck,
   Info,
   Phone,
-  Pill,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -21,7 +19,6 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { Toast } from '@/components/ui/toast';
 
 interface AlertItem {
@@ -225,43 +222,27 @@ function NotificationsCenterInner() {
 
   return (
     <div className="space-y-6">
-      {/* Airy CareHub homepage-matched hero header */}
+      {/* Airy CareHub homepage-matched centered hero header */}
       <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-7 sm:px-8 sm:py-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
-                <Bell className="h-5 w-5" strokeWidth={1.75} />
-              </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)] tabular-nums">
-                {unreadCount > 0
-                  ? bn
-                    ? `${fmtNum(unreadCount, bn)}টি নতুন অ্যালার্ট`
-                    : `${unreadCount} unread`
-                  : bn
-                    ? 'অ্যালার্ট ও নিরাপত্তা'
-                    : 'Alerts & safety'}
-              </span>
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
-                {bn ? 'অ্যালার্ট সেন্টার' : 'Alerts center'}
-              </h1>
-              <p className="max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
-                {bn
-                  ? 'মিসড ডোজ, রিফিল ও নিরাপত্তা সতর্কতা—সব এক জায়গায় পরিষ্কারভাবে দেখুন ও ব্যবস্থা নিন।'
-                  : 'Missed doses, refill reminders, and safety warnings organized in one calm view.'}
-              </p>
-            </div>
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="space-y-1.5">
+            <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
+              {bn ? 'অ্যালার্ট সেন্টার' : 'Alerts center'}
+            </h1>
+            <p className="mx-auto max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
+              {bn
+                ? 'মিসড ডোজ, রিফিল ও নিরাপত্তা সতর্কতা—সব এক জায়গায় পরিষ্কারভাবে দেখুন ও ব্যবস্থা নিন।'
+                : 'Missed doses, refill reminders, and safety warnings organized in one calm view.'}
+            </p>
           </div>
 
           <button
             type="button"
             disabled={busyId === 'all' || unreadCount === 0}
             onClick={() => void handleMarkAllRead()}
-            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-[var(--border-strong)] disabled:hover:bg-[var(--card)] disabled:hover:text-[var(--ink)]"
           >
-            <CheckCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.75} />
+            <CheckCheck className="h-4 w-4" strokeWidth={1.75} />
             <span>{t(lang, 'markAllReadBtn')}</span>
           </button>
         </div>
@@ -491,24 +472,22 @@ function NotificationsCenterInner() {
                     {!isResolved &&
                       (userRole === 'PATIENT' ? (
                         <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 lg:pl-4">
-                          {!a.acknowledged_at && (
+                          {!a.acknowledged_at ? (
                             <button
                               type="button"
                               disabled={busyId === a.id}
                               onClick={() => void handleAcknowledge(a.id)}
-                              className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--navbar)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)] disabled:opacity-50"
+                              className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <Check className="h-4 w-4" strokeWidth={2} />
-                              <span>{bn ? 'ঠিক আছে' : 'Got it'}</span>
+                              <span>{bn ? 'ঠিক আছে, বুঝেছি' : 'Got it'}</span>
                             </button>
+                          ) : (
+                            <span className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--safe)]">
+                              <CheckCheck className="h-4 w-4" strokeWidth={2} />
+                              <span>{bn ? 'পড়া হয়েছে' : 'Read'}</span>
+                            </span>
                           )}
-                          <Link
-                            href="/patient/today"
-                            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                          >
-                            <Pill className="h-4 w-4" strokeWidth={1.75} />
-                            <span>{bn ? 'আজকের ওষুধে যান' : "Go to Today's Doses"}</span>
-                          </Link>
                         </div>
                       ) : (
                         <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 lg:pl-4">
@@ -552,8 +531,6 @@ function NotificationsCenterInner() {
           )}
         </section>
       )}
-
-      <Disclaimer variant="card" />
 
       <Modal
         open={Boolean(resolveTarget)}

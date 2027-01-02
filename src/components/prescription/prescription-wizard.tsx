@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { FileImage, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { API_URL, ApiError, apiFetch, getStoredToken } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { fmtNum, fmtUnit } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatMedicineName } from '@/lib/patient-format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -493,7 +493,7 @@ export function PrescriptionWizard({
                         }`}
                       >
                         <p className="text-base font-bold text-[var(--ink)]">
-                          {item.name_en} / {item.name_bn}
+                          {formatMedicineName(item.name_en, item.name_bn)}
                         </p>
                         <p className="text-sm text-[var(--muted)] tabular-nums">
                           {item.company} · ৳{fmtNum(item.unit_price, bn)} /{' '}
@@ -510,7 +510,7 @@ export function PrescriptionWizard({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--safe)] bg-[var(--navbar)] p-3">
                 <div>
                   <p className="text-lg font-bold text-[var(--ink)]">
-                    {selectedBrand.name_en} / {selectedBrand.name_bn}
+                    {formatMedicineName(selectedBrand.name_en, selectedBrand.name_bn)}
                   </p>
                   <p className="text-sm text-[var(--muted)]">{selectedBrand.company}</p>
                 </div>

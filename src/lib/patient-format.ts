@@ -27,6 +27,41 @@ export function fmtUnit(unit: string, bn: boolean): string {
   return map[u] ?? unit;
 }
 
+/**
+ * Strips Bengali/English strength tokens (e.g. "৫০ মি.গ্রা.", "50mg", "৫/৪০")
+ * from a Bengali medicine name so it renders cleanly inside parentheses.
+ */
+export function stripStrengthBn(nameBn: string): string {
+  return nameBn
+    .replace(
+      /\s*\d+([./]\d+)?\s*(mg|mcg|g|ml|iu|%|মি\.গ্রা\.|এমজি|মিলিগ্রাম|মাইক্রোগ্রাম|মি\.লি\.|গ্রাম|আইইউ|মিলি)\.?/gi,
+      '',
+    )
+    .replace(
+      /\s*[০-৯]+([./][০-৯]+)?\s*(মি\.গ্রা\.|এমজি|মিলিগ্রাম|মাইক্রোগ্রাম|মি\.লি\.|গ্রাম|আইইউ|মিলি|mg|mcg|g|ml|iu)\.?/gi,
+      '',
+    )
+    .replace(/\s+[০-৯0-9]+([./][০-৯0-9]+)?\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .replace(/[-–—·,]+$/g, '')
+    .trim();
+}
+
+/**
+ * Site-wide medicine display format:
+ * English name (with strength) first, followed by Bengali name in parentheses (without strength).
+ * Example: "A-Fenac 50mg (এ-ফেনাক)"
+ */
+export function formatMedicineName(nameEn?: string | null, nameBn?: string | null): string {
+  const en = (nameEn ?? '').trim();
+  const bnClean = stripStrengthBn(nameBn ?? '');
+  if (en && bnClean && bnClean.toLowerCase() !== en.toLowerCase()) {
+    return `${en} (${bnClean})`;
+  }
+  return en || bnClean;
+}
+
 export function friendlyZone(tz: string, bn: boolean): string {
   if (tz === 'Asia/Dhaka') return bn ? 'ঢাকা' : 'Dhaka';
   if (tz === 'Asia/Riyadh') return bn ? 'রিয়াদ' : 'Riyadh';

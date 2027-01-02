@@ -9,7 +9,7 @@ import { AuthGate } from '@/components/ui/auth-gate';
 import { Disclaimer } from '@/components/ui/disclaimer';
 import { ErrorState } from '@/components/ui/error';
 import { Skeleton } from '@/components/ui/skeleton';
-import { fmtNum, fmtUnit, formatClock24ToLabel } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatClock24ToLabel, formatMedicineName } from '@/lib/patient-format';
 
 interface SummaryCardData {
   generatedAt: string;
@@ -309,9 +309,7 @@ function PatientSummaryCardInner() {
                 {data.activeMedicines.map((m) => (
                   <p key={m.id}>
                     ·{' '}
-                    <strong>
-                      {bn ? `${m.nameEn}${m.nameBn ? ` / ${m.nameBn}` : ''}` : m.nameEn}
-                    </strong>{' '}
+                    <strong>{formatMedicineName(m.nameEn, m.nameBn)}</strong>{' '}
                     — {fmtNum(m.dosageQty, bn)} {fmtUnit(m.dosageUnit, bn)} (
                     {m.scheduleType === 'prn'
                       ? bn

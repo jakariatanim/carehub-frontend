@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { fmtNum, fmtUnit, friendlyZone } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatMedicineName, friendlyZone } from '@/lib/patient-format';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 import { VitalsPanel } from '@/components/vitals';
 import { PrescriptionWizard } from '@/components/prescription';
@@ -608,9 +608,11 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             ) : (
               <div className="divide-y divide-[var(--border)]">
                 {doses.map((d) => {
-                  const name = bn
-                    ? d.schedule?.nameBn || d.schedule?.nameEn || 'ওষুধ'
-                    : d.schedule?.nameEn || d.schedule?.nameBn || 'Medicine';
+                  const name = d.schedule
+                    ? formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)
+                    : bn
+                      ? 'ওষুধ'
+                      : 'Medicine';
                   const isTaken = d.status === 'taken' || d.status === 'taken_late';
                   const isMissed = d.status === 'missed';
                   const isSkipped = d.status === 'skipped';
@@ -779,9 +781,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
               ) : (
                 <div className="divide-y divide-[var(--border)]">
                   {schedules.map((s) => {
-                    const sName = bn
-                      ? s.brand?.nameBn || s.brand?.nameEn || s.customName || 'ওষুধ'
-                      : s.brand?.nameEn || s.customName || 'Medicine';
+                    const sName = s.brand
+                      ? formatMedicineName(s.brand.nameEn, s.brand.nameBn)
+                      : s.customName || (bn ? 'ওষুধ' : 'Medicine');
                     return (
                       <div
                         key={s.id}
@@ -1028,11 +1030,9 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
           <p className="text-base text-[var(--ink)]">
             {bn ? 'ওষুধ:' : 'Medicine:'}{' '}
             <strong>
-              {bn
-                ? restockTarget?.brand?.nameBn ||
-                  restockTarget?.brand?.nameEn ||
-                  restockTarget?.customName
-                : restockTarget?.brand?.nameEn || restockTarget?.customName}
+              {restockTarget?.brand
+                ? formatMedicineName(restockTarget.brand.nameEn, restockTarget.brand.nameBn)
+                : restockTarget?.customName}
             </strong>
           </p>
           <Input
