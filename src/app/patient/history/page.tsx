@@ -346,7 +346,7 @@ function PatientHistoryInner() {
             type="button"
             aria-pressed={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 text-base font-bold transition-all ${
+            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border px-3 text-sm leading-snug font-bold transition-[color,background-color,border-color,opacity] sm:gap-2 sm:px-4 sm:text-base ${
               activeTab === 'history'
                 ? 'border-[var(--jewel-indigo)] bg-[var(--jewel-indigo)] text-white'
                 : 'border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] hover:bg-[var(--jewel-indigo)] hover:text-white'
@@ -359,7 +359,7 @@ function PatientHistoryInner() {
             type="button"
             aria-pressed={activeTab === 'vitals'}
             onClick={() => setActiveTab('vitals')}
-            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--jewel-emerald)] bg-[var(--jewel-emerald)] px-4 text-base font-bold text-white transition-all ${
+            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[var(--jewel-emerald)] bg-[var(--jewel-emerald)] px-3 text-sm leading-snug font-bold text-white transition-[color,background-color,border-color,opacity] sm:gap-2 sm:px-4 sm:text-base ${
               activeTab === 'vitals'
                 ? 'opacity-100'
                 : 'opacity-90 hover:opacity-100'
@@ -427,7 +427,7 @@ function PatientHistoryInner() {
           ) : history ? (
             <>
               {/* Clickable summary jewel cards */}
-              <div className="grid grid-cols-2 gap-3 border-b border-[var(--border)] p-5 sm:p-6 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 border-b border-[var(--border)] p-4 sm:gap-3 sm:p-6 lg:grid-cols-4">
                 <button
                   type="button"
                   onClick={() => selectStatusFilter('all')}
@@ -514,7 +514,7 @@ function PatientHistoryInner() {
 
               {/* Grouped-by-date dose list */}
               {filteredDoses.length === 0 ? (
-                <div className="p-8">
+                <div className="p-5 sm:p-8">
                   <EmptyState message={emptyMessageForFilter()} />
                 </div>
               ) : (

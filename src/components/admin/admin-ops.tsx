@@ -416,7 +416,7 @@ function AdminOpsInner() {
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Link
               href="/admin/catalog?tab=users"
-              className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-indigo)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
             >
               <p className="text-sm font-medium text-white/80">{t(lang, 'kpiUsersLabel')}</p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -436,7 +436,7 @@ function AdminOpsInner() {
                     ? '/admin/catalog?tab=users&filter=inactive'
                     : '/admin/catalog?tab=users'
               }
-              className={`rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90 ${
+              className={`rounded-2xl px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4 ${
                 lockedUsersCount > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-emerald)]'
               }`}
             >
@@ -453,7 +453,7 @@ function AdminOpsInner() {
 
             <Link
               href="/admin/catalog?tab=brands&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-amber)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-amber)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
             >
               <p className="text-sm font-medium text-white/80">
                 {bn ? 'যাচাই বাকি ব্র্যান্ড' : 'Unverified brands'}
@@ -468,7 +468,7 @@ function AdminOpsInner() {
 
             <Link
               href="/admin/catalog?tab=interactions&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white transition-opacity duration-150 hover:opacity-90"
+              className="rounded-2xl bg-[var(--jewel-teal)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
             >
               <p className="text-sm font-medium text-white/80">{t(lang, 'dqDraftRules')}</p>
               <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
@@ -756,7 +756,7 @@ function AdminOpsInner() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-md lg:bottom-6 lg:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}

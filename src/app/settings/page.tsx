@@ -804,7 +804,7 @@ function SettingsInner() {
                 <p className="text-sm font-semibold text-[var(--ink)]">
                   {bn ? 'খাবারের স্বাভাবিক সময় (ঐচ্ছিক)' : 'Default Meal Times (optional)'}
                 </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                   <Input
                     id="mt-mb"
                     type="time"
@@ -889,8 +889,8 @@ function SettingsInner() {
                   }}
                   placeholder={
                     bn
-                      ? 'ওষুধ বা জেনেরিক খুঁজুন (যেমন: Napa, Amoxicillin)...'
-                      : 'Search medicine/generic (e.g. Napa, Amoxicillin)...'
+                      ? 'ওষুধ বা জেনেরিক খুঁজুন...'
+                      : 'Search medicine/generic...'
                   }
                   className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
                 />
@@ -914,7 +914,7 @@ function SettingsInner() {
                         setSelectedGeneric(g);
                         setAllergyOptions([]);
                       }}
-                      className={`flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
+                      className={`flex min-h-[48px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
                         selectedGeneric?.generic_id === g.generic_id
                           ? 'bg-[var(--tint-emerald)] font-bold text-[var(--safe)]'
                           : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'

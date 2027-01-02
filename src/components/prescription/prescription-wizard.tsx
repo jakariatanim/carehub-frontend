@@ -551,7 +551,7 @@ export function PrescriptionWizard({
                           setDosageUnit(item.dosage_form || 'tablet');
                           setSearchResults([]);
                         }}
-                        className={`flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
+                        className={`flex min-h-[48px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
                           isSelected
                             ? 'bg-[var(--tint-emerald)] font-bold text-[var(--safe)]'
                             : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'

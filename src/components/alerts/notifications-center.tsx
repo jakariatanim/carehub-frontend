@@ -289,8 +289,8 @@ function NotificationsCenterInner() {
                   label:
                     userRole === 'PATIENT'
                       ? bn
-                        ? 'রিমাইন্ডার ও সতর্কতা'
-                        : 'Reminders & warnings'
+                        ? 'সতর্কতা'
+                        : 'Warnings'
                       : bn
                         ? 'সতর্কতা (রিফিল)'
                         : 'Warnings',
@@ -308,7 +308,7 @@ function NotificationsCenterInner() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilterMode(key)}
-                  className={`flex cursor-pointer items-center gap-3.5 rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 ${bg} ${
+                  className={`flex h-full cursor-pointer flex-col items-start justify-between gap-2 rounded-2xl px-3.5 py-3 text-left text-white transition-opacity duration-150 sm:flex-row sm:items-center sm:justify-start sm:gap-3.5 sm:px-5 sm:py-4 ${bg} ${
                     active
                       ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                       : 'opacity-80 hover:opacity-100'
@@ -565,7 +565,7 @@ function NotificationsCenterInner() {
       </Modal>
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-md lg:bottom-6 lg:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}

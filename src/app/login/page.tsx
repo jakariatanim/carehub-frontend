@@ -234,7 +234,7 @@ function LoginFormContent() {
                   <input
                     id="identifier"
                     type="text"
-                    placeholder={bn ? '017XXXXXXXX বা ইমেইল' : '017XXXXXXXX or email'}
+                    placeholder={bn ? '01712345678 / email' : '01712345678 or email'}
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
@@ -254,7 +254,7 @@ function LoginFormContent() {
                     <input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder={bn ? 'আপনার পাসওয়ার্ড দিন' : 'Enter your password'}
+                      placeholder={bn ? 'পাসওয়ার্ড লিখুন' : 'Enter password'}
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -288,7 +288,7 @@ function LoginFormContent() {
                         if (identifier.includes('@')) setResetEmail(identifier.trim());
                         setMode('forgot-email');
                       }}
-                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 text-left text-sm font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
+                      className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 text-left text-base font-semibold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)] sm:text-sm"
                     >
                       <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>
@@ -451,7 +451,7 @@ function LoginFormContent() {
                   )}
                 </button>
 
-                <div className="flex items-center justify-between gap-3 pt-1 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-base sm:text-sm">
                   <button
                     type="button"
                     onClick={() => {
@@ -459,7 +459,7 @@ function LoginFormContent() {
                       setSuccessMsg(null);
                       setMode('forgot-email');
                     }}
-                    className="cursor-pointer font-semibold text-[var(--primary)] underline underline-offset-4 hover:text-[var(--accent)]"
+                    className="inline-flex min-h-[48px] cursor-pointer items-center font-semibold text-[var(--primary)] underline underline-offset-4 hover:text-[var(--accent)]"
                   >
                     {bn ? 'আবার OTP পাঠান' : 'Resend OTP'}
                   </button>
@@ -470,7 +470,7 @@ function LoginFormContent() {
                       setSuccessMsg(null);
                       setMode('login');
                     }}
-                    className="cursor-pointer font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+                    className="inline-flex min-h-[48px] cursor-pointer items-center font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
                   >
                     {bn ? 'লগইনে ফিরে যান' : 'Back to Login'}
                   </button>

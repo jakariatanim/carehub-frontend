@@ -374,8 +374,8 @@ function MedicinesExplorerInner() {
                 }}
                 placeholder={
                   bn
-                    ? 'যেমন: Napa, Sergel, নাপা, সার্জেল, প্যারাসিটামল...'
-                    : 'e.g. Napa, Sergel, Paracetamol, Amlodipine...'
+                    ? 'Napa, নাপা, Sergel...'
+                    : 'Napa, Sergel, Paracetamol...'
                 }
                 aria-label={t(lang, 'searchLabel')}
                 autoComplete="off"
@@ -409,7 +409,7 @@ function MedicinesExplorerInner() {
                       setAltData(null);
                       void loadMedicines(sug.name_en, category);
                     }}
-                    className="flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]"
+                    className="flex min-h-[48px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]"
                   >
                     <span className="truncate">
                       {formatMedicineName(sug.name_en, sug.name_bn)}
@@ -474,7 +474,7 @@ function MedicinesExplorerInner() {
           onRetry={() => void loadMedicines(query, category)}
         />
       ) : items.length === 0 ? (
-        <div className={`rounded-3xl p-12 text-center text-sm text-[var(--muted)] ${softCard}`}>
+        <div className={`rounded-3xl p-6 text-center text-sm text-[var(--muted)] sm:p-10 ${softCard}`}>
           {t(lang, 'noMedicinesFound')}
         </div>
       ) : (
@@ -587,7 +587,7 @@ function MedicinesExplorerInner() {
                     {isSelected && (
                       <div className="space-y-4 border-t border-[var(--border-strong)] bg-[var(--tint-emerald)]/50 px-6 py-4">
                         <div className="flex flex-wrap items-end justify-between gap-3">
-                          <div className="w-full max-w-[220px]">
+                          <div className="w-full sm:max-w-[220px]">
                             <Input
                               id={`weekly-units-${brand.id}`}
                               type="number"
@@ -714,7 +714,7 @@ function MedicinesExplorerInner() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-md lg:bottom-6 lg:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}

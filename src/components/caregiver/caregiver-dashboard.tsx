@@ -882,7 +882,7 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'all'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-indigo)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 sm:px-5 sm:py-4 ${
                 patientFilter === 'all'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
@@ -902,7 +902,7 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'taken'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-emerald)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 sm:px-5 sm:py-4 ${
                 patientFilter === 'taken'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
@@ -933,7 +933,7 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'attention'}
-              className={`cursor-pointer rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl px-3.5 py-3.5 text-left text-white transition-opacity duration-150 sm:px-5 sm:py-4 ${
                 totalMissed > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-amber)]'
               } ${
                 patientFilter === 'attention'
@@ -959,7 +959,7 @@ function CaregiverDashboardInner() {
                 scrollToSection('patients-section');
               }}
               aria-pressed={patientFilter === 'refills'}
-              className={`cursor-pointer rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white transition-opacity duration-150 ${
+              className={`cursor-pointer rounded-2xl bg-[var(--jewel-teal)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 sm:px-5 sm:py-4 ${
                 patientFilter === 'refills'
                   ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                   : 'opacity-85 hover:opacity-100'
@@ -1196,7 +1196,7 @@ function CaregiverDashboardInner() {
                       onChange={(e) => setPatientSearch(e.target.value)}
                       placeholder={bn ? 'রোগী খুঁজুন' : 'Search patient'}
                       aria-label={bn ? 'রোগী খুঁজুন' : 'Search patient'}
-                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                      className="min-h-[48px] w-full rounded-lg border border-[var(--input-border)] bg-[var(--navbar)] py-1.5 pr-3 pl-9 text-base text-[var(--ink)] placeholder:text-[var(--muted)] transition-colors duration-150 focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-[var(--focus)] sm:text-sm"
                     />
                   </div>
                 )}
@@ -1308,7 +1308,7 @@ function CaregiverDashboardInner() {
                       </button>
 
                       {/* Daily adherence bar with BOTH taken/total and missed */}
-                      <div className="flex min-w-[210px] items-center gap-3 pl-5 lg:pl-0">
+                      <div className="flex w-full min-w-0 items-center gap-3 pl-0 sm:pl-5 lg:w-auto lg:min-w-[210px] lg:pl-0">
                         {isFailed ? (
                           <button
                             type="button"
@@ -1488,17 +1488,17 @@ function CaregiverDashboardInner() {
                 {allAlerts.slice(0, 5).map((a) => (
                   <div
                     key={a.id}
-                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 text-sm"
+                    className="flex flex-col gap-3 px-4 py-3.5 text-sm sm:flex-row sm:items-start sm:justify-between sm:px-5"
                   >
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                       <span
                         className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
                           a.severity === 'RED' ? 'bg-[var(--danger)]' : 'bg-[var(--warn)]'
                         }`}
                         aria-hidden="true"
                       />
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="font-medium text-[var(--ink)]">
+                      <div className="min-w-0 flex-1 space-y-0.5 break-words">
+                        <p className="text-base leading-snug font-medium text-[var(--ink)] sm:text-sm">
                           {patientNameMap.get(a.patient_id) ? (
                             <span className="text-[var(--muted)]">
                               {patientNameMap.get(a.patient_id)} ·{' '}
@@ -1506,10 +1506,12 @@ function CaregiverDashboardInner() {
                           ) : null}
                           {bn ? a.title_bn : a.title_en}
                         </p>
-                        <p className="text-[var(--muted)]">{bn ? a.message_bn : a.message_en}</p>
+                        <p className="text-sm leading-relaxed text-[var(--muted)]">
+                          {bn ? a.message_bn : a.message_en}
+                        </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 pl-5 sm:pl-0">
+                    <div className="flex shrink-0 items-center justify-between gap-3 pl-4.5 sm:justify-end sm:pl-0">
                       <span className="text-sm text-[var(--muted)] tabular-nums">
                         {formatShortTime(a.created_at, lang)}
                       </span>
@@ -1989,7 +1991,7 @@ function CaregiverDashboardInner() {
       </Modal>
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-md lg:bottom-6 lg:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}

@@ -20,7 +20,7 @@ export function Toast({ tone = 'safe', message, onClose }: ToastProps) {
   return (
     <div
       role="status"
-      className={`flex items-center gap-2 rounded-lg border bg-[var(--card)] px-4 py-3 text-sm font-medium ${color}`}
+      className={`flex items-center gap-2.5 rounded-xl border bg-[var(--card)] px-4 py-3 text-base font-medium sm:text-sm ${color}`}
     >
       <Icon className="h-5 w-5 shrink-0" />
       <span className="flex-1 text-[var(--ink)]">{message}</span>
@@ -29,7 +29,7 @@ export function Toast({ tone = 'safe', message, onClose }: ToastProps) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-md px-2 text-base font-bold text-[var(--muted)] transition-colors hover:bg-[var(--navbar)] hover:text-[var(--ink)] active:bg-[var(--canvas)]"
+          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg px-2 text-lg font-bold text-[var(--muted)] transition-colors hover:bg-[var(--navbar)] hover:text-[var(--ink)] active:bg-[var(--canvas)]"
         >
           ×
         </button>

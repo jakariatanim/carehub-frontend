@@ -687,7 +687,7 @@ function PatientTodayInner() {
       <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 py-6 sm:px-8">
         {/* Centered Live Time + Date */}
         <div className="mb-5 flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--card)] px-5 py-3.5 text-center">
-          <div className="inline-flex items-center gap-2 text-2xl font-bold tracking-wide text-[var(--primary)] tabular-nums sm:text-[30px]">
+          <div className="inline-flex items-center gap-2 text-[22px] font-bold tracking-wide whitespace-nowrap text-[var(--primary)] tabular-nums sm:text-[30px]">
             <Clock className="h-6 w-6 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
             <span>{formatLiveClock(nowClock, data?.timezone ?? 'Asia/Dhaka', lang)}</span>
           </div>
@@ -727,7 +727,7 @@ function PatientTodayInner() {
           <button
             type="button"
             onClick={() => setShowStockModal(true)}
-            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
+            className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-base font-bold text-white transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
           >
             <Boxes className="h-5 w-5 text-white" strokeWidth={2} />
             <span>{bn ? 'ওষুধের স্টক' : 'Medicine Stock'}</span>
@@ -776,7 +776,7 @@ function PatientTodayInner() {
               type="button"
               onClick={() => setNotice(null)}
               aria-label={bn ? 'বন্ধ করুন' : 'Close'}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--card)]/60"
+              className="inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--card)]/60"
             >
               <XCircle className="h-5 w-5" strokeWidth={1.75} />
             </button>
@@ -833,7 +833,7 @@ function PatientTodayInner() {
 
           {/* #1 BIG SENIOR-FRIENDLY FOCUS CARD: "এখন আপনার ওষুধ" */}
           {data.doses.length === 0 ? (
-            <div className={`${softCard} space-y-4 p-8 text-center`}>
+            <div className={`${softCard} space-y-4 p-5 text-center sm:p-8`}>
               <EmptyState
                 message={
                   bn
@@ -1242,28 +1242,28 @@ function PatientTodayInner() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Link
                 href="/patient/prescriptions"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-2.5 py-3 text-center text-sm leading-snug font-bold text-white transition-[transform,opacity] duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base"
               >
                 <Plus className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'প্রেসক্রিপশন' : 'Prescriptions'}</span>
               </Link>
               <Link
                 href="/patient/history"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-teal)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-teal)] px-2.5 py-3 text-center text-sm leading-snug font-bold text-white transition-[transform,opacity] duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base"
               >
                 <History className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'প্রেশার ও সুগার' : 'History & BP'}</span>
               </Link>
               <Link
                 href="/patient/summary-card"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-amber)] px-2.5 py-3 text-center text-sm leading-snug font-bold text-white transition-[transform,opacity] duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base"
               >
                 <FileText className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'ডাক্তারের কার্ড' : 'Visit Card'}</span>
               </Link>
               <Link
                 href="/medicines"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-emerald)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
+                className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-emerald)] px-2.5 py-3 text-center text-sm leading-snug font-bold text-white transition-[transform,opacity] duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5 sm:px-4 sm:text-base"
               >
                 <Pill className="h-5 w-5 shrink-0" strokeWidth={2.2} />
                 <span>{bn ? 'কম দামের ওষুধ' : 'Savings'}</span>

@@ -10,12 +10,12 @@ import {
   Bell,
   CalendarClock,
   FileText,
+  HelpCircle,
   History,
   Home,
   LayoutGrid,
   LogIn,
   LogOut,
-  Menu,
   Minus,
   Pill,
   Plus,
@@ -23,9 +23,8 @@ import {
   Settings,
   Shield,
   Sparkles,
-  UserPlus,
+  User,
   Users,
-  X,
 } from 'lucide-react';
 import { t } from '@/i18n';
 import { apiFetch } from '@/lib/api';
@@ -56,7 +55,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     decreaseFont,
     refreshUnreadCount,
   } = useApp();
-  const [moreOpen, setMoreOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
   const restoringRef = useRef(false);
@@ -273,7 +271,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   const handleLogout = async () => {
-    setMoreOpen(false);
     try {
       await apiFetch('/api/v1/auth/logout', { method: 'POST' });
     } catch {
@@ -320,45 +317,35 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileNav: NavLinkItem[] =
     role === 'ADMIN'
       ? [
-          { href: '/admin', label: t(lang, 'navAdmin'), Icon: Shield },
+          { href: '/admin', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
           { href: '/admin/catalog', label: t(lang, 'navCatalog'), Icon: LayoutGrid },
-          { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
+          { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+          { href: '/settings', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
         ]
       : role === 'CAREGIVER'
         ? [
-            { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
+            { href: '/caregiver/dashboard', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
             { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
-            { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
+            { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+            { href: '/settings', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
           ]
         : role === 'PATIENT'
           ? [
-              { href: '/patient/today', label: t(lang, 'navToday'), Icon: CalendarClock },
-              { href: '/patient/history', label: t(lang, 'navHistory'), Icon: History },
-              { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
+              { href: '/patient/today', label: lang === 'bn' ? 'আজ' : 'Today', Icon: CalendarClock },
+              { href: '/patient/prescriptions', label: lang === 'bn' ? 'তালিকা' : 'List', Icon: FileText },
+              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+              { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
+              { href: '/settings', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
             ]
           : [
               { href: '/', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
-              { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
-              { href: '/login', label: t(lang, 'login'), Icon: LogIn },
-              { href: '/register', label: t(lang, 'register'), Icon: UserPlus },
+              { href: '/#features', label: lang === 'bn' ? 'সুবিধা' : 'Features', Icon: Sparkles },
+              { href: '/faq', label: lang === 'bn' ? 'সাহায্য' : 'Help', Icon: HelpCircle },
+              { href: '/login', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
             ];
 
-  const moreMenuItems: NavLinkItem[] =
-    role === 'PATIENT'
-      ? [
-          { href: '/patient/prescriptions', label: t(lang, 'navPrescriptions'), Icon: FileText },
-          { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
-          { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
-          { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
-        ]
-      : role === 'CAREGIVER'
-        ? [{ href: '/settings', label: t(lang, 'navSettings'), Icon: Settings }]
-        : [
-            { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
-            { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
-          ];
-
   const isRouteActive = (href: string) => {
+    if (href.includes('#')) return false;
     if (href === '/') return pathname === '/';
     if (href === '/admin') return pathname === '/admin';
     return pathname === href || pathname.startsWith(href + '/');
@@ -385,13 +372,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header
-        className={`no-print sticky top-0 z-30 transition-all duration-300 ${
+        className={`no-print sticky top-0 z-30 transition-[background-color,border-color] duration-300 ${
           isScrolled
-            ? 'border-b border-[var(--border)]/50 bg-[var(--navbar)]/75 backdrop-blur-xl'
+            ? 'border-b border-[var(--border)]/50 bg-[var(--navbar)]/85 backdrop-blur-xl'
             : 'border-b border-transparent bg-[var(--navbar)]'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-3 xl:gap-2.5 xl:px-4">
+        <div className="mx-auto flex min-h-[64px] max-w-7xl items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 xl:gap-2.5 xl:px-4">
           {/* Left: Logo — crisp scale animation on hover, zero color fading */}
           <Link
             href="/"
@@ -400,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <img
               src="/logo.png"
               alt="CareHub"
-              className="h-7 w-auto object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95 xl:h-8"
+              className="h-[26px] w-auto max-w-[110px] object-contain transition-transform duration-300 ease-out group-hover:scale-105 group-hover:-rotate-1 group-active:scale-95 sm:h-7 sm:max-w-none xl:h-8"
             />
           </Link>
 
@@ -440,7 +427,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div
               role="group"
               aria-label={lang === 'bn' ? 'ফন্টের সাইজ' : 'Font size'}
-              className="inline-flex h-12 items-center overflow-hidden rounded-full border border-[var(--border)]/70 bg-[var(--card)]/80"
+              className="inline-flex h-[48px] items-center overflow-hidden rounded-full border border-[var(--border)]/70 bg-[var(--card)]/80"
             >
               <button
                 type="button"
@@ -448,7 +435,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 0}
                 aria-label={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
                 title={lang === 'bn' ? 'ফন্ট ছোট করুন' : 'Decrease font size'}
-                className="inline-flex h-full w-9 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
+                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -461,7 +448,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     ? `ফন্ট সাইজ: ${fontScale === 0 ? 'নরমাল' : fontScale === 1 ? 'বড়' : 'আরও বড়'} (ক্লিক করে নরমাল করুন)`
                     : `Font size: ${fontScale === 0 ? 'Normal' : fontScale === 1 ? 'Large' : 'Extra Large'} (click to reset)`
                 }
-                className={`inline-flex h-full min-w-[34px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)]/45 px-1.5 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] ${
+                className={`inline-flex h-full min-w-[30px] cursor-pointer flex-col items-center justify-center border-x border-[var(--border)]/45 px-1 leading-none transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--primary)] sm:min-w-[34px] sm:px-1.5 ${
                   fontScale > 0 ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
                 }`}
               >
@@ -470,7 +457,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {[0, 1, 2].map((lvl) => (
                     <span
                       key={lvl}
-                      className={`h-1 rounded-full transition-all duration-200 ${
+                      className={`h-1 rounded-full transition-[width,background-color] duration-200 ${
                         lvl <= fontScale
                           ? 'w-1.5 bg-[var(--accent)]'
                           : 'w-1 bg-[var(--border-strong)]'
@@ -485,7 +472,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 disabled={fontScale === 2}
                 aria-label={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
                 title={lang === 'bn' ? 'ফন্ট বড় করুন' : 'Increase font size'}
-                className="inline-flex h-full w-9 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
+                className="inline-flex h-full w-8 cursor-pointer items-center justify-center text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--canvas)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-35 sm:w-10"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -495,7 +482,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-2.5 text-sm font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)]"
+              className="inline-flex h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] sm:px-2.5 sm:text-sm"
             >
               {lang === 'bn' ? 'বাং | EN' : 'EN | বাং'}
             </button>
@@ -506,7 +493,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span aria-hidden="true" className="hidden h-5 w-px bg-[var(--border)]/70 xl:block" />
                 <Link
                   href="/login"
-                  className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+                  className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold whitespace-nowrap text-[var(--on-accent)] transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
                 >
                   <LogIn className="h-4 w-4 shrink-0" />
                   <span>{t(lang, 'login')}</span>
@@ -665,7 +652,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label={lang === 'bn' ? 'মূল লিংকসমূহ' : 'Primary links'}
               className="md:border-l md:border-[var(--border)]/60 md:px-12 lg:px-16"
             >
-              <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
+              <ul className="space-y-3 text-[0.95rem] font-medium text-[var(--muted)] sm:whitespace-nowrap">
                 {user ? (
                   <>
                     <li>
@@ -761,7 +748,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label={lang === 'bn' ? 'অন্যান্য লিংকসমূহ' : 'More links'}
               className="md:border-l md:border-[var(--border)]/60 md:pl-12 lg:pl-16"
             >
-              <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
+              <ul className="space-y-3 text-[0.95rem] font-medium text-[var(--muted)] sm:whitespace-nowrap">
                 <li>
                   <Link
                     href="/medicines"
@@ -831,7 +818,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Bottom Copyright Strip */}
-        <div className="border-t border-[var(--border)] bg-[var(--navbar)] pb-16 lg:pb-0">
+        <div className="border-t border-[var(--border)] bg-[var(--navbar)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 text-sm font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>
               {lang === 'bn'
@@ -854,106 +841,37 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isLoginPage && (
         <nav
           aria-label="Bottom Navigation"
-          className="no-print fixed right-0 bottom-0 left-0 z-30 h-16 border-t border-[var(--border)] bg-[var(--navbar)] lg:hidden"
+          className="no-print fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--border)] bg-[var(--navbar)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
         >
-        <div className="grid h-full grid-cols-4">
+        <div className={`grid min-h-[68px] ${role === 'PATIENT' ? 'grid-cols-5' : 'grid-cols-4'}`}>
           {mobileNav.map(({ href, label, Icon, badge }) => {
             const active = isRouteActive(href);
             return (
               <Link
                 key={href}
                 href={href}
-                onClick={() => setMoreOpen(false)}
-                className={`relative flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 text-xs transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] active:bg-[var(--canvas)] ${
+                className={`relative flex min-h-[56px] cursor-pointer flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-xs leading-tight transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] active:bg-[var(--canvas)] ${
                   active ? 'font-bold text-[var(--primary)]' : 'font-medium text-[var(--muted)]'
                 }`}
               >
-                <span className="relative">
-                  <Icon className="h-5 w-5" />
+                <span
+                  className={`relative inline-flex h-8 w-11 items-center justify-center rounded-full transition-colors ${
+                    active ? 'bg-[var(--tint-indigo)]' : ''
+                  }`}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 2} />
                   {badge !== undefined && badge > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[10px] font-bold text-white">
+                    <span className="absolute -top-1 -right-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-xs font-bold leading-none text-white tabular-nums">
                       {badge > 99 ? '99+' : badge}
                     </span>
                   )}
                 </span>
-                <span className="max-w-full truncate px-1">{label}</span>
+                <span className="max-w-full truncate px-0.5 text-[12px] sm:text-xs">{label}</span>
               </Link>
             );
           })}
-
-          {role && (
-            <button
-              type="button"
-              onClick={() => setMoreOpen((v) => !v)}
-              aria-expanded={moreOpen}
-              className={`flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 text-xs transition-colors duration-200 hover:bg-[var(--card)] hover:text-[var(--primary)] active:bg-[var(--canvas)] ${
-                moreOpen ? 'font-bold text-[var(--primary)]' : 'font-medium text-[var(--muted)]'
-              }`}
-            >
-              <Menu className="h-5 w-5" />
-              <span>{t(lang, 'navMore')}</span>
-            </button>
-          )}
         </div>
         </nav>
-      )}
-
-      {/* Slide-up "More" menu drawer for mobile & tablet logged-in users */}
-      {moreOpen && role && (
-        <div
-          className="no-print fixed inset-0 z-40 flex items-end bg-black/40 lg:hidden"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div
-            className="w-full rounded-t-2xl border-t border-[var(--border)] bg-[var(--card)] p-4 pb-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-              <div className="min-w-0">
-                <p className="truncate text-base font-bold text-[var(--ink)]">{user?.name}</p>
-                <p className="text-xs text-[var(--muted)]">{roleLabel}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMoreOpen(false)}
-                aria-label="Close menu"
-                className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--navbar)] hover:text-[var(--primary)] active:bg-[var(--canvas)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {moreMenuItems.map(({ href, label, Icon, badge }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setMoreOpen(false)}
-                  className="flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] px-4 py-2 text-base font-medium text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)] active:bg-[var(--canvas)]"
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-5 w-5 text-[var(--primary)]" />
-                    <span>{label}</span>
-                  </span>
-                  {badge !== undefined && badge > 0 && (
-                    <span className="rounded-full bg-[var(--danger)] px-2 py-0.5 text-xs font-bold text-white">
-                      {badge}
-                    </span>
-                  )}
-                </Link>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-[var(--danger)] bg-[var(--card)] px-4 py-2 text-base font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--tint-rose)] active:opacity-85"
-              >
-                <LogOut className="h-5 w-5" />
-                <span>{t(lang, 'logout')}</span>
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

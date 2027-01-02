@@ -20,7 +20,7 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   return (
     <button
       {...props}
-      className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base font-medium transition-all duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${className}`}
+      className={`inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base font-medium transition-[color,background-color,border-color,transform,opacity] duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${className}`}
     />
   );
 }
