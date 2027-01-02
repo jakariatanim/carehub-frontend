@@ -922,16 +922,18 @@ function PatientTodayInner() {
                 }
               />
               <div className="flex flex-wrap justify-center gap-3">
-                <Link href="/patient/prescriptions">
-                  <Button variant="accent" className="min-h-[52px] rounded-full px-6 text-base">
-                    <Plus className="h-5 w-5" strokeWidth={1.75} />
-                    <span>{bn ? 'নতুন ওষুধ যোগ করুন' : 'Add Medicine'}</span>
-                  </Button>
+                <Link
+                  href="/patient/prescriptions"
+                  className="inline-flex min-h-[52px] min-w-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-base font-semibold text-[var(--on-accent)] transition-[color,background-color,border-color,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+                >
+                  <Plus className="h-5 w-5" strokeWidth={1.75} />
+                  <span>{bn ? 'নতুন ওষুধ যোগ করুন' : 'Add Medicine'}</span>
                 </Link>
-                <Link href="/settings">
-                  <Button variant="secondary" className="min-h-[52px] rounded-full px-6 text-base">
-                    {bn ? 'পরিবার যুক্ত করুন' : 'Connect Family'}
-                  </Button>
+                <Link
+                  href="/settings"
+                  className="inline-flex min-h-[52px] min-w-[48px] items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-6 py-2.5 text-base font-medium text-[var(--ink)] transition-[color,background-color,border-color,transform,opacity] duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+                >
+                  {bn ? 'পরিবার যুক্ত করুন' : 'Connect Family'}
                 </Link>
               </div>
             </div>

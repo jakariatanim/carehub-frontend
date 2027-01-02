@@ -382,6 +382,7 @@ function MedicinesExplorerInner() {
             <Button
               type="submit"
               variant="accent"
+              disabled={loading}
               className="min-h-[52px] rounded-2xl px-7 text-base font-bold sm:w-auto"
             >
               {t(lang, 'searchButton')}
@@ -398,8 +399,8 @@ function MedicinesExplorerInner() {
                 <li key={sug.id}>
                   <button
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
                       setQuery(sug.name_en);
                       setShowSuggestions(false);
                       setSelectedBrandId(null);

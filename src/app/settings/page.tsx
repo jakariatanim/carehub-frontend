@@ -102,6 +102,16 @@ function roleLabel(role: SettingsData['role'] | undefined, bn: boolean): string 
   return 'অ্যাডমিন';
 }
 
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.writeText) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function permLabel(perm: LinkRow['permission'], bn: boolean): string {
   if (perm === 'PRIMARY') return bn ? 'প্রধান কেয়ারগিভার' : 'Primary Caregiver';
   if (perm === 'ATTENDANT') return bn ? 'সহযোগী কেয়ারগিভার' : 'Attendant';
@@ -173,6 +183,7 @@ function SettingsInner() {
   const [allGenerics, setAllGenerics] = useState<Array<GenericOption & { brandNames: string[] }>>([]);
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
+  const [deleteAllergyTarget, setDeleteAllergyTarget] = useState<AllergyRow | null>(null);
 
   // Profile avatar (client-side cropped & compressed <=300KB, stored in DB via API for all devices)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -567,6 +578,8 @@ function SettingsInner() {
 
   async function handleRedeemInvite(e: FormEvent) {
     e.preventDefault();
+    if (actionBusy) return;
+    setActionBusy('invite-redeem');
     setToast(null);
     try {
       await apiFetch('/api/v1/invites/redeem', {
@@ -598,6 +611,8 @@ function SettingsInner() {
               ? 'কোড ব্যবহার করা যায়নি।'
               : 'Could not redeem invite code.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
@@ -753,7 +768,8 @@ function SettingsInner() {
 
   async function handleAddAllergy(e: FormEvent) {
     e.preventDefault();
-    if (!settings || !selectedGeneric) return;
+    if (!settings || !selectedGeneric || actionBusy) return;
+    setActionBusy('allergy-add');
     try {
       await apiFetch(`/api/v1/patients/${settings.id}/allergies`, {
         method: 'POST',
@@ -783,6 +799,8 @@ function SettingsInner() {
               ? 'অ্যালার্জি যোগ করা যায়নি।'
               : 'Could not add allergy.',
       });
+    } finally {
+      setActionBusy(null);
     }
   }
 
@@ -916,10 +934,14 @@ function SettingsInner() {
   }
 
   async function handleLogout() {
+    if (actionBusy) return;
+    setActionBusy('logout');
     try {
       await apiFetch('/api/v1/auth/logout', { method: 'POST' });
     } catch {
       // clear local session regardless
+    } finally {
+      setActionBusy(null);
     }
     clearSession();
     router.push('/login');
@@ -1018,13 +1040,19 @@ function SettingsInner() {
 
           <div className="flex flex-wrap gap-2.5">
             {user && !mustReset && (
-              <Link href={roleHomePath(user.role)}>
-                <Button variant="secondary" className="rounded-full">
-                  {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
-                </Button>
+              <Link
+                href={roleHomePath(user.role)}
+                className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 py-2.5 text-base font-medium text-[var(--ink)] transition-[color,background-color,border-color,transform,opacity] duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+              >
+                {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
               </Link>
             )}
-            <Button variant="danger" className="rounded-full" onClick={() => void handleLogout()}>
+            <Button
+              variant="danger"
+              className="rounded-full"
+              disabled={actionBusy === 'logout'}
+              onClick={() => void handleLogout()}
+            >
               <LogOut className="h-4 w-4" />
               <span>{bn ? 'লগআউট' : 'Logout'}</span>
             </Button>
@@ -1486,7 +1514,7 @@ function SettingsInner() {
                       onChange={(e) => setReactionNote(e.target.value)}
                     />
                   </div>
-                  <Button type="submit" variant="accent">
+                  <Button type="submit" variant="accent" disabled={actionBusy === 'allergy-add'}>
                     <Plus className="h-4 w-4" />
                     <span>{bn ? 'যোগ করুন' : 'Add'}</span>
                   </Button>
@@ -1517,7 +1545,7 @@ function SettingsInner() {
                       <Button
                         variant="danger"
                         disabled={actionBusy !== null}
-                        onClick={() => void handleDeleteAllergy(a.id)}
+                        onClick={() => setDeleteAllergyTarget(a)}
                       >
                         <Trash2 className="h-4 w-4" />
                         <span>{bn ? 'মুছুন' : 'Remove'}</span>
@@ -1558,11 +1586,17 @@ function SettingsInner() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(generatedCode);
+                    onClick={async () => {
+                      const ok = await copyTextSafe(generatedCode);
                       setToast({
-                        tone: 'safe',
-                        message: bn ? 'কোড কপি হয়েছে!' : 'Code copied!',
+                        tone: ok ? 'safe' : 'danger',
+                        message: ok
+                          ? bn
+                            ? 'কোড কপি হয়েছে!'
+                            : 'Code copied!'
+                          : bn
+                            ? 'কপি করা যায়নি, নিজে কপি করুন।'
+                            : 'Could not copy automatically.',
                       });
                     }}
                   >
@@ -1606,7 +1640,12 @@ function SettingsInner() {
                   onChange={(e) => setRedeemRelation(e.target.value)}
                 />
                 <div className="md:col-span-3">
-                  <Button type="submit" variant="accent" className="rounded-full px-6">
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    className="rounded-full px-6"
+                    disabled={actionBusy === 'invite-redeem'}
+                  >
                     {bn ? 'অনুরোধ পাঠান' : 'Send Request'}
                   </Button>
                 </div>
@@ -1770,11 +1809,17 @@ function SettingsInner() {
                 <Button
                   variant="secondary"
                   className="rounded-full px-5"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(generatedPin);
+                  onClick={async () => {
+                    const ok = await copyTextSafe(generatedPin);
                     setToast({
-                      tone: 'safe',
-                      message: bn ? 'PIN কপি হয়েছে!' : 'PIN copied!',
+                      tone: ok ? 'safe' : 'danger',
+                      message: ok
+                        ? bn
+                          ? 'PIN কপি হয়েছে!'
+                          : 'PIN copied!'
+                        : bn
+                          ? 'কপি করা যায়নি, নিজে কপি করুন।'
+                          : 'Could not copy automatically.',
                     });
                   }}
                 >
@@ -1795,6 +1840,45 @@ function SettingsInner() {
             </div>
           )}
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteAllergyTarget)}
+        title={bn ? 'অ্যালার্জি মুছে ফেলুন?' : 'Remove Allergy?'}
+        onClose={() => setDeleteAllergyTarget(null)}
+      >
+        {deleteAllergyTarget && (
+          <div className="space-y-4">
+            <p className="text-base text-[var(--ink)]">
+              {bn
+                ? `আপনি কি "${deleteAllergyTarget.generic.nameBn} (${deleteAllergyTarget.generic.nameEn})" অ্যালার্জি তালিকা থেকে মুছে ফেলতে চান?`
+                : `Are you sure you want to remove "${deleteAllergyTarget.generic.nameEn}" from your allergy list?`}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="rounded-full px-5"
+                onClick={() => setDeleteAllergyTarget(null)}
+              >
+                {bn ? 'বাতিল' : 'Cancel'}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                className="rounded-full px-5"
+                disabled={actionBusy !== null}
+                onClick={() => {
+                  const id = deleteAllergyTarget.id;
+                  setDeleteAllergyTarget(null);
+                  void handleDeleteAllergy(id);
+                }}
+              >
+                {bn ? 'হ্যাঁ, মুছুন' : 'Yes, remove'}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
