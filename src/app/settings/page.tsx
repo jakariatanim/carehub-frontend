@@ -29,6 +29,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Modal } from '@/components/ui/modal';
 import { PushNotificationCard } from '@/components/ui/push-notification-card';
+import { AdminTeamSection } from '@/components/settings/admin-team-section';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import {
@@ -1283,6 +1284,14 @@ function SettingsInner() {
           </Card>
 
           {settings?.role !== 'ADMIN' && <PushNotificationCard />}
+
+          {settings?.role === 'ADMIN' && (
+            <AdminTeamSection
+              currentUserId={settings.id}
+              bn={bn}
+              onToast={setToast}
+            />
+          )}
 
           {/* Allergies Manager (PATIENT) */}
           {settings?.role === 'PATIENT' && (
