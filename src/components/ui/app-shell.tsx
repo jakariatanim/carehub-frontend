@@ -299,14 +299,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
           { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
           { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
-          { href: '/', label: lang === 'bn' ? 'হোমপেজ' : 'Home', Icon: Home },
         ]
       : role === 'CAREGIVER'
         ? [
             { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
             { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
-            { href: '/', label: lang === 'bn' ? 'মূল হোমপেজ' : 'Home', Icon: Sparkles },
           ]
         : role === 'PATIENT'
           ? [
@@ -316,7 +314,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
               { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
               { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
-              { href: '/', label: lang === 'bn' ? 'হোমপেজ' : 'Home', Icon: Home },
             ]
           : [
               { href: '/#features', label: lang === 'bn' ? 'মূল সুবিধা' : 'Features', Icon: Sparkles },
@@ -679,6 +676,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                             {t(lang, 'navSummaryCard')}
                           </Link>
                         </li>
+                        <li>
+                          <Link
+                            href="/"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'মূল হোমপেজ' : 'Home Page'}
+                          </Link>
+                        </li>
                       </>
                     ) : user.role === 'CAREGIVER' ? (
                       <>
@@ -726,14 +731,24 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </li>
                     )}
                     {user.role === 'ADMIN' && (
-                      <li>
-                        <Link
-                          href="/admin/catalog"
-                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
-                        >
-                          {t(lang, 'navCatalog')}
-                        </Link>
-                      </li>
+                      <>
+                        <li>
+                          <Link
+                            href="/admin/catalog"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {t(lang, 'navCatalog')}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'মূল হোমপেজ' : 'Home Page'}
+                          </Link>
+                        </li>
+                      </>
                     )}
                   </>
                 ) : (

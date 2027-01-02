@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link';
 import {
   AlertTriangle,
+  Activity,
   ArrowLeft,
+  ArrowRight,
   CalendarClock,
   Check,
   Clock,
-  Copy,
   Flame,
-  KeyRound,
   PackagePlus,
   Phone,
   Pill,
@@ -155,10 +155,25 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
   const [allergySearched, setAllergySearched] = useState(false);
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
+  const [openPanel, setOpenPanel] = useState<'doses' | 'schedules' | 'allergies' | 'vitals' | null>(null);
+  const [patientAvatarUrl, setPatientAvatarUrl] = useState<string | null>(null);
 
-  const [showPinModal, setShowPinModal] = useState(false);
-  const [generatedPin, setGeneratedPin] = useState<string | null>(null);
-  const [pinBusy, setPinBusy] = useState(false);
+  useEffect(() => {
+    const syncAvatar = () => {
+      try {
+        setPatientAvatarUrl(window.localStorage.getItem(`carehub_avatar_${patientId}`));
+      } catch {
+        setPatientAvatarUrl(null);
+      }
+    };
+    syncAvatar();
+    window.addEventListener('carehub-avatar-updated', syncAvatar);
+    window.addEventListener('storage', syncAvatar);
+    return () => {
+      window.removeEventListener('carehub-avatar-updated', syncAvatar);
+      window.removeEventListener('storage', syncAvatar);
+    };
+  }, [patientId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -473,33 +488,6 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
     }
   }
 
-  async function handleResetPin() {
-    setPinBusy(true);
-    try {
-      const res = await apiFetch<{ success: true; data: { temporaryPin: string } }>(
-        `/api/v1/patients/${patientId}/reset-pin`,
-        { method: 'PATCH', body: JSON.stringify({}) },
-      );
-      setGeneratedPin(res.data.temporaryPin);
-      setToast({
-        message: bn ? 'নতুন অস্থায়ী PIN তৈরি হয়েছে।' : 'New temporary PIN generated.',
-        tone: 'safe',
-      });
-    } catch (err) {
-      setToast({
-        message:
-          err instanceof ApiError
-            ? bn
-              ? err.messageBn
-              : err.messageEn
-            : t(lang, 'errorGeneric'),
-        tone: 'danger',
-      });
-    } finally {
-      setPinBusy(false);
-    }
-  }
-
   const softCard = 'border border-[var(--border)] bg-[var(--card)]';
   const filteredSchedules = schedules.filter((s) => {
     if (scheduleFilter === 'active') return s.status === 'active';
@@ -531,46 +519,40 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
               </a>
             )}
             {isPrimary && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGeneratedPin(null);
-                    setShowPinModal(true);
-                  }}
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)]"
-                >
-                  <KeyRound className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-                  <span>{bn ? 'PIN রিসেট' : 'Reset PIN'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowWizard(true)}
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
-                >
-                  <Plus className="h-4 w-4" strokeWidth={2.2} />
-                  <span>{t(lang, 'addPrescriptionBtn')}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setShowWizard(true)}
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.2} />
+                <span>{t(lang, 'addPrescriptionBtn')}</span>
+              </button>
             )}
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
-            <UserCheck className="h-6 w-6" strokeWidth={1.75} />
-          </span>
+        <div className="mt-5 flex flex-wrap items-center gap-3.5">
+          {patientAvatarUrl ? (
+            <img
+              src={patientAvatarUrl}
+              alt={link ? (bn ? link.patient.name.replace(/\s*\(ডেমো\)/g, '') : link.patient.name) : 'Patient'}
+              className="h-14 w-14 shrink-0 rounded-full border-2 border-[var(--accent)] object-cover"
+            />
+          ) : (
+            <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--jewel-indigo)] text-xl font-bold text-white">
+              {link
+                ? (bn ? link.patient.name.replace(/\s*\(ডেমো\)/g, '') : link.patient.name).trim()[0] ?? (
+                    <UserCheck className="h-6 w-6" strokeWidth={1.75} />
+                  )
+                : (
+                    <UserCheck className="h-6 w-6" strokeWidth={1.75} />
+                  )}
+            </span>
+          )}
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
-                {link ? link.patient.name : t(lang, 'patientDetailTitle')}
-              </h1>
-              {link && (
-                <span className="rounded-full bg-[var(--card)] px-3 py-0.5 text-sm font-semibold text-[var(--primary)]">
-                  {permissionLabel(link.permission, bn)}
-                </span>
-              )}
-            </div>
+            <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
+              {link ? (bn ? link.patient.name.replace(/\s*\(ডেমো\)/g, '') : link.patient.name) : bn ? 'রোগী' : 'Patient'}
+            </h1>
             {link && (
               <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
                 {link.patient.phone} · {friendlyZone(link.patient.timezone, bn)}
@@ -647,19 +629,114 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
         <ErrorState message={error} retryLabel={t(lang, 'retry')} onRetry={() => void loadAll()} />
       ) : (
         <div className="space-y-6">
-          {/* Today's Doses — single calm white card sheet */}
-          <section className={`overflow-hidden rounded-3xl ${softCard}`}>
-            <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--jewel-indigo)] text-white">
-                <CalendarClock className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              <h2 className="text-[18px] font-bold text-[var(--ink)]">
-                {t(lang, 'todayDosesTitle')}
-              </h2>
-            </div>
+          {/* Clean 2x2 action box buttons — open right-sized popups */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setOpenPanel('doses')}
+              className="group flex min-h-[124px] cursor-pointer items-center justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 text-left transition-colors duration-150 hover:border-[var(--primary)]"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--tint-indigo)] text-[var(--primary)]">
+                  <CalendarClock className="h-6 w-6" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-[19px] font-bold text-[var(--ink)]">
+                    {t(lang, 'todayDosesTitle')}
+                  </h2>
+                  <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
+                    {summary
+                      ? bn
+                        ? `${fmtNum(summary.taken, true)} / ${fmtNum(summary.total, true)} নেওয়া · ${fmtNum(summary.pending, true)} বাকি`
+                        : `${summary.taken} / ${summary.total} taken · ${summary.pending} due`
+                      : bn
+                        ? 'আজকের ডোজ দেখুন ও আপডেট করুন'
+                        : "View and log today's doses"}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--primary)]" />
+            </button>
 
+            <button
+              type="button"
+              onClick={() => setOpenPanel('schedules')}
+              className="group flex min-h-[124px] cursor-pointer items-center justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 text-left transition-colors duration-150 hover:border-[var(--jewel-teal)]"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--tint-teal)] text-[var(--jewel-teal)]">
+                  <Pill className="h-6 w-6" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-[19px] font-bold text-[var(--ink)]">
+                    {bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & stock'}
+                  </h2>
+                  <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
+                    {bn
+                      ? `${fmtNum(schedules.length, true)}টি ওষুধ · রিস্টক ও স্ট্যাটাস`
+                      : `${schedules.length} medicine(s) · restock & status`}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--jewel-teal)]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOpenPanel('allergies')}
+              className="group flex min-h-[124px] cursor-pointer items-center justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 text-left transition-colors duration-150 hover:border-[var(--danger)]"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--tint-rose)] text-[var(--danger)]">
+                  <ShieldAlert className="h-6 w-6" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-[19px] font-bold text-[var(--ink)]">
+                    {bn ? 'ওষুধের অ্যালার্জি' : 'Drug allergies'}
+                  </h2>
+                  <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
+                    {bn
+                      ? `${fmtNum(allergies.length, true)}টি অ্যালার্জি সংরক্ষিত`
+                      : `${allergies.length} recorded allergy(ies)`}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--danger)]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOpenPanel('vitals')}
+              className="group flex min-h-[124px] cursor-pointer items-center justify-between gap-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 text-left transition-colors duration-150 hover:border-[var(--accent)]"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--tint-emerald)] text-[var(--safe)]">
+                  <Activity className="h-6 w-6" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-[19px] font-bold text-[var(--ink)]">
+                    {bn ? 'প্রেশার, সুগার ও ওজন' : 'Vitals & history'}
+                  </h2>
+                  <p className="text-sm font-medium text-[var(--muted)]">
+                    {bn
+                      ? 'নতুন পরিমাপ যোগ ও ১৪ দিনের রেকর্ড'
+                      : 'Add new reading & 14-day history'}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--safe)]" />
+            </button>
+          </div>
+
+          {/* Popup Modals — sized by task complexity */}
+          <Modal
+            open={openPanel === 'doses'}
+            size="xl"
+            title={t(lang, 'todayDosesTitle')}
+            onClose={() => setOpenPanel(null)}
+          >
             {doses.length === 0 ? (
-              <p className="px-6 py-10 text-center text-sm text-[var(--muted)]">
+              <p className="px-4 py-10 text-center text-sm text-[var(--muted)]">
                 {t(lang, 'noDosesToday')}
               </p>
             ) : (
@@ -809,21 +886,16 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 })}
               </div>
             )}
-          </section>
+          </Modal>
 
-          {/* 2-column Schedules & Allergies */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Schedules & Stock (7 cols) */}
-            <section className={`overflow-hidden rounded-3xl lg:col-span-7 ${softCard}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--jewel-teal)] text-white">
-                    <Pill className="h-4 w-4" strokeWidth={1.75} />
-                  </span>
-                  <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                    {bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & stock'}
-                  </h2>
-                </div>
+          <Modal
+            open={openPanel === 'schedules'}
+            size="xl"
+            title={bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & stock'}
+            onClose={() => setOpenPanel(null)}
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {schedules.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {(
@@ -920,20 +992,16 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                   })}
                 </div>
               )}
-            </section>
+            </div>
+          </Modal>
 
-            {/* Allergies (5 cols) */}
-            <section className={`overflow-hidden rounded-3xl lg:col-span-5 ${softCard}`}>
-              <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--jewel-rose)] text-white">
-                  <ShieldAlert className="h-4 w-4" strokeWidth={1.75} />
-                </span>
-                <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                  {bn ? 'ওষুধের অ্যালার্জি' : 'Drug allergies'}
-                </h2>
-              </div>
-
-              <div className="space-y-4 p-6">
+          <Modal
+            open={openPanel === 'allergies'}
+            size="md"
+            title={bn ? 'ওষুধের অ্যালার্জি' : 'Drug allergies'}
+            onClose={() => setOpenPanel(null)}
+          >
+              <div className="space-y-4">
                 {isPrimary && (
                   <div className="space-y-3">
                     <div className="flex gap-2">
@@ -1058,10 +1126,16 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                   </div>
                 )}
               </div>
-            </section>
-          </div>
+          </Modal>
 
-          <VitalsPanel patientId={patientId} readOnly={isViewer} />
+          <Modal
+            open={openPanel === 'vitals'}
+            size="xl"
+            title={bn ? 'প্রেশার, সুগার ও ওজন' : 'Vitals & history'}
+            onClose={() => setOpenPanel(null)}
+          >
+            <VitalsPanel patientId={patientId} readOnly={isViewer} />
+          </Modal>
         </div>
       )}
 
@@ -1192,59 +1266,6 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             onCancel={() => setShowWizard(false)}
           />
         )}
-      </Modal>
-
-      <Modal
-        open={showPinModal}
-        title={bn ? 'রোগীর PIN রিসেট করুন' : 'Reset Patient PIN'}
-        onClose={() => setShowPinModal(false)}
-      >
-        <div className="space-y-4">
-          {!generatedPin ? (
-            <>
-              <p className="text-sm leading-relaxed text-[var(--muted)]">
-                {bn
-                  ? 'নতুন অস্থায়ী PIN তৈরি করলে রোগীর পুরনো সব সেশন লগআউট হয়ে যাবে এবং নিরাপত্তা নোটিশ পাঠানো হবে।'
-                  : 'Generating a new temporary PIN revokes all existing patient sessions and sends a security notice.'}
-              </p>
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" className="rounded-full px-5" onClick={() => setShowPinModal(false)}>
-                  {t(lang, 'cancelBtn')}
-                </Button>
-                <Button variant="danger" className="rounded-full px-5" disabled={pinBusy} onClick={() => void handleResetPin()}>
-                  {pinBusy ? (bn ? 'রিসেট হচ্ছে...' : 'Resetting...') : t(lang, 'confirmResetBtn')}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-[var(--tint-indigo)] p-4">
-                <span className="font-mono text-3xl font-bold tracking-widest text-[var(--primary)] tabular-nums">
-                  {generatedPin}
-                </span>
-                <Button
-                  variant="secondary"
-                  className="rounded-full px-5"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(generatedPin);
-                    setToast({
-                      message: bn ? 'PIN কপি হয়েছে!' : 'PIN copied!',
-                      tone: 'safe',
-                    });
-                  }}
-                >
-                  <Copy className="h-4 w-4" />
-                  <span>{bn ? 'কপি' : 'Copy'}</span>
-                </Button>
-              </div>
-              <div className="flex justify-end">
-                <Button variant="primary" className="rounded-full px-6" onClick={() => setShowPinModal(false)}>
-                  {bn ? 'বুঝেছি' : 'Done'}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
       </Modal>
 
       {toast && (

@@ -9,6 +9,7 @@ import {
   Camera,
   CheckCircle2,
   Copy,
+  KeyRound,
   LogOut,
   Plus,
   Search,
@@ -26,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
 import { EmptyState } from '@/components/ui/empty';
 import { AuthGate } from '@/components/ui/auth-gate';
+import { Modal } from '@/components/ui/modal';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import {
@@ -280,6 +282,9 @@ function SettingsInner() {
   const [pwSubmitting, setPwSubmitting] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+  const [pinTarget, setPinTarget] = useState<{ id: string; name: string } | null>(null);
+  const [generatedPin, setGeneratedPin] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -754,6 +759,36 @@ function SettingsInner() {
       });
     } finally {
       setPwSubmitting(false);
+    }
+  }
+
+  async function handleResetPatientPin() {
+    if (!pinTarget) return;
+    setPinBusy(true);
+    try {
+      const res = await apiFetch<{ success: true; data: { temporaryPin: string } }>(
+        `/api/v1/patients/${pinTarget.id}/reset-pin`,
+        { method: 'PATCH', body: JSON.stringify({}) },
+      );
+      setGeneratedPin(res.data.temporaryPin);
+      setToast({
+        tone: 'safe',
+        message: bn ? 'নতুন অস্থায়ী PIN তৈরি হয়েছে।' : 'New temporary PIN generated.',
+      });
+    } catch (err) {
+      setToast({
+        tone: 'danger',
+        message:
+          err instanceof ApiError
+            ? bn
+              ? err.messageBn
+              : err.messageEn
+            : bn
+              ? 'PIN রিসেট করা যায়নি।'
+              : 'Could not reset PIN.',
+      });
+    } finally {
+      setPinBusy(false);
     }
   }
 
@@ -1479,6 +1514,21 @@ function SettingsInner() {
                             ]}
                           />
                         )}
+                        {settings?.role === 'CAREGIVER' &&
+                          link.status === 'approved' &&
+                          link.permission === 'PRIMARY' && (
+                            <Button
+                              variant="secondary"
+                              className="rounded-full px-4"
+                              onClick={() => {
+                                setGeneratedPin(null);
+                                setPinTarget({ id: link.patient.id, name: link.patient.name });
+                              }}
+                            >
+                              <KeyRound className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                              <span>{bn ? 'PIN রিসেট' : 'Reset PIN'}</span>
+                            </Button>
+                          )}
                         {settings?.role === 'CAREGIVER' && link.status === 'approved' && (
                           <Link
                             href={`/caregiver/patients/${link.patient.id}`}
@@ -1506,6 +1556,81 @@ function SettingsInner() {
           )}
         </>
       )}
+
+      <Modal
+        open={Boolean(pinTarget)}
+        title={bn ? 'রোগীর PIN রিসেট করুন' : 'Reset Patient PIN'}
+        onClose={() => {
+          setPinTarget(null);
+          setGeneratedPin(null);
+        }}
+      >
+        <div className="space-y-4">
+          {!generatedPin ? (
+            <>
+              <p className="text-sm leading-relaxed text-[var(--muted)]">
+                {bn
+                  ? `${pinTarget?.name ?? 'রোগী'}-এর জন্য নতুন অস্থায়ী PIN তৈরি করলে পুরনো সব সেশন লগআউট হয়ে যাবে এবং নিরাপত্তা নোটিশ পাঠানো হবে।`
+                  : `Generating a new temporary PIN for ${pinTarget?.name ?? 'this patient'} revokes all existing sessions and sends a security notice.`}
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  className="rounded-full px-5"
+                  onClick={() => setPinTarget(null)}
+                >
+                  {bn ? 'বাতিল' : 'Cancel'}
+                </Button>
+                <Button
+                  variant="danger"
+                  className="rounded-full px-5"
+                  disabled={pinBusy}
+                  onClick={() => void handleResetPatientPin()}
+                >
+                  {pinBusy ? (bn ? 'রিসেট হচ্ছে...' : 'Resetting...') : bn ? 'রিসেট নিশ্চিত করুন' : 'Confirm Reset'}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-4 text-center">
+                <p className="text-xs font-semibold text-[var(--muted)]">
+                  {bn ? 'নতুন অস্থায়ী PIN' : 'New Temporary PIN'}
+                </p>
+                <p className="mt-1 font-mono text-3xl font-bold tracking-widest text-[var(--ink)] tabular-nums">
+                  {generatedPin}
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  className="rounded-full px-5"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(generatedPin);
+                    setToast({
+                      tone: 'safe',
+                      message: bn ? 'PIN কপি হয়েছে!' : 'PIN copied!',
+                    });
+                  }}
+                >
+                  <Copy className="h-4 w-4" strokeWidth={1.75} />
+                  <span>{bn ? 'কপি করুন' : 'Copy'}</span>
+                </Button>
+                <Button
+                  variant="primary"
+                  className="rounded-full px-6"
+                  onClick={() => {
+                    setPinTarget(null);
+                    setGeneratedPin(null);
+                  }}
+                >
+                  {bn ? 'বন্ধ করুন' : 'Done'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -203,12 +203,19 @@ function getLocalDateString(now: Date, tz: string): string {
   }
 }
 
-const AVATAR_BG_CLASSES = [
+const PATIENT_CARD_BG_CLASSES = [
   'bg-[var(--jewel-indigo)]',
-  'bg-[var(--jewel-emerald)]',
-  'bg-[var(--jewel-teal)]',
-  'bg-[var(--jewel-amber)]',
   'bg-[var(--jewel-rose)]',
+  'bg-[var(--jewel-emerald)]',
+  'bg-[var(--jewel-amber)]',
+  'bg-[var(--tile-slate-dark)]',
+  'bg-[var(--jewel-teal)]',
+  'bg-[var(--solid-indigo)]',
+  'bg-[var(--solid-rose)]',
+  'bg-[var(--solid-emerald)]',
+  'bg-[var(--solid-amber)]',
+  'bg-[var(--solid-teal)]',
+  'bg-[var(--ink)]',
 ];
 
 function formatShortTime(iso: string, lang: 'bn' | 'en'): string {
@@ -343,6 +350,29 @@ function CaregiverDashboardInner() {
     'all',
   );
   const [patientSearch, setPatientSearch] = useState('');
+  const [patientAvatars, setPatientAvatars] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const syncAvatars = () => {
+      const map: Record<string, string> = {};
+      try {
+        for (const l of links) {
+          const val = window.localStorage.getItem(`carehub_avatar_${l.patient.id}`);
+          if (val) map[l.patient.id] = val;
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setPatientAvatars(map);
+    };
+    syncAvatars();
+    window.addEventListener('carehub-avatar-updated', syncAvatars);
+    window.addEventListener('storage', syncAvatars);
+    return () => {
+      window.removeEventListener('carehub-avatar-updated', syncAvatars);
+      window.removeEventListener('storage', syncAvatars);
+    };
+  }, [links]);
   const [todayByPatient, setTodayByPatient] = useState<Record<string, PatientTodaySnapshot>>({});
   const [refillsByPatient, setRefillsByPatient] = useState<Record<string, RefillItem[]>>({});
   const [failedPatientIds, setFailedPatientIds] = useState<string[]>([]);
@@ -357,6 +387,7 @@ function CaregiverDashboardInner() {
 
   // Switch-brand modal
   const [switchTarget, setSwitchTarget] = useState<SavingsItem | null>(null);
+  const [openToolModal, setOpenToolModal] = useState<'refill' | 'savings' | null>(null);
   const [newStock, setNewStock] = useState('0');
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -891,6 +922,14 @@ function CaregiverDashboardInner() {
     <div className="space-y-6">
       {/* Calm, airy hero header with inline live clock & balanced action bar */}
       <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-5 py-6 sm:px-8 sm:py-7">
+        <div className="mb-4 flex items-center justify-center">
+          <Link
+            href="/"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--primary)] px-6 text-sm font-bold text-white transition-colors duration-150 hover:bg-[var(--accent)]"
+          >
+            <span>{bn ? 'মূল হোমপেজ' : 'Home'}</span>
+          </Link>
+        </div>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
@@ -952,7 +991,7 @@ function CaregiverDashboardInner() {
 
         {/* Clean white KPI cards with soft icon chips & single clear numbers */}
         {!loading && !error && links.length > 0 && (
-          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button
               type="button"
               onClick={() => {
@@ -1056,32 +1095,6 @@ function CaregiverDashboardInner() {
                   }`}
                 >
                   {fmtNum(totalMissed > 0 ? totalMissed : totalPending, bn)}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setPatientFilter('refills');
-                scrollToSection('patients-section');
-              }}
-              aria-pressed={patientFilter === 'refills'}
-              className={`flex min-h-[82px] cursor-pointer items-center gap-3.5 rounded-2xl border bg-[var(--card)] px-4 py-3.5 text-left transition-colors duration-150 ${
-                patientFilter === 'refills'
-                  ? 'border-2 border-[var(--jewel-teal)]'
-                  : 'border-[var(--border)] hover:border-[var(--jewel-teal)]/50'
-              }`}
-            >
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-teal)] text-[var(--jewel-teal)]">
-                <Package className="h-5 w-5" strokeWidth={2} />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[var(--muted)]">
-                  {bn ? 'রিফিল বাকি' : 'Refills due'}
-                </p>
-                <p className="text-2xl leading-tight font-bold text-[var(--ink)] tabular-nums">
-                  {fmtNum(totalRefillsAll, bn)}
                 </p>
               </div>
             </button>
@@ -1342,18 +1355,7 @@ function CaregiverDashboardInner() {
                   );
                   const canLogDose = link.permission === 'PRIMARY' || link.permission === 'ATTENDANT';
                   const isExpanded = expandedDosePatientId === link.patient.id;
-                  const hasNonDoseRedAlert =
-                    missed === 0 &&
-                    allAlerts.some(
-                      (a) =>
-                        a.patient_id === link.patient.id &&
-                        a.severity === 'RED' &&
-                        !(a.type ?? '').startsWith('MISSED'),
-                    );
-                  const avatarBg =
-                    missed > 0
-                      ? 'bg-[var(--jewel-rose)]'
-                      : AVATAR_BG_CLASSES[idx % AVATAR_BG_CLASSES.length];
+                  const cardBg = PATIENT_CARD_BG_CLASSES[idx % PATIENT_CARD_BG_CLASSES.length];
                   const cleanName = bn
                     ? link.patient.name.replace(/\s*\(ডেমো\)/g, '')
                     : link.patient.name;
@@ -1361,37 +1363,11 @@ function CaregiverDashboardInner() {
                   const diffZone = link.patient.timezone !== caregiverTz;
                   const nextDose = getNextDose(snap?.doses);
 
-                  const statusPill = isFailed
-                    ? null
-                    : missed > 0
-                      ? {
-                          label: bn ? `${fmtNum(missed, true)} মিসড` : `${missed} missed`,
-                          cls: 'bg-[var(--tint-rose)] text-[var(--danger)]',
-                        }
-                      : hasNonDoseRedAlert
-                        ? {
-                            label: bn ? 'সতর্কতা' : 'Alert',
-                            cls: 'bg-[var(--tint-amber)] text-[var(--warn)]',
-                          }
-                        : total > 0 && taken === total
-                          ? {
-                              label: bn ? 'সম্পন্ন' : 'Done',
-                              cls: 'bg-[var(--tint-emerald)] text-[var(--safe)]',
-                            }
-                          : refillCount > 0
-                            ? {
-                                label: bn ? `রিফিল ${fmtNum(refillCount, true)}` : `${refillCount} refill`,
-                                cls: 'bg-[var(--tint-amber)] text-[var(--warn)]',
-                              }
-                            : null;
-
                   return (
                     <article
                       key={link.id}
-                      className={`flex flex-col justify-between gap-4 rounded-3xl bg-[var(--card)] p-5 transition-colors duration-150 ${
-                        isSelected
-                          ? 'border-2 border-[var(--accent)]'
-                          : 'border border-[var(--border)] hover:border-[var(--primary)]/40'
+                      className={`flex flex-col justify-between gap-4 rounded-3xl p-5 text-white transition-all duration-150 ${cardBg} ${
+                        isSelected ? 'ring-4 ring-[var(--ink)]/25' : ''
                       }`}
                     >
                       <button
@@ -1400,17 +1376,25 @@ function CaregiverDashboardInner() {
                         className="flex w-full cursor-pointer items-start justify-between gap-3 text-left"
                       >
                         <div className="flex min-w-0 items-center gap-3.5">
-                          <span
-                            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white ${avatarBg}`}
-                            aria-hidden="true"
-                          >
-                            {initial}
-                          </span>
+                          {patientAvatars[link.patient.id] ? (
+                            <img
+                              src={patientAvatars[link.patient.id]}
+                              alt={cleanName}
+                              className="h-12 w-12 shrink-0 rounded-full border-2 border-white/80 object-cover"
+                            />
+                          ) : (
+                            <span
+                              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-lg font-bold text-white"
+                              aria-hidden="true"
+                            >
+                              {initial}
+                            </span>
+                          )}
                           <div className="min-w-0">
-                            <h3 className="truncate text-[18px] font-bold text-[var(--ink)]">
+                            <h3 className="truncate text-[18px] font-bold text-white">
                               {cleanName}
                             </h3>
-                            <p className="truncate text-sm font-medium text-[var(--muted)] tabular-nums">
+                            <p className="truncate text-sm font-medium text-[var(--on-dark-muted)] tabular-nums">
                               {link.relation ? `${formatRelation(link.relation, bn)} · ` : ''}
                               {link.patient.phone}
                               {diffZone
@@ -1419,13 +1403,6 @@ function CaregiverDashboardInner() {
                             </p>
                           </div>
                         </div>
-                        {statusPill && (
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${statusPill.cls}`}
-                          >
-                            {statusPill.label}
-                          </span>
-                        )}
                       </button>
 
                       {/* Honest daily progress (quiet text when no doses today) */}
@@ -1434,40 +1411,32 @@ function CaregiverDashboardInner() {
                           <button
                             type="button"
                             onClick={() => void loadAllOverview(links)}
-                            className="cursor-pointer text-sm font-semibold text-[var(--danger)] underline underline-offset-2"
+                            className="cursor-pointer text-sm font-semibold text-white underline underline-offset-2"
                           >
                             {bn ? 'তথ্য লোড হয়নি · আবার চেষ্টা' : 'Failed to load · Retry'}
                           </button>
                         ) : total === 0 ? (
-                          <p className="text-sm font-medium text-[var(--muted)]">
+                          <p className="text-sm font-medium text-[var(--on-dark-muted)]">
                             {bn ? 'আজ কোনো নির্ধারিত ডোজ নেই' : 'No doses scheduled today'}
                           </p>
                         ) : (
                           <>
                             <div className="flex items-center gap-3">
-                              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--canvas)]">
+                              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/25">
                                 <div
-                                  className={`h-full rounded-full transition-[width] duration-300 ${
-                                    missed > 0 ? 'bg-[var(--danger)]' : 'bg-[var(--accent)]'
-                                  }`}
+                                  className="h-full rounded-full bg-white transition-[width] duration-300"
                                   style={{ width: `${pct}%` }}
                                 />
                               </div>
-                              <span className="shrink-0 text-sm font-bold text-[var(--ink)] tabular-nums">
+                              <span className="shrink-0 text-sm font-bold text-white tabular-nums">
                                 {fmtNum(taken, bn)} / {fmtNum(total, bn)}{' '}
-                                <span className="font-medium text-[var(--muted)]">
+                                <span className="font-medium text-[var(--on-dark-muted)]">
                                   {bn ? 'ডোজ' : 'doses'}
                                 </span>
                               </span>
                             </div>
                             {nextDose && (
-                              <p
-                                className={`text-sm font-medium tabular-nums ${
-                                  nextDose.status === 'missed'
-                                    ? 'text-[var(--danger)]'
-                                    : 'text-[var(--muted)]'
-                                }`}
-                              >
+                              <p className="text-sm font-medium text-[var(--on-dark-muted)] tabular-nums">
                                 {nextDose.status === 'missed'
                                   ? bn
                                     ? 'মিসড: '
@@ -1487,7 +1456,7 @@ function CaregiverDashboardInner() {
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <a
                           href={`tel:${link.patient.phone}`}
-                          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--safe)] transition-colors duration-150 hover:bg-[var(--accent)] hover:text-white"
+                          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-white/20 px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-white hover:text-[var(--ink)]"
                         >
                           <Phone className="h-4 w-4" strokeWidth={2} />
                           <span>{bn ? 'কল' : 'Call'}</span>
@@ -1499,11 +1468,7 @@ function CaregiverDashboardInner() {
                             onClick={() =>
                               setExpandedDosePatientId(isExpanded ? null : link.patient.id)
                             }
-                            className={`inline-flex min-h-[48px] cursor-pointer items-center gap-1 rounded-full px-4 text-sm font-semibold transition-colors ${
-                              missed > 0
-                                ? 'bg-[var(--tint-rose)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white'
-                                : 'bg-[var(--tint-indigo)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white'
-                            }`}
+                            className="inline-flex min-h-[48px] cursor-pointer items-center gap-1 rounded-full bg-white/20 px-4 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[var(--ink)]"
                           >
                             <span>
                               {missed > 0
@@ -1523,20 +1488,16 @@ function CaregiverDashboardInner() {
                         )}
                         <Link
                           href={`/caregiver/patients/${link.patient.id}`}
-                          className={`ml-auto inline-flex min-h-[48px] items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors duration-150 ${
-                            isSelected
-                              ? 'bg-[var(--accent)] text-white hover:bg-[var(--primary)]'
-                              : 'border border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white'
-                          }`}
+                          className="ml-auto inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--card)] px-4 text-sm font-bold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)]"
                         >
                           <span>{bn ? 'বিস্তারিত' : 'Open'}</span>
                           <ArrowRight className="h-4 w-4" strokeWidth={2} />
                         </Link>
                       </div>
 
-                      {/* Inline quick dose log panel inside card */}
+                      {/* Inline quick dose log panel inside crisp white surface */}
                       {isExpanded && canLogDose && actionableDoses.length > 0 && (
-                        <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                        <div className="space-y-2 rounded-2xl bg-[var(--card)] p-3 text-[var(--ink)]">
                           {actionableDoses.map((d) => {
                             const isMissed = d.status === 'missed';
                             const busy = busyDoseId === d.id;
@@ -1589,14 +1550,20 @@ function CaregiverDashboardInner() {
             )}
           </section>
 
-          {/* Clean single-card shortcut to the dedicated Alerts Center */}
+          {/* Focused callout shortcut to the dedicated Alerts Center */}
           <section
             id="alerts-section"
-            className={`scroll-mt-20 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-5 ${softCard}`}
+            className={`scroll-mt-20 flex flex-col gap-4 rounded-3xl border px-6 py-5 sm:flex-row sm:items-center sm:justify-between ${
+              allAlerts.length === 0
+                ? 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)]'
+                : hasRedAlert
+                  ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)]'
+                  : 'border-[var(--tint-amber-border)] bg-[var(--tint-amber)]'
+            }`}
           >
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex min-w-0 items-center gap-4">
               <span
-                className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${
+                className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white ${
                   allAlerts.length === 0
                     ? 'bg-[var(--jewel-emerald)]'
                     : hasRedAlert
@@ -1607,343 +1574,373 @@ function CaregiverDashboardInner() {
               >
                 <Bell className="h-5 w-5" strokeWidth={2} />
               </span>
-              <div className="min-w-0">
-                <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
+              <div className="min-w-0 space-y-0.5">
+                <h2
+                  className={`text-[18px] font-bold tabular-nums ${
+                    allAlerts.length === 0
+                      ? 'text-[var(--safe)]'
+                      : hasRedAlert
+                        ? 'text-[var(--danger)]'
+                        : 'text-[var(--warn)]'
+                  }`}
+                >
                   {allAlerts.length > 0
                     ? bn
-                      ? `সক্রিয় অ্যালার্ট (${fmtNum(allAlerts.length, bn)})`
-                      : `Active alerts (${allAlerts.length})`
+                      ? `${fmtNum(allAlerts.length, bn)}টি সক্রিয় অ্যালার্ট`
+                      : `${allAlerts.length} active alerts`
                     : bn
                       ? 'কোনো সক্রিয় অ্যালার্ট নেই'
                       : 'No active alerts'}
                 </h2>
-                <p className="text-sm text-[var(--muted)]">
+                <p className="text-sm font-medium text-[var(--ink)]/80">
                   {allAlerts.length > 0
                     ? bn
-                      ? 'সব অ্যালার্ট এক জায়গায় পরিষ্কারভাবে দেখতে ও ব্যবস্থা নিতে অ্যালার্ট সেন্টারে যান।'
-                      : 'Open the Alerts Center to review and act on all alerts calmly.'
+                      ? 'সব মিসড ডোজ, রিফিল ও জরুরি সতর্কতা এক জায়গায় দেখুন।'
+                      : 'Review and handle all missed doses, refills, and warnings together.'
                     : bn
-                      ? 'সবকিছু স্বাভাবিক আছে। আগের হিস্ট্রি দেখতে অ্যালার্ট সেন্টারে যান।'
-                      : 'Everything looks calm. Visit the Alerts Center for past history.'}
+                      ? 'সবকিছু স্বাভাবিক আছে। আগের রেকর্ড দেখতে অ্যালার্ট সেন্টারে যান।'
+                      : 'Everything is calm. Visit the Alerts Center for past records.'}
                 </p>
               </div>
             </div>
             <Link
               href="/notifications"
-              className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-colors duration-150 hover:bg-[var(--primary)]"
+              className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold text-white transition-colors duration-150 ${
+                allAlerts.length === 0
+                  ? 'bg-[var(--accent)] hover:bg-[var(--primary)]'
+                  : hasRedAlert
+                    ? 'bg-[var(--jewel-rose)] hover:bg-[var(--primary)]'
+                    : 'bg-[var(--jewel-amber)] hover:bg-[var(--primary)]'
+              }`}
             >
               <span>{bn ? 'অ্যালার্ট পেজে যান' : 'Go to Alerts'}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
             </Link>
           </section>
 
-          {/* Quick patient switcher bar right above focused Refill & Savings sections */}
-          {links.length >= 2 && (
-            <div className="flex flex-wrap items-center gap-2 px-1">
-              <span className="text-sm font-semibold text-[var(--muted)]">
-                {bn ? 'রিফিল ও সাশ্রয় দেখছেন:' : 'Viewing refills & savings for:'}
-              </span>
-              {links.map((l) => {
-                const isActive = l.patient.id === selectedPatientId;
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => setSelectedPatientId(l.patient.id)}
-                    aria-pressed={isActive}
-                    className={`min-h-[48px] cursor-pointer rounded-full border px-4 text-sm font-semibold transition-colors ${
-                      isActive
-                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                        : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
-                    }`}
-                  >
-                    {l.patient.name}
-                  </button>
-                );
-              })}
+          {/* Centered Refill & Savings hub with patient-color-matched pills & 2 popup box buttons */}
+          <section id="refill-section" className={`scroll-mt-20 space-y-5 rounded-3xl p-6 text-center ${softCard}`}>
+            <div className="space-y-1">
+              <h2 className="text-[22px] font-bold text-[var(--ink)]">
+                {bn ? 'রিফিল ও সাশ্রয়' : 'Refills & Savings'}
+              </h2>
+              <p className="text-sm text-[var(--muted)]">
+                {bn
+                  ? 'রোগী বেছে নিয়ে নিচের বাটনে ক্লিক করে রিস্টক বা সাশ্রয়ী বিকল্প দেখুন।'
+                  : 'Select a patient and open restock or savings options in a popup.'}
+              </p>
             </div>
-          )}
 
-          {/* Asymmetric 12-col ledger for the focused patient */}
-          {detailLoading ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <Skeleton className="h-52 w-full rounded-xl lg:col-span-7" />
-              <Skeleton className="h-52 w-full rounded-xl lg:col-span-5" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Refill List (7 cols) */}
-              <section id="refill-section" className={`scroll-mt-20 space-y-4 rounded-3xl p-6 lg:col-span-7 ${softCard}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--jewel-amber)] text-white">
-                      <Package className="h-4 w-4" strokeWidth={2} />
+            {links.length >= 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {links.map((l, idx) => {
+                  const isActive = l.patient.id === selectedPatientId;
+                  const pillBg = PATIENT_CARD_BG_CLASSES[idx % PATIENT_CARD_BG_CLASSES.length];
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => setSelectedPatientId(l.patient.id)}
+                      aria-pressed={isActive}
+                      className={`min-h-[48px] cursor-pointer rounded-full px-5 text-sm font-bold text-white transition-all duration-150 ${pillBg} ${
+                        isActive ? 'ring-4 ring-[var(--ink)]/25' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {bn ? l.patient.name.replace(/\s*\(ডেমো\)/g, '') : l.patient.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {detailLoading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenToolModal('refill')}
+                  className="group flex min-h-[116px] cursor-pointer items-center justify-between gap-4 rounded-2xl bg-[var(--jewel-amber)] px-6 py-5 text-left text-white transition-opacity duration-150 hover:opacity-95"
+                >
+                  <div className="flex min-w-0 items-center gap-4">
+                    <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                      <Package className="h-6 w-6" strokeWidth={2} />
                     </span>
-                    <div>
-                      <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                        {activeLink
-                          ? `${activeLink.patient.name} — ${t(lang, 'refillTitle')}`
-                          : t(lang, 'refillTitle')}
-                      </h2>
-                      {activeRefills.some((r) => r.estimated_cost_bdt !== null) && (
-                        <p className="text-sm font-semibold text-[var(--warn)] tabular-nums">
-                          {bn ? 'আনুমানিক মোট খরচ:' : 'Est. total:'}{' '}
-                          {fmtBdt(
-                            activeRefills.reduce((sum, r) => sum + (r.estimated_cost_bdt ?? 0), 0),
-                            bn,
-                          )}
-                        </p>
-                      )}
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-[18px] font-bold">
+                        {bn ? 'রিস্টক ও রিফিল' : 'Restock & Refills'}
+                      </p>
+                      <p className="text-sm font-medium text-[var(--on-dark-muted)] tabular-nums">
+                        {activeRefills.length > 0
+                          ? bn
+                            ? `${fmtNum(activeRefills.length, true)}টি ওষুধ শেষ হয়ে আসছে`
+                            : `${activeRefills.length} medicine(s) running low`
+                          : bn
+                            ? 'সব ওষুধ পর্যাপ্ত আছে'
+                            : 'All medicines stocked'}
+                      </p>
                     </div>
                   </div>
-                  {activeRefills.length > 0 && (
-                    <Button
-                      variant="secondary"
-                      className="min-h-[48px] rounded-full px-4 text-sm"
-                      onClick={() => void handleCopyRefillList()}
-                    >
-                      <Copy className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-                      <span>{bn ? 'তালিকা কপি' : 'Copy list'}</span>
-                    </Button>
-                  )}
-                </div>
+                  <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={2} />
+                </button>
 
-                {activeRefills.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-[var(--muted)]">
-                    {t(lang, 'noRefillNeeded')}
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[var(--border)]">
-                    {activeRefills.map((item) => {
-                      const suggested = Math.max(1, item.suggested_buy_qty);
-                      const chipValues = Array.from(new Set([suggested, 10, 20, 30])).sort(
-                        (a, b) => a - b,
-                      );
-                      const currentDraft = restockDrafts[item.schedule_id] ?? String(suggested);
-                      return (
-                        <div key={item.schedule_id} className="space-y-3 py-4 first:pt-1 last:pb-1">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="break-words text-base font-bold text-[var(--ink)]">
-                                {brandLabel(item.medicine_name_bn, item.medicine_name_en, bn)}
-                              </p>
-                              <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
-                                {fmtNum(item.stock_count, bn)} {fmtUnit(item.dosage_unit, bn)} ·{' '}
-                                {fmtDecimal(item.remaining_days, bn, 1)} {t(lang, 'daysLeftLabel')}
-                              </p>
-                            </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenToolModal('savings')}
+                  className="group flex min-h-[116px] cursor-pointer items-center justify-between gap-4 rounded-2xl bg-[var(--jewel-emerald)] px-6 py-5 text-left text-white transition-opacity duration-150 hover:opacity-95"
+                >
+                  <div className="flex min-w-0 items-center gap-4">
+                    <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                      <Pill className="h-6 w-6" strokeWidth={2} />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-[18px] font-bold">
+                        {bn ? 'সাশ্রয়ী বিকল্প' : 'Cheaper Alternatives'}
+                      </p>
+                      <p className="text-sm font-medium text-[var(--on-dark-muted)] tabular-nums">
+                        {savings && savings.items.length > 0
+                          ? bn
+                            ? `মাসে সাশ্রয় ${fmtBdt(savings.total_monthly_savings_bdt, true)}`
+                            : `Save ${fmtBdt(savings.total_monthly_savings_bdt, false)}/mo`
+                          : bn
+                            ? 'এই মুহূর্তে কোনো বিকল্প নেই'
+                            : 'No cheaper options right now'}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1" strokeWidth={2} />
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Refill Popup Modal (no price warning box inside, per user request) */}
+          <Modal
+            open={openToolModal === 'refill'}
+            size="xl"
+            title={
+              activeLink
+                ? `${bn ? activeLink.patient.name.replace(/\s*\(ডেমো\)/g, '') : activeLink.patient.name} — ${t(lang, 'refillTitle')}`
+                : t(lang, 'refillTitle')
+            }
+            onClose={() => setOpenToolModal(null)}
+          >
+            <div className="space-y-4">
+              {activeRefills.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {activeRefills.some((r) => r.estimated_cost_bdt !== null) ? (
+                    <p className="text-sm font-semibold text-[var(--warn)] tabular-nums">
+                      {bn ? 'আনুমানিক মোট খরচ:' : 'Est. total:'}{' '}
+                      {fmtBdt(
+                        activeRefills.reduce((sum, r) => sum + (r.estimated_cost_bdt ?? 0), 0),
+                        bn,
+                      )}
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    variant="secondary"
+                    className="min-h-[48px] rounded-full px-5 text-sm"
+                    onClick={() => void handleCopyRefillList()}
+                  >
+                    <Copy className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                    <span>{bn ? 'তালিকা কপি' : 'Copy list'}</span>
+                  </Button>
+                </div>
+              )}
+
+              {activeRefills.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[var(--muted)]">
+                  {t(lang, 'noRefillNeeded')}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {activeRefills.map((item) => {
+                    const suggested = Math.max(1, item.suggested_buy_qty);
+                    const chipValues = Array.from(new Set([suggested, 10, 20, 30])).sort(
+                      (a, b) => a - b,
+                    );
+                    const currentDraft = restockDrafts[item.schedule_id] ?? String(suggested);
+                    return (
+                      <div
+                        key={item.schedule_id}
+                        className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-4 lg:flex-row lg:items-center lg:justify-between"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-base font-bold text-[var(--ink)]">
+                              {brandLabel(item.medicine_name_bn, item.medicine_name_en, bn)}
+                            </p>
                             {item.estimated_cost_bdt !== null && (
-                              <span className="rounded-full bg-[var(--tint-amber)] px-3 py-1 text-sm font-bold text-[var(--warn)] tabular-nums">
+                              <span className="rounded-full bg-[var(--tint-amber)] px-2.5 py-0.5 text-xs font-bold text-[var(--warn)] tabular-nums">
                                 ~{fmtBdt(item.estimated_cost_bdt, bn)}
                               </span>
                             )}
                           </div>
+                          <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
+                            {fmtNum(item.stock_count, bn)} {fmtUnit(item.dosage_unit, bn)} বাকি ·{' '}
+                            {fmtDecimal(item.remaining_days, bn, 1)} {t(lang, 'daysLeftLabel')}
+                          </p>
+                        </div>
 
-                          {canWriteSchedule && (
-                            <div className="space-y-2.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {chipValues.map((qty) => {
-                                  const isActiveChip = currentDraft === String(qty);
-                                  const isSuggested = qty === suggested;
-                                  return (
-                                    <button
-                                      key={qty}
-                                      type="button"
-                                      aria-pressed={isActiveChip}
-                                      onClick={() =>
-                                        setRestockDrafts((prev) => ({
-                                          ...prev,
-                                          [item.schedule_id]: String(qty),
-                                        }))
-                                      }
-                                      className={`min-h-[48px] cursor-pointer rounded-full border px-4 text-sm font-bold transition-colors ${
-                                        isActiveChip
-                                          ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                                          : 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)] hover:bg-[var(--accent)] hover:text-white'
-                                      }`}
-                                    >
-                                      +{fmtNum(qty, bn)}
-                                      {isSuggested ? (bn ? ' (প্রস্তাবিত)' : ' (rec.)') : ''}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                                <div className="min-w-0 flex-1">
-                                  <Input
-                                    id={`restock-${item.schedule_id}`}
-                                    type="number"
-                                    min={1}
-                                    label={t(lang, 'addStockPrompt')}
-                                    value={currentDraft}
-                                    onChange={(e) =>
+                        {canWriteSchedule && (
+                          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {chipValues.map((qty) => {
+                                const isActiveChip = currentDraft === String(qty);
+                                return (
+                                  <button
+                                    key={qty}
+                                    type="button"
+                                    aria-pressed={isActiveChip}
+                                    onClick={() =>
                                       setRestockDrafts((prev) => ({
                                         ...prev,
-                                        [item.schedule_id]: e.target.value,
+                                        [item.schedule_id]: String(qty),
                                       }))
                                     }
-                                  />
-                                </div>
-                                <Button
-                                  variant="accent"
-                                  className="min-h-[48px] rounded-full px-5"
-                                  disabled={busyRestockId === item.schedule_id}
-                                  onClick={() => void handleRestock(item)}
-                                >
-                                  <RefreshCw className="h-4 w-4" strokeWidth={2} />
-                                  <span>{t(lang, 'restockBtn')}</span>
-                                </Button>
-                              </div>
+                                    className={`min-h-[44px] cursor-pointer rounded-full border px-3 text-sm font-bold transition-colors ${
+                                      isActiveChip
+                                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                                        : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--safe)]'
+                                    }`}
+                                  >
+                                    +{fmtNum(qty, bn)}
+                                  </button>
+                                );
+                              })}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {activeRefills.some((r) => r.estimated_cost_bdt !== null) && (
-                      <p className="pt-3 text-sm text-[var(--muted)]">
-                        {t(lang, 'disclaimerPriceDemo')}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              {/* Savings Summary (5 cols) */}
-              <section className={`space-y-4 rounded-3xl p-6 lg:col-span-5 ${softCard}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--jewel-emerald)] text-white">
-                      <Pill className="h-4 w-4" strokeWidth={2} />
-                    </span>
-                    <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                      {activeLink
-                        ? `${activeLink.patient.name} — ${t(lang, 'savingsTitle')}`
-                        : t(lang, 'savingsTitle')}
-                    </h2>
-                  </div>
-                  <p className="text-xl font-bold text-[var(--safe)] tabular-nums">
-                    {fmtBdt(savings?.total_monthly_savings_bdt ?? 0, bn)}
-                    <span className="text-sm font-medium text-[var(--muted)]">
-                      {t(lang, 'perMonth')}
-                    </span>
-                  </p>
+                            <input
+                              id={`restock-${item.schedule_id}`}
+                              type="number"
+                              min={1}
+                              aria-label={t(lang, 'addStockPrompt')}
+                              value={currentDraft}
+                              onChange={(e) =>
+                                setRestockDrafts((prev) => ({
+                                  ...prev,
+                                  [item.schedule_id]: e.target.value,
+                                }))
+                              }
+                              className="min-h-[48px] w-20 rounded-full border border-[var(--input-border)] bg-[var(--card)] px-3 text-center text-sm font-bold text-[var(--ink)] tabular-nums focus:border-[var(--primary)] focus:outline-none"
+                            />
+                            <Button
+                              variant="accent"
+                              className="min-h-[48px] shrink-0 rounded-full px-5 text-sm"
+                              disabled={busyRestockId === item.schedule_id}
+                              onClick={() => void handleRestock(item)}
+                            >
+                              <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                              <span>{t(lang, 'restockBtn')}</span>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
+              )}
+            </div>
+          </Modal>
 
-                {savings?.excluded_nti.map((nti) => (
-                  <div
-                    key={nti.schedule_id}
-                    className="flex items-start gap-2 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-4 py-3 text-sm text-[var(--warn)]"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
-                    <span>
-                      <strong className="font-bold">
-                        {brandLabel(nti.name_bn, nti.name_en, bn)}:
-                      </strong>{' '}
-                      {bn ? nti.warning_bn : nti.warning_en}
+          {/* Savings Popup Modal (uses calm patient-dashboard safe-switch disclaimer style) */}
+          <Modal
+            open={openToolModal === 'savings'}
+            size="xl"
+            title={
+              activeLink
+                ? `${bn ? activeLink.patient.name.replace(/\s*\(ডেমো\)/g, '') : activeLink.patient.name} — ${t(lang, 'savingsTitle')}`
+                : t(lang, 'savingsTitle')
+            }
+            onClose={() => setOpenToolModal(null)}
+          >
+            <div className="space-y-4">
+              <p className="flex items-start gap-2 rounded-2xl bg-[var(--tint-amber)] p-4 text-sm text-[var(--ink)]">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" strokeWidth={1.75} />
+                <span>
+                  {bn
+                    ? 'পুরনো ব্র্যান্ড বন্ধ করে কেবল পরবর্তী সময়ের জন্য নতুন ব্র্যান্ডের ডোজ তৈরি হবে, যাতে ডাবল ডোজ না হয়।'
+                    : 'The old brand is stopped and only future doses are created for the new brand to prevent double-dosing.'}
+                </span>
+              </p>
+
+              {savings?.excluded_nti.map((nti) => (
+                <div
+                  key={nti.schedule_id}
+                  className="flex items-start gap-2 rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-4 py-3 text-sm text-[var(--warn)]"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                  <span>
+                    <strong className="font-bold">
+                      {brandLabel(nti.name_bn, nti.name_en, bn)}:
+                    </strong>{' '}
+                    {bn ? nti.warning_bn : nti.warning_en}
+                  </span>
+                </div>
+              ))}
+
+              {!savings || savings.items.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[var(--muted)]">
+                  {t(lang, 'noSavingsMsg')}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex justify-end">
+                    <span className="inline-flex items-baseline gap-1 rounded-full bg-[var(--tint-emerald)] px-4 py-1.5 text-base font-bold text-[var(--safe)] tabular-nums">
+                      {bn ? 'মাসে সাশ্রয় ' : 'Save '}
+                      {fmtBdt(savings.total_monthly_savings_bdt, bn)}
                     </span>
                   </div>
-                ))}
-
-                {!savings || savings.items.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-[var(--muted)]">
-                    {t(lang, 'noSavingsMsg')}
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[var(--border)]">
-                    {savings.items.map((item) => (
-                      <div key={item.schedule_id} className="space-y-2 py-4 first:pt-1 last:pb-1">
+                  {savings.items.map((item) => (
+                    <div
+                      key={item.schedule_id}
+                      className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-1">
                         <p className="text-base font-bold text-[var(--ink)]">
-                          {brandLabel(item.current_brand.name_bn, item.current_brand.name_en, bn)} →{' '}
+                          {brandLabel(item.current_brand.name_bn, item.current_brand.name_en, bn)}{' '}
+                          <span className="text-[var(--muted)]">→</span>{' '}
                           {brandLabel(
                             item.suggested_brand.name_bn,
                             item.suggested_brand.name_en,
                             bn,
                           )}
                         </p>
-                        <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
-                          {fmtBdt(item.current_brand.unit_price, bn, 2)} →{' '}
-                          {fmtBdt(item.suggested_brand.unit_price, bn, 2)} ·{' '}
-                          <span className="font-bold text-[var(--safe)]">
+                        <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
+                          <span className="font-medium text-[var(--muted)]">
+                            {fmtBdt(item.current_brand.unit_price, bn, 2)} →{' '}
+                            {fmtBdt(item.suggested_brand.unit_price, bn, 2)}
+                          </span>
+                          <span className="rounded-full bg-[var(--tint-emerald)] px-2.5 py-0.5 text-xs font-bold text-[var(--safe)]">
                             {fmtBdt(item.monthly_savings_bdt, bn)}
                             {t(lang, 'perMonth')}
                           </span>
-                        </p>
-                          {canWriteSchedule && (
-                            <Button
-                              variant="secondary"
-                              className="min-h-[48px] rounded-full px-4 text-sm"
-                              onClick={() => {
-                                setSwitchTarget(item);
-                                setNewStock('0');
-                                setConfirmed(false);
-                              }}
-                            >
-                              <Repeat2 className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-                              <span>{t(lang, 'switchBrandBtn')}</span>
-                            </Button>
-                          )}
                         </div>
-                      ))}
-                      <p className="pt-3 text-sm text-[var(--muted)]">
-                        {t(lang, 'disclaimerPriceDemo')}
-                      </p>
+                      </div>
+                      {canWriteSchedule && (
+                        <Button
+                          variant="secondary"
+                          className="min-h-[48px] shrink-0 rounded-full px-5 text-sm"
+                          onClick={() => {
+                            setSwitchTarget(item);
+                            setNewStock('0');
+                            setConfirmed(false);
+                          }}
+                        >
+                          <Repeat2 className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
+                          <span>{t(lang, 'switchBrandBtn')}</span>
+                        </Button>
+                      )}
                     </div>
-                  )}
-                </section>
-            </div>
-          )}
-
-          {/* Colorful quick-action buttons matching Patient Today */}
-          <section className="space-y-4 pt-2">
-            <h2 className="px-1 text-base font-bold text-[var(--muted)]">
-              {bn ? 'অন্যান্য দরকারি কাজ' : 'More options'}
-            </h2>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {activeLink ? (
-                <Link
-                  href={`/caregiver/patients/${activeLink.patient.id}`}
-                  className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
-                >
-                  <UserCheck className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-                  <span>{bn ? 'রোগীর বিস্তারিত' : 'Patient Details'}</span>
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreateError(null);
-                    setShowCreateModal(true);
-                  }}
-                  className="flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
-                >
-                  <UserPlus className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-                  <span>{bn ? 'নতুন রোগী যোগ' : 'Add Patient'}</span>
-                </button>
+                  ))}
+                </div>
               )}
-              <Link
-                href="/notifications"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-rose)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
-              >
-                <Bell className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-                <span>{bn ? 'অ্যালার্ট সেন্টার' : 'Alerts Center'}</span>
-              </Link>
-              <Link
-                href="/medicines"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-emerald)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
-              >
-                <Pill className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-                <span>{bn ? 'কম দামের ওষুধ' : 'Savings'}</span>
-              </Link>
-              <Link
-                href="/settings"
-                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-teal)] px-4 py-3 text-center text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 sm:flex-row sm:gap-2.5"
-              >
-                <Settings className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-                <span>{bn ? 'প্রোফাইল ও সেটিংস' : 'Settings'}</span>
-              </Link>
             </div>
-          </section>
+          </Modal>
         </div>
       )}
 
