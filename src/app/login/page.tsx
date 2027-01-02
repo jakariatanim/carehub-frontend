@@ -3,8 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, HelpCircle, MailCheck } from 'lucide-react';
-import { Toast } from '@/components/ui/toast';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, HelpCircle, MailCheck } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp, type AuthUser } from '@/lib/app-context';
 
@@ -87,7 +86,15 @@ function LoginFormContent() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        setErrorMsg(bn ? err.messageBn : err.messageEn);
+        if (err.code === 'INVALID_CREDENTIALS') {
+          setErrorMsg(
+            bn
+              ? 'মোবাইল নম্বর/ইমেইল অথবা পাসওয়ার্ড ভুল হয়েছে। অনুগ্রহ করে আবার যাচাই করুন।'
+              : 'Incorrect phone/email or password. Please double-check and try again.',
+          );
+        } else {
+          setErrorMsg(bn ? err.messageBn : err.messageEn);
+        }
       } else {
         setErrorMsg(
           bn
@@ -216,10 +223,38 @@ function LoginFormContent() {
               </div>
 
               {errorMsg && (
-                <Toast tone="danger" message={errorMsg} onClose={() => setErrorMsg(null)} />
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+                >
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="flex-1 leading-relaxed">{errorMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMsg(null)}
+                    aria-label={bn ? 'সতর্কবার্তা বন্ধ করুন' : 'Close alert'}
+                    className="inline-flex min-h-[32px] min-w-[32px] shrink-0 cursor-pointer items-center justify-center rounded-md text-base font-bold text-[var(--danger)] hover:bg-[var(--card)]/70"
+                  >
+                    ×
+                  </button>
+                </div>
               )}
               {successMsg && (
-                <Toast tone="safe" message={successMsg} onClose={() => setSuccessMsg(null)} />
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-4 py-3 text-sm font-semibold text-[var(--safe)]"
+                >
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="flex-1 leading-relaxed">{successMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSuccessMsg(null)}
+                    aria-label={bn ? 'বার্তা বন্ধ করুন' : 'Close message'}
+                    className="inline-flex min-h-[32px] min-w-[32px] shrink-0 cursor-pointer items-center justify-center rounded-md text-base font-bold text-[var(--safe)] hover:bg-[var(--card)]/70"
+                  >
+                    ×
+                  </button>
+                </div>
               )}
 
               {mode === 'login' && (

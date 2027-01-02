@@ -36,7 +36,6 @@ import {
 import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Input } from '@/components/ui/input';
@@ -1270,8 +1269,6 @@ function PatientTodayInner() {
               </Link>
             </div>
           </section>
-
-          <Disclaimer variant="card" />
         </>
       ) : null}
 

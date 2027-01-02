@@ -27,6 +27,7 @@ import { ErrorState } from '@/components/ui/error';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SmartSearchInput } from '@/components/ui/smart-search-input';
 import { Toast } from '@/components/ui/toast';
 import { PrescriptionWizard, type MedicineSearchItem } from '@/components/prescription';
 import { fmtNum, fmtUnit, formatClock24ToLabel, formatMedicineName } from '@/lib/patient-format';
@@ -600,22 +601,32 @@ function PatientPrescriptionsInner() {
 
               {schedules.length > 0 && (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="relative flex-1">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                      strokeWidth={2}
-                    />
-                    <input
-                      type="search"
-                      value={medSearch}
-                      onChange={(e) => setMedSearch(e.target.value)}
-                      placeholder={
-                        bn ? 'ওষুধ বা কোম্পানি খুঁজুন...' : 'Search medicine...'
-                      }
-                      aria-label={bn ? 'ওষুধ খুঁজুন' : 'Search medicines'}
-                      className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--navbar)] py-2 pr-4 pl-10 text-base text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
-                    />
-                  </div>
+                  <SmartSearchInput
+                    value={medSearch}
+                    onChange={setMedSearch}
+                    suggestions={schedules.map((s) => {
+                      const label = s.brand
+                        ? formatMedicineName(s.brand.nameEn, s.brand.nameBn)
+                        : s.customName || '';
+                      return {
+                        id: s.id,
+                        label,
+                        sublabel: s.brand?.company,
+                        value: s.brand?.nameEn ?? s.customName ?? label,
+                        searchFields: [
+                          s.brand?.nameBn,
+                          s.brand?.company,
+                          s.customName,
+                        ],
+                      };
+                    })}
+                    placeholder={
+                      bn ? 'ওষুধ বা কোম্পানি খুঁজুন...' : 'Search medicine...'
+                    }
+                    ariaLabel={bn ? 'ওষুধ খুঁজুন' : 'Search medicines'}
+                    bn={bn}
+                    className="flex-1"
+                  />
                   <div className="flex flex-wrap gap-2">
                     {(
                       [

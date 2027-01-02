@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { Toast } from '@/components/ui/toast';
 
 interface IngredientItem {
@@ -679,14 +678,6 @@ function MedicinesExplorerInner() {
                                 ))}
                               </div>
                             )}
-
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                              <Disclaimer
-                                variant="price"
-                                lastVerifiedAt={brand.last_verified_at}
-                              />
-                              <Disclaimer variant="card" />
-                            </div>
                           </div>
                         ) : null}
                       </div>

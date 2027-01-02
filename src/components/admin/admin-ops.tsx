@@ -1,24 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Database,
   LayoutGrid,
   Lock,
+  Pill,
   RefreshCw,
   Shield,
+  ShieldAlert,
+  Users,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { fmtNum } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SmartSearchInput } from '@/components/ui/smart-search-input';
 import { ErrorState } from '@/components/ui/error';
 import { Toast } from '@/components/ui/toast';
 
@@ -69,6 +78,15 @@ interface AuditItem {
   created_at: string;
 }
 
+type AuditCategory = 'all' | 'users' | 'catalog' | 'rules' | 'jobs';
+
+function getAuditCategory(action: string): Exclude<AuditCategory, 'all'> {
+  if (action.startsWith('USER_')) return 'users';
+  if (action.startsWith('INTERACTION_')) return 'rules';
+  if (action.startsWith('JOB')) return 'jobs';
+  return 'catalog';
+}
+
 function fmtBdt(val: number, bn: boolean): string {
   try {
     return `৳${new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', {
@@ -77,6 +95,18 @@ function fmtBdt(val: number, bn: boolean): string {
     }).format(val)}`;
   } catch {
     return `৳${val}`;
+  }
+}
+
+function fmtTimeOnly(date: Date, bn: boolean): string {
+  try {
+    return new Intl.DateTimeFormat(bn ? 'bn-BD' : 'en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(date);
+  } catch {
+    return '';
   }
 }
 
@@ -136,12 +166,20 @@ function fmtDiffItems(diff: Record<string, unknown>, bn: boolean): string[] {
     name_bn: ['বাংলা নাম', 'Bangla name'],
     company: ['কোম্পানি', 'Company'],
     unit_price: ['দাম', 'Price'],
+    price_unit: ['দামের একক', 'Price unit'],
+    dosage_form: ['ধরন', 'Form'],
+    release_type: ['রিলিজ ধরন', 'Release'],
     is_nti: ['NTI', 'NTI'],
     is_active: ['সক্রিয়', 'Active'],
     review_status: ['অবস্থা', 'Status'],
     severity: ['ঝুঁকি', 'Severity'],
+    data_source: ['তথ্যসূত্র', 'Source'],
     pill_color: ['পিলের রঙ', 'Pill color'],
     pill_shape: ['পিলের আকৃতি', 'Pill shape'],
+    role: ['ভূমিকা', 'Role'],
+    phone: ['মোবাইল', 'Phone'],
+    must_change_password: ['পাসওয়ার্ড বদল বাধ্যতামূলক', 'Must change password'],
+    locked_until: ['লক মেয়াদ', 'Locked until'],
     last_verified_at: ['যাচাই সময়', 'Verified at'],
     retried_count: ['রিট্রাই সংখ্যা', 'Retried'],
     failed_login_count: ['ব্যর্থ চেষ্টা', 'Failed logins'],
@@ -175,9 +213,11 @@ function fmtDiffItems(diff: Record<string, unknown>, bn: boolean): string[] {
             : bn
               ? 'হলুদ (সতর্কতা)'
               : 'Yellow';
+      } else if (key === 'role' && typeof value === 'string') {
+        formatted = fmtRole(value, bn);
       } else if (typeof value === 'number') {
         formatted = fmtNum(value, bn);
-      } else if (typeof value === 'string' && key === 'last_verified_at') {
+      } else if (typeof value === 'string' && (key === 'last_verified_at' || key === 'locked_until')) {
         formatted = value.slice(0, 10);
       } else if (typeof value === 'string') {
         formatted = value.length > 48 ? `${value.slice(0, 48)}...` : value;
@@ -203,6 +243,7 @@ function AdminOpsInner() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'safe' | 'danger' } | null>(null);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -216,6 +257,8 @@ function AdminOpsInner() {
   const [showJobsPanel, setShowJobsPanel] = useState(false);
   const [showAllJobs, setShowAllJobs] = useState(false);
   const [audits, setAudits] = useState<AuditItem[]>([]);
+  const [auditFilter, setAuditFilter] = useState<AuditCategory>('all');
+  const [auditSearch, setAuditSearch] = useState('');
   const [showAllAudits, setShowAllAudits] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -283,6 +326,8 @@ function AdminOpsInner() {
         setInactiveUsersCount(inactive);
         setJobs(jobsRes.data.items);
         setAudits(auditRes.data.items);
+        setLastUpdated(new Date());
+
         if (!silent && ovRes.data.jobs.failed > 0) {
           setShowJobsPanel(true);
           setJobFilter('failed');
@@ -319,8 +364,11 @@ function AdminOpsInner() {
     setBusyKey(`job:${id}`);
     try {
       await apiFetch(`/api/v1/admin/jobs/${id}/retry`, { method: 'POST' });
-      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll(true);
+      setToast({
+        message: bn ? 'জবটি পুনরায় কিউতে দেওয়া হয়েছে।' : 'Job queued for retry.',
+        tone: 'safe',
+      });
+      await loadAll(true);
     } catch (err) {
       showApiError(err);
     } finally {
@@ -333,8 +381,11 @@ function AdminOpsInner() {
     setBusyKey('retry-all');
     try {
       await apiFetch('/api/v1/admin/jobs/retry-failed', { method: 'POST' });
-      setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
-      void loadAll(true);
+      setToast({
+        message: bn ? 'সব ব্যর্থ জব পুনরায় কিউতে দেওয়া হয়েছে।' : 'All failed jobs queued for retry.',
+        tone: 'safe',
+      });
+      await loadAll(true);
     } catch (err) {
       showApiError(err);
     } finally {
@@ -342,11 +393,33 @@ function AdminOpsInner() {
     }
   };
 
+  const jobCounts = useMemo(() => {
+    const counts = { all: jobs.length, pending: 0, processing: 0, done: 0, failed: 0 };
+    for (const j of jobs) {
+      counts[j.status] += 1;
+    }
+    return counts;
+  }, [jobs]);
+
+  const failedJobsCount = Math.max(overview?.jobs.failed ?? 0, jobCounts.failed);
   const filteredJobs = jobFilter === 'all' ? jobs : jobs.filter((j) => j.status === jobFilter);
   const visibleJobs = showAllJobs ? filteredJobs : filteredJobs.slice(0, 8);
-  const visibleAudits = showAllAudits ? audits : audits.slice(0, 5);
 
-  const failedJobsCount = overview?.jobs.failed ?? 0;
+  const filteredAudits = useMemo(() => {
+    const catFiltered = audits.filter(
+      (a) => auditFilter === 'all' || getAuditCategory(a.action) === auditFilter,
+    );
+    return smartFilterAndRank(catFiltered, auditSearch, (a) => [
+      fmtAuditAction(a.action, true),
+      fmtAuditAction(a.action, false),
+      a.actor.name,
+      a.entity_type,
+      a.action,
+    ]);
+  }, [audits, auditFilter, auditSearch]);
+
+  const visibleAudits = showAllAudits ? filteredAudits : filteredAudits.slice(0, 6);
+
   const heartbeatAge = overview?.worker_heartbeat_age_seconds;
   const heartbeatHealthy =
     heartbeatAge !== null && heartbeatAge !== undefined && heartbeatAge < 300;
@@ -360,30 +433,100 @@ function AdminOpsInner() {
     return t(lang, 'jobFailed');
   };
 
-  const softCard =
-    'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  const dataQualityRows = [
+    {
+      key: 'unverified-brands',
+      label: t(lang, 'dqUnverifiedBrands'),
+      count: dq?.unverified_brands_count ?? 0,
+      href: '/admin/catalog?tab=brands&filter=draft',
+      tone: 'warn' as const,
+    },
+    {
+      key: 'draft-rules',
+      label: t(lang, 'dqDraftRules'),
+      count: dq?.draft_interactions_count ?? 0,
+      href: '/admin/catalog?tab=interactions&filter=draft',
+      tone: 'danger' as const,
+    },
+    {
+      key: 'missing-pill',
+      label: t(lang, 'dqMissingPill'),
+      count: dq?.brands_missing_pill_info_count ?? 0,
+      href: '/admin/catalog?tab=brands&filter=missing-pill',
+      tone: 'warn' as const,
+    },
+    {
+      key: 'empty-generics',
+      label: t(lang, 'dqEmptyGenerics'),
+      count: dq?.generics_without_brands_count ?? 0,
+      href: '/admin/catalog?tab=generics&filter=empty',
+      tone: 'info' as const,
+    },
+  ];
+
+  const totalQualityIssues = dataQualityRows.reduce((acc, r) => acc + r.count, 0);
+
+  const softCard = 'overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]';
 
   return (
     <div className="space-y-6">
-      {/* Slim, clean CareHub-matched hero band */}
-      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-6 sm:px-8 sm:py-7">
+      {/* Flat, airy CareHub-matched Admin hero band */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-5 py-6 sm:px-8 sm:py-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-[var(--on-accent)]">
                 <Shield className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
+              <span className="rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
                 {t(lang, 'roleAdmin')}
               </span>
+              {!loading && !error && overview && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-sm font-semibold ${
+                    heartbeatMissing
+                      ? 'border border-[var(--border-strong)] bg-[var(--card)] text-[var(--muted)]'
+                      : heartbeatHealthy
+                        ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                        : 'bg-[var(--tint-rose)] text-[var(--danger)]'
+                  }`}
+                >
+                  {heartbeatMissing ? (
+                    <Activity className="h-4 w-4" strokeWidth={2} />
+                  ) : heartbeatHealthy ? (
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4" strokeWidth={2} />
+                  )}
+                  <span>
+                    {heartbeatMissing
+                      ? t(lang, 'noHeartbeatLabel')
+                      : heartbeatHealthy
+                        ? bn
+                          ? 'সিস্টেম সচল'
+                          : 'System healthy'
+                        : bn
+                          ? 'ওয়ার্কার বিলম্বিত'
+                          : 'Worker delayed'}
+                  </span>
+                </span>
+              )}
             </div>
+
             <div className="space-y-1">
-              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
+              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[32px]">
                 {t(lang, 'adminOpsTitle')}
               </h1>
-              <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--muted)] sm:text-sm">
-                <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                <span>{t(lang, 'catalogPrivacyNote')}</span>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-[var(--muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>{t(lang, 'catalogPrivacyNote')}</span>
+                </span>
+                {lastUpdated && (
+                  <span className="tabular-nums">
+                    · {bn ? 'সর্বশেষ আপডেট:' : 'Updated:'} {fmtTimeOnly(lastUpdated, bn)}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -393,7 +536,7 @@ function AdminOpsInner() {
               type="button"
               disabled={loading || refreshing}
               onClick={() => void loadAll(true)}
-              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--navbar)] disabled:opacity-60"
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:border-[var(--accent)] hover:text-[var(--safe)] disabled:opacity-60"
             >
               <RefreshCw
                 className={`h-4 w-4 text-[var(--primary)] ${refreshing ? 'animate-spin' : ''}`}
@@ -403,7 +546,7 @@ function AdminOpsInner() {
             </button>
             <Link
               href="/admin/catalog"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90"
             >
               <LayoutGrid className="h-4 w-4" strokeWidth={1.75} />
               <span>{t(lang, 'openCatalogBtn')}</span>
@@ -411,21 +554,30 @@ function AdminOpsInner() {
           </div>
         </div>
 
-        {/* 4 action-first clickable jewel KPI tiles */}
+        {/* 4 cohesive clickable jewel KPI tiles */}
         {!loading && !error && overview && (
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Link
               href="/admin/catalog?tab=users"
-              className="rounded-2xl bg-[var(--jewel-indigo)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
+              className="flex flex-col justify-between gap-2 rounded-2xl bg-[var(--jewel-indigo)] p-3.5 text-left text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:p-5"
             >
-              <p className="text-sm font-medium text-white/80">{t(lang, 'kpiUsersLabel')}</p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                {fmtNum(overview.users.total, bn)}
-              </p>
-              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
-                {t(lang, 'rolePatient')} {fmtNum(overview.users.active_patients, bn)} ·{' '}
-                {t(lang, 'roleCaregiver')} {fmtNum(overview.users.active_caregivers, bn)}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--card)]/20">
+                  <Users className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <span className="text-[28px] leading-none font-bold tabular-nums">
+                  {fmtNum(overview.users.total, bn)}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--on-accent)]">
+                  {t(lang, 'kpiUsersLabel')}
+                </p>
+                <p className="mt-0.5 text-sm text-[var(--on-dark-muted)] tabular-nums">
+                  {t(lang, 'rolePatient')} {fmtNum(overview.users.active_patients, bn)} ·{' '}
+                  {t(lang, 'roleCaregiver')} {fmtNum(overview.users.active_caregivers, bn)}
+                </p>
+              </div>
             </Link>
 
             <Link
@@ -436,47 +588,74 @@ function AdminOpsInner() {
                     ? '/admin/catalog?tab=users&filter=inactive'
                     : '/admin/catalog?tab=users'
               }
-              className={`rounded-2xl px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4 ${
+              className={`flex flex-col justify-between gap-2 rounded-2xl p-3.5 text-left text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:p-5 ${
                 lockedUsersCount > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-emerald)]'
               }`}
             >
-              <p className="text-sm font-medium text-white/80">
-                {bn ? 'লকড অ্যাকাউন্ট' : 'Locked accounts'}
-              </p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                {fmtNum(lockedUsersCount, bn)}
-              </p>
-              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
-                {t(lang, 'inactiveBadge')}: {fmtNum(inactiveUsersCount, bn)}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--card)]/20">
+                  {lockedUsersCount > 0 ? (
+                    <Lock className="h-5 w-5" strokeWidth={2} />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5" strokeWidth={2} />
+                  )}
+                </span>
+                <span className="text-[28px] leading-none font-bold tabular-nums">
+                  {fmtNum(lockedUsersCount, bn)}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--on-accent)]">
+                  {bn ? 'লকড অ্যাকাউন্ট' : 'Locked accounts'}
+                </p>
+                <p className="mt-0.5 text-sm text-[var(--on-dark-muted)] tabular-nums">
+                  {t(lang, 'inactiveBadge')}: {fmtNum(inactiveUsersCount, bn)}
+                </p>
+              </div>
             </Link>
 
             <Link
               href="/admin/catalog?tab=brands&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-amber)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
+              className="flex flex-col justify-between gap-2 rounded-2xl bg-[var(--jewel-amber)] p-3.5 text-left text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:p-5"
             >
-              <p className="text-sm font-medium text-white/80">
-                {bn ? 'যাচাই বাকি ব্র্যান্ড' : 'Unverified brands'}
-              </p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                {fmtNum(dq?.unverified_brands_count ?? 0, bn)}
-              </p>
-              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
-                {bn ? 'মোট ব্র্যান্ড' : 'Total brands'}: {fmtNum(overview.catalog.brands, bn)}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--card)]/20">
+                  <Pill className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <span className="text-[28px] leading-none font-bold tabular-nums">
+                  {fmtNum(dq?.unverified_brands_count ?? 0, bn)}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--on-accent)]">
+                  {bn ? 'যাচাই বাকি ব্র্যান্ড' : 'Unverified brands'}
+                </p>
+                <p className="mt-0.5 text-sm text-[var(--on-dark-muted)] tabular-nums">
+                  {bn ? 'মোট ব্র্যান্ড' : 'Total brands'}: {fmtNum(overview.catalog.brands, bn)}
+                </p>
+              </div>
             </Link>
 
             <Link
               href="/admin/catalog?tab=interactions&filter=draft"
-              className="rounded-2xl bg-[var(--jewel-teal)] px-3.5 py-3.5 text-left text-white transition-opacity duration-150 hover:opacity-90 sm:px-5 sm:py-4"
+              className="flex flex-col justify-between gap-2 rounded-2xl bg-[var(--jewel-teal)] p-3.5 text-left text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:p-5"
             >
-              <p className="text-sm font-medium text-white/80">{t(lang, 'dqDraftRules')}</p>
-              <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                {fmtNum(dq?.draft_interactions_count ?? 0, bn)}
-              </p>
-              <p className="mt-1.5 text-sm text-white/85 tabular-nums">
-                {t(lang, 'verifiedBadge')}: {fmtNum(overview.catalog.verified_interactions, bn)}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--card)]/20">
+                  <ShieldAlert className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <span className="text-[28px] leading-none font-bold tabular-nums">
+                  {fmtNum(dq?.draft_interactions_count ?? 0, bn)}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--on-accent)]">
+                  {t(lang, 'dqDraftRules')}
+                </p>
+                <p className="mt-0.5 text-sm text-[var(--on-dark-muted)] tabular-nums">
+                  {t(lang, 'verifiedBadge')}: {fmtNum(overview.catalog.verified_interactions, bn)}
+                </p>
+              </div>
             </Link>
           </div>
         )}
@@ -484,216 +663,427 @@ function AdminOpsInner() {
 
       {loading ? (
         <div className="space-y-4">
-          <Skeleton className="h-16 w-full rounded-3xl" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Skeleton className="h-36 w-full rounded-3xl" />
+            <Skeleton className="h-36 w-full rounded-3xl" />
+            <Skeleton className="h-36 w-full rounded-3xl" />
+          </div>
           <Skeleton className="h-52 w-full rounded-3xl" />
         </div>
       ) : error ? (
         <ErrorState message={error} retryLabel={t(lang, 'retry')} onRetry={() => void loadAll()} />
       ) : (
         <div className="space-y-6">
-          {/* Compact 1-line System Health Bar (expands Jobs Queue only when needed) */}
-          <section className={softCard}>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink)]">
-                  <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      heartbeatMissing
-                        ? 'bg-[var(--muted)]'
-                        : heartbeatHealthy
-                          ? 'bg-[var(--safe)]'
-                          : 'bg-[var(--danger)]'
-                    }`}
-                  />
-                  <span>
-                    {bn ? 'ওয়ার্কার:' : 'Worker:'}{' '}
-                    {heartbeatMissing
-                      ? t(lang, 'noHeartbeatLabel')
-                      : heartbeatHealthy
-                        ? t(lang, 'healthyLabel')
-                        : t(lang, 'delayedLabel')}
-                  </span>
+          {/* Attention banner if worker delayed or jobs failed */}
+          {(failedJobsCount > 0 || (!heartbeatMissing && !heartbeatHealthy)) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-5 py-3.5 text-sm text-[var(--danger)]">
+              <div className="flex items-center gap-2.5 font-semibold">
+                <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>
+                  {failedJobsCount > 0
+                    ? bn
+                      ? `${fmtNum(failedJobsCount, true)}টি ইন্টারঅ্যাকশন জব ব্যর্থ হয়েছে — রিট্রাই করে দেখুন।`
+                      : `${failedJobsCount} interaction job(s) failed — please retry.`
+                    : bn
+                      ? 'ওয়ার্কার হার্টবিট বিলম্বিত হয়েছে। ব্যাকগ্রাউন্ড ওয়ার্কার চালু আছে কি না যাচাই করুন।'
+                      : 'Worker heartbeat is delayed. Check if the background worker is running.'}
                 </span>
-                <span className="text-sm text-[var(--muted)] tabular-nums">
-                  {fmtHeartbeat(heartbeatAge, bn)}
-                </span>
-                <span className="text-sm font-semibold tabular-nums">
-                  <span
-                    className={
-                      failedJobsCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--muted)]'
-                    }
-                  >
-                    {t(lang, 'jobFailed')}: {fmtNum(failedJobsCount, bn)}
-                  </span>
-                </span>
-                {(dq?.generics_without_brands_count ?? 0) > 0 && (
-                  <Link
-                    href="/admin/catalog?tab=generics&filter=empty"
-                    className="text-sm font-medium text-[var(--primary)] underline underline-offset-4 hover:opacity-80"
-                  >
-                    {t(lang, 'dqEmptyGenerics')}: {fmtNum(dq?.generics_without_brands_count ?? 0, bn)}
-                  </Link>
-                )}
-                {(dq?.brands_missing_pill_info_count ?? 0) > 0 && (
-                  <Link
-                    href="/admin/catalog?tab=brands&filter=missing-pill"
-                    className="text-sm font-medium text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]"
-                  >
-                    {t(lang, 'dqMissingPill')}: {fmtNum(dq?.brands_missing_pill_info_count ?? 0, bn)}
-                  </Link>
-                )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowJobsPanel((v) => !v)}
-                aria-expanded={showJobsPanel}
-                className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
-              >
-                <Activity className="h-3.5 w-3.5 text-[var(--primary)]" strokeWidth={1.75} />
-                <span>{showJobsPanel ? (bn ? 'জব কিউ লুকান' : 'Hide jobs') : t(lang, 'jobsTitle')}</span>
-                {showJobsPanel ? (
-                  <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                )}
-              </button>
+              {failedJobsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowJobsPanel(true);
+                    setJobFilter('failed');
+                  }}
+                  className="inline-flex min-h-[48px] shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--card)] px-4 text-sm font-bold text-[var(--danger)] transition-colors hover:bg-[var(--danger)] hover:text-[var(--on-accent)]"
+                >
+                  <span>{bn ? 'ব্যর্থ জব দেখুন' : 'View failed'}</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                </button>
+              )}
             </div>
+          )}
 
-            {showJobsPanel && (
-              <div className="border-t border-[var(--border)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--navbar)] px-6 py-3">
-                  <div className="flex flex-wrap gap-2">
-                    {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => {
-                          setJobFilter(st);
-                          setShowAllJobs(false);
-                        }}
-                        className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
-                          jobFilter === st
-                            ? 'bg-[var(--jewel-indigo)] text-white'
-                            : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        {jobStatusLabel(st)}
-                      </button>
-                    ))}
+          {/* 2-column Operations & Data Quality grid */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Worker & Job Queue Summary (5 cols) */}
+            <section className={`${softCard} flex flex-col justify-between p-5 sm:p-6 lg:col-span-5`}>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--jewel-indigo)] text-[var(--on-accent)]">
+                      <Activity className="h-4 w-4" strokeWidth={2} />
+                    </span>
+                    <h2 className="text-[17px] font-bold text-[var(--ink)]">
+                      {bn ? 'ওয়ার্কার ও জব কিউ' : 'Worker & job queue'}
+                    </h2>
                   </div>
-                  <Button
-                    variant="secondary"
-                    className="min-h-[48px] rounded-full px-4 text-sm"
-                    disabled={busyKey !== null || failedJobsCount === 0}
-                    onClick={() => void handleRetryAllFailed()}
+                  <span
+                    className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${
+                      heartbeatMissing
+                        ? 'bg-[var(--navbar)] text-[var(--muted)]'
+                        : heartbeatHealthy
+                          ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                          : 'bg-[var(--tint-rose)] text-[var(--danger)]'
+                    }`}
                   >
-                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>{t(lang, 'retryFailedBtn')}</span>
-                  </Button>
+                    {fmtHeartbeat(heartbeatAge, bn)}
+                  </span>
                 </div>
 
-                {filteredJobs.length === 0 ? (
-                  <p className="px-6 py-6 text-center text-sm text-[var(--muted)]">
-                    {t(lang, 'noJobsMsg')}
-                  </p>
-                ) : (
-                  <>
-                    <div className="divide-y divide-[var(--border)]">
-                      {visibleJobs.map((j) => (
-                        <div
-                          key={j.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-sm transition-colors hover:bg-[var(--navbar)]"
-                        >
-                          <div className="flex min-w-0 items-start gap-3">
-                            <span
-                              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                                j.status === 'done'
-                                  ? 'bg-[var(--safe)]'
-                                  : j.status === 'failed'
-                                    ? 'bg-[var(--danger)]'
-                                    : 'bg-[var(--warn)]'
-                              }`}
-                            />
-                            <div className="min-w-0">
-                              <p className="font-semibold text-[var(--ink)]">
-                                {fmtJobTrigger(j.trigger, bn)}
-                              </p>
-                              <p className="text-sm text-[var(--muted)] tabular-nums">
-                                {t(lang, 'attemptsLabel')}: {fmtNum(j.attempts, bn)}
-                                {j.duration_ms !== null
-                                  ? bn
-                                    ? ` · ${fmtNum(j.duration_ms, bn)} মি.সে.`
-                                    : ` · ${fmtNum(j.duration_ms, bn)} ms`
-                                  : ''}
-                                {' · '}
-                                {new Date(j.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
-                              </p>
-                              {j.last_error && (
-                                <p className="mt-1 text-sm font-medium text-[var(--danger)]">
-                                  {j.last_error}
-                                </p>
-                              )}
-                            </div>
-                          </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-3.5">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'jobPending')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--ink)] tabular-nums">
+                      {fmtNum(jobCounts.pending, bn)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-3.5">
+                    <p className="text-sm font-medium text-[var(--muted)]">
+                      {t(lang, 'jobProcessing')}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--ink)] tabular-nums">
+                      {fmtNum(jobCounts.processing, bn)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] p-3.5">
+                    <p className="text-sm font-medium text-[var(--safe)]">{t(lang, 'jobDone')}</p>
+                    <p className="mt-1 text-2xl font-bold text-[var(--safe)] tabular-nums">
+                      {fmtNum(jobCounts.done, bn)}
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-2xl border p-3.5 ${
+                      failedJobsCount > 0
+                        ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)]'
+                        : 'border-[var(--border)] bg-[var(--navbar)]'
+                    }`}
+                  >
+                    <p
+                      className={`text-sm font-medium ${
+                        failedJobsCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      {t(lang, 'jobFailed')}
+                    </p>
+                    <p
+                      className={`mt-1 text-2xl font-bold tabular-nums ${
+                        failedJobsCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--ink)]'
+                      }`}
+                    >
+                      {fmtNum(failedJobsCount, bn)}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-                          {j.status === 'failed' ? (
-                            <Button
-                              variant="accent"
-                              className="min-h-[48px] rounded-full px-4 text-sm"
-                              disabled={busyKey !== null}
-                              onClick={() => void handleRetryJob(j.id)}
-                            >
-                              {t(lang, 'retryJobBtn')}
-                            </Button>
-                          ) : (
-                            <span
-                              className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                                j.status === 'done'
-                                  ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
-                                  : 'bg-[var(--tint-amber)] text-[var(--warn)]'
-                              }`}
-                            >
-                              {jobStatusLabel(j.status)}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    {filteredJobs.length > 8 && (
-                      <div className="border-t border-[var(--border)] px-6 py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowAllJobs((v) => !v)}
-                          className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
-                        >
-                          {showAllJobs
-                            ? bn
-                              ? 'কম দেখুন'
-                              : 'Show less'
-                            : bn
-                              ? `আরও দেখুন (${fmtNum(filteredJobs.length - 8, bn)})`
-                              : `Show more (${fmtNum(filteredJobs.length - 8, bn)})`}
-                        </button>
-                      </div>
-                    )}
-                  </>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowJobsPanel((v) => !v)}
+                  aria-expanded={showJobsPanel}
+                  className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                >
+                  <span>
+                    {showJobsPanel ? (bn ? 'তালিকা লুকান' : 'Hide jobs') : bn ? 'বিস্তারিত দেখুন' : 'Inspect jobs'}
+                  </span>
+                  {showJobsPanel ? (
+                    <ChevronUp className="h-4 w-4" strokeWidth={2} />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" strokeWidth={2} />
+                  )}
+                </button>
+                {failedJobsCount > 0 && (
+                  <Button
+                    variant="accent"
+                    className="min-h-[48px] rounded-full px-5 text-sm"
+                    disabled={busyKey !== null}
+                    onClick={() => void handleRetryAllFailed()}
+                  >
+                    <RefreshCw className="h-4 w-4" strokeWidth={2} />
+                    <span>{t(lang, 'retryFailedBtn')}</span>
+                  </Button>
                 )}
               </div>
-            )}
-          </section>
+            </section>
 
-          {/* Recent Audit Logs (last 5 by default) */}
+            {/* Data Quality Checklist (7 cols) */}
+            <section className={`${softCard} p-5 sm:p-6 lg:col-span-7`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--jewel-amber)] text-[var(--on-accent)]">
+                    <Database className="h-4 w-4" strokeWidth={2} />
+                  </span>
+                  <h2 className="text-[17px] font-bold text-[var(--ink)]">{t(lang, 'dqTitle')}</h2>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${
+                    totalQualityIssues === 0
+                      ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                      : 'bg-[var(--tint-amber)] text-[var(--warn)]'
+                  }`}
+                >
+                  {totalQualityIssues === 0
+                    ? bn
+                      ? 'সব যাচাইকৃত'
+                      : 'All clean'
+                    : bn
+                      ? `${fmtNum(totalQualityIssues, true)}টি করণীয়`
+                      : `${totalQualityIssues} to review`}
+                </span>
+              </div>
+
+              <div className="divide-y divide-[var(--border)]">
+                {dataQualityRows.map((row) => {
+                  const isClear = row.count === 0;
+                  const pillCls = isClear
+                    ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                    : row.tone === 'danger'
+                      ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
+                      : row.tone === 'warn'
+                        ? 'bg-[var(--tint-amber)] text-[var(--warn)]'
+                        : 'bg-[var(--tint-indigo)] text-[var(--primary)]';
+                  return (
+                    <Link
+                      key={row.key}
+                      href={row.href}
+                      className="flex min-h-[56px] items-center justify-between gap-3 py-3 text-sm transition-colors hover:bg-[var(--navbar)] sm:px-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {isClear ? (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--safe)]" strokeWidth={2} />
+                        ) : (
+                          <AlertTriangle
+                            className={`h-5 w-5 shrink-0 ${
+                              row.tone === 'danger'
+                                ? 'text-[var(--danger)]'
+                                : row.tone === 'warn'
+                                  ? 'text-[var(--warn)]'
+                                  : 'text-[var(--primary)]'
+                            }`}
+                            strokeWidth={2}
+                          />
+                        )}
+                        <span className="truncate text-[15px] font-semibold text-[var(--ink)]">
+                          {row.label}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${pillCls}`}>
+                          {fmtNum(row.count, bn)}
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.75} />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {overview && (
+                <p className="mt-2 border-t border-[var(--border)] pt-3 text-sm text-[var(--muted)] tabular-nums">
+                  {bn
+                    ? `ক্যাটালগ সারসংক্ষেপ: ${fmtNum(overview.catalog.generics, true)}টি জেনেরিক · ${fmtNum(overview.catalog.verified_brands, true)}/${fmtNum(overview.catalog.brands, true)} ব্র্যান্ড যাচাইকৃত · ${fmtNum(overview.catalog.verified_interactions, true)}/${fmtNum(overview.catalog.interactions, true)} রুল যাচাইকৃত`
+                    : `Catalog summary: ${overview.catalog.generics} generics · ${overview.catalog.verified_brands}/${overview.catalog.brands} brands verified · ${overview.catalog.verified_interactions}/${overview.catalog.interactions} rules verified`}
+                </p>
+              )}
+            </section>
+          </div>
+
+          {/* Expandable Jobs Queue Detail Panel */}
+          {showJobsPanel && (
+            <section className={softCard}>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--navbar)] px-5 py-3.5 sm:px-6">
+                <div className="flex flex-wrap gap-2">
+                  {(['all', 'pending', 'processing', 'done', 'failed'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setJobFilter(st);
+                        setShowAllJobs(false);
+                      }}
+                      className={`min-h-[48px] cursor-pointer rounded-full border px-4 text-sm font-semibold tabular-nums transition-colors ${
+                        jobFilter === st
+                          ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-accent)]'
+                          : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)]'
+                      }`}
+                    >
+                      {jobStatusLabel(st)} ({fmtNum(jobCounts[st], bn)})
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="secondary"
+                  className="min-h-[48px] rounded-full px-4 text-sm"
+                  disabled={busyKey !== null || failedJobsCount === 0}
+                  onClick={() => void handleRetryAllFailed()}
+                >
+                  <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                  <span>{t(lang, 'retryFailedBtn')}</span>
+                </Button>
+              </div>
+
+              {filteredJobs.length === 0 ? (
+                <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
+                  {t(lang, 'noJobsMsg')}
+                </p>
+              ) : (
+                <>
+                  <div className="divide-y divide-[var(--border)]">
+                    {visibleJobs.map((j) => (
+                      <div
+                        key={j.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm transition-colors hover:bg-[var(--navbar)] sm:px-6"
+                      >
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span
+                            className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                              j.status === 'done'
+                                ? 'bg-[var(--safe)]'
+                                : j.status === 'failed'
+                                  ? 'bg-[var(--danger)]'
+                                  : 'bg-[var(--warn)]'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-bold text-[var(--ink)]">
+                              {fmtJobTrigger(j.trigger, bn)}
+                            </p>
+                            <p className="text-sm text-[var(--muted)] tabular-nums">
+                              {t(lang, 'attemptsLabel')}: {fmtNum(j.attempts, bn)}
+                              {j.duration_ms !== null
+                                ? bn
+                                  ? ` · ${fmtNum(j.duration_ms, bn)} মি.সে.`
+                                  : ` · ${fmtNum(j.duration_ms, bn)} ms`
+                                : ''}
+                              {' · '}
+                              {new Date(j.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
+                            </p>
+                            {j.last_error && (
+                              <p className="mt-1 text-sm font-medium text-[var(--danger)]">
+                                {j.last_error}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {j.status === 'failed' ? (
+                          <Button
+                            variant="accent"
+                            className="min-h-[48px] rounded-full px-5 text-sm"
+                            disabled={busyKey !== null}
+                            onClick={() => void handleRetryJob(j.id)}
+                          >
+                            {t(lang, 'retryJobBtn')}
+                          </Button>
+                        ) : (
+                          <span
+                            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                              j.status === 'done'
+                                ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                                : 'bg-[var(--tint-amber)] text-[var(--warn)]'
+                            }`}
+                          >
+                            {jobStatusLabel(j.status)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {filteredJobs.length > 8 && (
+                    <div className="border-t border-[var(--border)] px-6 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllJobs((v) => !v)}
+                        className="min-h-[48px] cursor-pointer rounded-full px-5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
+                      >
+                        {showAllJobs
+                          ? bn
+                            ? 'কম দেখুন'
+                            : 'Show less'
+                          : bn
+                            ? `আরও দেখুন (${fmtNum(filteredJobs.length - 8, bn)})`
+                            : `Show more (${fmtNum(filteredJobs.length - 8, bn)})`}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {/* Filterable & Searchable Audit Logs */}
           <section className={softCard}>
-            <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white">
-                <ClipboardList className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              <h2 className="text-[17px] font-bold text-[var(--ink)]">{t(lang, 'auditTitle')}</h2>
+            <div className="flex flex-col gap-3 border-b border-[var(--border)] px-5 py-4 sm:px-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--jewel-teal)] text-[var(--on-accent)]">
+                    <ClipboardList className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                  <h2 className="text-[17px] font-bold text-[var(--ink)]">
+                    {t(lang, 'auditTitle')}{' '}
+                    <span className="font-medium text-[var(--muted)] tabular-nums">
+                      ({fmtNum(filteredAudits.length, bn)})
+                    </span>
+                  </h2>
+                </div>
+
+                <SmartSearchInput
+                  value={auditSearch}
+                  onChange={setAuditSearch}
+                  suggestions={audits.map((a) => ({
+                    id: a.id,
+                    label: fmtAuditAction(a.action, bn),
+                    sublabel: a.actor.name,
+                    value: fmtAuditAction(a.action, bn),
+                    searchFields: [fmtAuditAction(a.action, !bn), a.actor.name, a.entity_type, a.action],
+                  }))}
+                  placeholder={bn ? 'অ্যাকশন বা নাম খুঁজুন...' : 'Search action or actor...'}
+                  ariaLabel={bn ? 'অডিট লগ খুঁজুন' : 'Search audit logs'}
+                  bn={bn}
+                  className="w-full sm:w-64"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ['all', bn ? 'সব' : 'All'],
+                    ['users', bn ? 'ইউজার' : 'Users'],
+                    ['catalog', bn ? 'ক্যাটালগ' : 'Catalog'],
+                    ['rules', bn ? 'রুল' : 'Rules'],
+                    ['jobs', bn ? 'জব' : 'Jobs'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setAuditFilter(key);
+                      setShowAllAudits(false);
+                    }}
+                    className={`min-h-[48px] cursor-pointer rounded-full border px-4 text-sm font-semibold transition-colors ${
+                      auditFilter === key
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-accent)]'
+                        : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            {audits.length === 0 ? (
+
+            {filteredAudits.length === 0 ? (
               <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
-                {t(lang, 'noAuditMsg')}
+                {auditSearch.trim() || auditFilter !== 'all'
+                  ? bn
+                    ? 'এই ফিল্টারে কোনো অডিট লগ পাওয়া যায়নি।'
+                    : 'No audit logs match this filter.'
+                  : t(lang, 'noAuditMsg')}
               </p>
             ) : (
               <>
@@ -703,17 +1093,17 @@ function AdminOpsInner() {
                     return (
                       <div
                         key={a.id}
-                        className="space-y-1.5 px-6 py-4 text-sm transition-colors hover:bg-[var(--navbar)]"
+                        className="space-y-1.5 px-5 py-4 text-sm transition-colors hover:bg-[var(--navbar)] sm:px-6"
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <p className="font-semibold text-[var(--ink)]">
+                          <p className="text-[15px] font-bold text-[var(--ink)]">
                             {fmtAuditAction(a.action, bn)}
                           </p>
                           <span className="text-sm text-[var(--muted)] tabular-nums">
                             {new Date(a.created_at).toLocaleString(bn ? 'bn-BD' : 'en-US')}
                           </span>
                         </div>
-                        <p className="text-sm text-[var(--muted)]">
+                        <p className="text-sm font-medium text-[var(--muted)]">
                           {a.actor.name} · {fmtRole(a.actor.role, bn)}
                         </p>
                         {diffItems.length > 0 && (
@@ -721,7 +1111,7 @@ function AdminOpsInner() {
                             {diffItems.map((item) => (
                               <span
                                 key={item}
-                                className="rounded-full bg-[var(--navbar)] px-3 py-1 text-sm font-medium text-[var(--muted)] tabular-nums"
+                                className="rounded-full border border-[var(--border)] bg-[var(--navbar)] px-3 py-1 text-sm font-medium text-[var(--muted)] tabular-nums"
                               >
                                 {item}
                               </span>
@@ -732,25 +1122,62 @@ function AdminOpsInner() {
                     );
                   })}
                 </div>
-                {audits.length > 5 && (
+                {filteredAudits.length > 6 && (
                   <div className="border-t border-[var(--border)] px-6 py-3 text-center">
                     <button
                       type="button"
                       onClick={() => setShowAllAudits((v) => !v)}
-                      className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
+                      className="min-h-[48px] cursor-pointer rounded-full px-5 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--tint-indigo)]"
                     >
                       {showAllAudits
                         ? bn
                           ? 'কম দেখুন'
                           : 'Show less'
                         : bn
-                          ? `আরও দেখুন (${fmtNum(audits.length - 5, bn)})`
-                          : `Show more (${fmtNum(audits.length - 5, bn)})`}
+                          ? `আরও দেখুন (${fmtNum(filteredAudits.length - 6, bn)})`
+                          : `Show more (${fmtNum(filteredAudits.length - 6, bn)})`}
                     </button>
                   </div>
                 )}
               </>
             )}
+          </section>
+
+          {/* Cohesive 4-tile jewel quick-action strip matching Caregiver Dashboard */}
+          <section className="space-y-3 pt-1">
+            <h2 className="px-1 text-base font-bold text-[var(--muted)]">
+              {bn ? 'দ্রুত ব্যবস্থাপনা' : 'Quick management'}
+            </h2>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Link
+                href="/admin/catalog?tab=brands"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-emerald)] px-4 py-3 text-center text-base font-bold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:flex-row sm:gap-2.5"
+              >
+                <Pill className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>{bn ? 'ব্র্যান্ড ও দাম' : 'Brands & Prices'}</span>
+              </Link>
+              <Link
+                href="/admin/catalog?tab=interactions"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-amber)] px-4 py-3 text-center text-base font-bold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:flex-row sm:gap-2.5"
+              >
+                <ShieldAlert className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>{bn ? 'ইন্টারঅ্যাকশন রুল' : 'Interaction Rules'}</span>
+              </Link>
+              <Link
+                href="/admin/catalog?tab=users"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-indigo)] px-4 py-3 text-center text-base font-bold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:flex-row sm:gap-2.5"
+              >
+                <Users className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>{bn ? 'ইউজার ম্যানেজমেন্ট' : 'Users'}</span>
+              </Link>
+              <Link
+                href="/medicines"
+                className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--jewel-teal)] px-4 py-3 text-center text-base font-bold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-92 sm:flex-row sm:gap-2.5"
+              >
+                <LayoutGrid className="h-5 w-5 shrink-0" strokeWidth={2} />
+                <span>{bn ? 'পাবলিক ওষুধ তালিকা' : 'Medicines Catalog'}</span>
+              </Link>
+            </div>
           </section>
         </div>
       )}

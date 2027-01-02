@@ -6,24 +6,36 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Bell,
+  Camera,
+  CheckCircle2,
   Copy,
   LogOut,
   Plus,
   Search,
   Trash2,
+  UserCircle,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { CustomSelect } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
 import { EmptyState } from '@/components/ui/empty';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp } from '@/lib/app-context';
-import { playOfflineAlarmSound } from '@/lib/alarm';
+import {
+  ALARM_SOUND_OPTIONS,
+  NOTIFICATION_SOUND_OPTIONS,
+  playNotificationSound,
+  playOfflineAlarmSound,
+  stopAlarmSound,
+} from '@/lib/alarm';
+import { smartFilterAndRank } from '@/lib/smart-search';
 
 interface SettingsData {
   id: string;
@@ -103,9 +115,6 @@ function SettingsInner() {
   const {
     user,
     lang,
-    largeText,
-    setLang,
-    toggleLarge,
     setSession,
     updateUser,
     clearSession,
@@ -129,7 +138,9 @@ function SettingsInner() {
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [missedMinutes, setMissedMinutes] = useState('30');
   const [refillDays, setRefillDays] = useState('3');
-  const [alarmSound, setAlarmSound] = useState('soft_chime');
+  const [alarmSound, setAlarmSound] = useState('alarm_classic');
+  const [notificationSound, setNotificationSound] = useState('soft_chime');
+  const [alarmPlaying, setAlarmPlaying] = useState(false);
   const [bloodGroup, setBloodGroup] = useState('');
   const [birthYear, setBirthYear] = useState('');
   const [chronicText, setChronicText] = useState('');
@@ -150,17 +161,125 @@ function SettingsInner() {
   const [redeemCode, setRedeemCode] = useState('');
   const [redeemRelation, setRedeemRelation] = useState('সন্তান');
 
-  // Allergies search & add
+  // Allergies search & add (fuzzy Bangla/English suggestions)
   const [allergyQuery, setAllergyQuery] = useState('');
   const [allergyOptions, setAllergyOptions] = useState<GenericOption[]>([]);
+  const [allGenerics, setAllGenerics] = useState<Array<GenericOption & { brandNames: string[] }>>([]);
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
+
+  // Profile avatar (client-side center-cropped & compressed to 256x256, stored per-user in localStorage)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const uid = settings?.id ?? user?.id;
+    if (!uid) return;
+    try {
+      setAvatarUrl(window.localStorage.getItem(`carehub_avatar_${uid}`));
+    } catch {
+      // ignore storage errors
+    }
+  }, [settings?.id, user?.id]);
+
+  async function handleAvatarChange(file: File | null | undefined) {
+    if (!file) return;
+    const uid = settings?.id ?? user?.id;
+    if (!uid) return;
+    if (!file.type.startsWith('image/')) {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'অনুগ্রহ করে একটি ছবি ফাইল (JPG/PNG/WebP) বেছে নিন।' : 'Please choose an image file (JPG/PNG/WebP).',
+      });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'ছবি ১০ MB-এর কম হতে হবে।' : 'Image must be smaller than 10 MB.',
+      });
+      return;
+    }
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('load failed'));
+        el.src = objectUrl;
+      });
+      URL.revokeObjectURL(objectUrl);
+
+      // Center-crop to square 1:1 and resize to 256x256 for crisp framing & tiny size
+      const size = 256;
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = Math.max(0, (img.naturalWidth - side) / 2);
+      const sy = Math.max(0, (img.naturalHeight - side) / 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas unavailable');
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+      let dataUrl = canvas.toDataURL('image/webp', 0.8);
+      if (!dataUrl.startsWith('data:image/webp')) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      }
+      window.localStorage.setItem(`carehub_avatar_${uid}`, dataUrl);
+      setAvatarUrl(dataUrl);
+      window.dispatchEvent(new Event('carehub-avatar-updated'));
+      setToast({
+        tone: 'safe',
+        message: bn
+          ? 'প্রোফাইল ছবি ফ্রেমিং ও কম্প্রেস করে সংরক্ষণ হয়েছে!'
+          : 'Profile photo cropped, compressed, and saved!',
+      });
+    } catch {
+      setToast({
+        tone: 'danger',
+        message: bn ? 'ছবিটি প্রসেস করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।' : 'Could not process image. Try another photo.',
+      });
+    } finally {
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  }
+
+  function handleRemoveAvatar() {
+    const uid = settings?.id ?? user?.id;
+    if (!uid) return;
+    try {
+      window.localStorage.removeItem(`carehub_avatar_${uid}`);
+    } catch {
+      // ignore storage errors
+    }
+    setAvatarUrl(null);
+    window.dispatchEvent(new Event('carehub-avatar-updated'));
+    setToast({
+      tone: 'safe',
+      message: bn ? 'প্রোফাইল ছবি সরানো হয়েছে।' : 'Profile photo removed.',
+    });
+  }
+
+  // Load saved notification sound preference & stop alarm if leaving page
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('carehub_notification_sound');
+      if (saved) setNotificationSound(saved);
+    } catch {
+      // ignore storage errors
+    }
+    return () => stopAlarmSound();
+  }, []);
 
   // Password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -225,6 +344,17 @@ function SettingsInner() {
 
   async function handleSaveSettings(e: FormEvent) {
     e.preventDefault();
+    const yr = Number(birthYear.trim());
+    const currentYear = new Date().getFullYear();
+    if (!birthYear.trim() || !Number.isInteger(yr) || yr < 1900 || yr > currentYear) {
+      setToast({
+        tone: 'danger',
+        message: bn
+          ? `অনুগ্রহ করে সঠিক জন্ম সাল দিন (১৯০০ – ${currentYear})।`
+          : `Please enter a valid birth year (1900 – ${currentYear}).`,
+      });
+      return;
+    }
     setSaving(true);
     setToast(null);
     try {
@@ -245,7 +375,7 @@ function SettingsInner() {
             defaultRefillThresholdDays: Number(refillDays) || 3,
             alarmSound,
             bloodGroup: bloodGroup.trim() || null,
-            birthYear: birthYear.trim() ? Number(birthYear) : null,
+            birthYear: yr,
             chronicConditions: chronicList,
             defaultMealTimes: mealTimes,
           }),
@@ -403,6 +533,40 @@ function SettingsInner() {
     }
   }
 
+  async function ensureGenericsLoaded(): Promise<Array<GenericOption & { brandNames: string[] }>> {
+    if (allGenerics.length > 0) return allGenerics;
+    const res = await apiFetch<{
+      success: true;
+      data: {
+        items: Array<{
+          name_en?: string;
+          name_bn?: string;
+          ingredients?: GenericOption[];
+        }>;
+      };
+    }>('/api/v1/medicines/search?limit=100');
+    const map = new Map<string, GenericOption & { brandNames: string[] }>();
+    for (const brand of res.data.items || []) {
+      const bNames = [brand.name_en, brand.name_bn].filter(Boolean) as string[];
+      for (const ing of brand.ingredients || []) {
+        const existing = map.get(ing.generic_id);
+        if (existing) {
+          existing.brandNames.push(...bNames);
+        } else {
+          map.set(ing.generic_id, {
+            generic_id: ing.generic_id,
+            name_en: ing.name_en,
+            name_bn: ing.name_bn,
+            brandNames: [...bNames],
+          });
+        }
+      }
+    }
+    const list = Array.from(map.values());
+    setAllGenerics(list);
+    return list;
+  }
+
   async function handleSearchAllergyGeneric(overrideQuery?: string) {
     const raw = (overrideQuery ?? allergyQuery).trim();
     if (!raw) {
@@ -410,6 +574,17 @@ function SettingsInner() {
       return;
     }
     try {
+      const list = await ensureGenericsLoaded();
+      const ranked = smartFilterAndRank(list, raw, (g) => [
+        g.name_en,
+        g.name_bn,
+        ...g.brandNames.slice(0, 6),
+      ]);
+      if (ranked.length > 0) {
+        setAllergyOptions(ranked.slice(0, 12));
+        return;
+      }
+      // Fallback to server search if not in initial cached page
       const res = await apiFetch<{
         success: true;
         data: { items: Array<{ ingredients?: GenericOption[] }> };
@@ -508,6 +683,35 @@ function SettingsInner() {
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
     setToast(null);
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (!currentPassword) {
+      setPwError(
+        bn
+          ? 'বর্তমান পাসওয়ার্ড / অস্থায়ী PIN দিন।'
+          : 'Please enter your current password or temporary PIN.',
+      );
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwError(
+        bn
+          ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'New password must be at least 6 characters.',
+      );
+      return;
+    }
+    if (currentPassword === newPassword) {
+      setPwError(
+        bn
+          ? 'নতুন পাসওয়ার্ড বর্তমান পাসওয়ার্ডের চেয়ে আলাদা হতে হবে।'
+          : 'New password must be different from your current password.',
+      );
+      return;
+    }
+
+    setPwSubmitting(true);
     try {
       const res = await apiFetch<{ success: true; data: { token: string; user: SettingsData } }>(
         '/api/v1/auth/change-password',
@@ -523,23 +727,33 @@ function SettingsInner() {
       setCurrentPassword('');
       setNewPassword('');
       setSettings((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
+      const msg = bn ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে!' : 'Password changed successfully!';
+      setPwSuccess(msg);
       setToast({
         tone: 'safe',
-        message: bn ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে!' : 'Password changed successfully!',
+        message: msg,
       });
       void loadAll();
     } catch (err) {
-      setToast({
-        tone: 'danger',
-        message:
-          err instanceof ApiError
+      const msg =
+        err instanceof ApiError
+          ? err.code === 'WRONG_CURRENT_PASSWORD'
             ? bn
+              ? 'বর্তমান পাসওয়ার্ড সঠিক নয়! সঠিক পাসওয়ার্ড না দিলে পরিবর্তন করা যাবে না।'
+              : 'Current password is incorrect. Password was not changed.'
+            : bn
               ? err.messageBn
               : err.messageEn
-            : bn
-              ? 'পাসওয়ার্ড বদলানো যায়নি।'
-              : 'Could not change password.',
+          : bn
+            ? 'পাসওয়ার্ড বদলানো যায়নি।'
+            : 'Could not change password.';
+      setPwError(msg);
+      setToast({
+        tone: 'danger',
+        message: msg,
       });
+    } finally {
+      setPwSubmitting(false);
     }
   }
 
@@ -571,29 +785,88 @@ function SettingsInner() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--primary)]">
-            {bn ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle'}
-          </h1>
-          <p className="text-base text-[var(--muted)]">
-            {settings?.phone} • {roleLabel(settings?.role, bn)}
-          </p>
+      {/* Clean Profile Overview Card (linked from Navbar "প্রোফাইল") */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-6 sm:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="shrink-0">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={settings?.name || user?.name || 'Profile'}
+                  className="h-20 w-20 rounded-full border-2 border-[var(--accent)] object-cover"
+                />
+              ) : (
+                <span className="inline-flex h-20 w-20 items-center justify-center rounded-full bg-[var(--primary)] text-white">
+                  <UserCircle className="h-12 w-12" strokeWidth={1.75} />
+                </span>
+              )}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => void handleAvatarChange(e.target.files?.[0])}
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-2xl font-bold text-[var(--ink)] sm:text-[28px]">
+                  {settings?.name || user?.name}
+                </h1>
+                <span className="inline-flex items-center rounded-full bg-[var(--accent)] px-3 py-0.5 text-sm font-bold text-white">
+                  {roleLabel(settings?.role ?? user?.role, bn)}
+                </span>
+              </div>
+              <p className="text-base font-medium text-[var(--muted)] tabular-nums">
+                {settings?.phone}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
+                >
+                  <Camera className="h-4 w-4" strokeWidth={2} />
+                  <span>
+                    {avatarUrl
+                      ? bn
+                        ? 'ছবি বদলান'
+                        : 'Change Photo'
+                      : bn
+                        ? 'ছবি যোগ করুন'
+                        : 'Add Photo'}
+                  </span>
+                </button>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 text-sm font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)] hover:text-white"
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={2} />
+                    <span>{bn ? 'ছবি মুছুন' : 'Remove'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            {user && !mustReset && (
+              <Link href={roleHomePath(user.role)}>
+                <Button variant="secondary" className="rounded-full">
+                  {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
+                </Button>
+              </Link>
+            )}
+            <Button variant="danger" className="rounded-full" onClick={() => void handleLogout()}>
+              <LogOut className="h-4 w-4" />
+              <span>{bn ? 'লগআউট' : 'Logout'}</span>
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {user && !mustReset && (
-            <Link href={roleHomePath(user.role)}>
-              <Button variant="secondary">
-                {bn ? 'ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}
-              </Button>
-            </Link>
-          )}
-          <Button variant="danger" onClick={() => void handleLogout()}>
-            <LogOut className="h-4 w-4" />
-            <span>{bn ? 'লগআউট' : 'Logout'}</span>
-          </Button>
-        </div>
-      </div>
+      </section>
 
       {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
 
@@ -616,6 +889,24 @@ function SettingsInner() {
         <h2 className="text-lg font-bold text-[var(--ink)]">
           {bn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
         </h2>
+        {pwError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+          >
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">{pwError}</span>
+          </div>
+        )}
+        {pwSuccess && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-4 py-3 text-sm font-semibold text-[var(--safe)]"
+          >
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">{pwSuccess}</span>
+          </div>
+        )}
         <form onSubmit={handleChangePassword} className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="currentPassword" className="text-sm font-medium text-[var(--ink)]">
@@ -626,7 +917,10 @@ function SettingsInner() {
                 id="currentPassword"
                 type={showCurrentPw ? 'text' : 'password'}
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  if (pwError) setPwError(null);
+                }}
                 required
                 className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
               />
@@ -650,7 +944,10 @@ function SettingsInner() {
                 type={showNewPw ? 'text' : 'password'}
                 minLength={6}
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (pwError) setPwError(null);
+                }}
                 required
                 className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
               />
@@ -665,29 +962,17 @@ function SettingsInner() {
             </div>
           </div>
           <div>
-            <Button type="submit" variant={mustReset ? 'accent' : 'secondary'}>
-              {bn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
+            <Button type="submit" variant="accent" disabled={pwSubmitting} className="rounded-full px-6">
+              {pwSubmitting
+                ? bn
+                  ? 'যাচাই হচ্ছে...'
+                  : 'Verifying...'
+                : bn
+                  ? 'পাসওয়ার্ড আপডেট করুন'
+                  : 'Update Password'}
             </Button>
           </div>
         </form>
-      </Card>
-
-      {/* Accessibility & Language */}
-      <Card className="space-y-3">
-        <h2 className="text-lg font-bold text-[var(--ink)]">
-          {bn ? 'ভাষা ও পর্দার সুবিধা' : 'Language & Accessibility'}
-        </h2>
-        <div className="flex flex-wrap gap-3">
-          <Button variant={lang === 'bn' ? 'primary' : 'secondary'} onClick={() => setLang('bn')}>
-            বাংলা
-          </Button>
-          <Button variant={lang === 'en' ? 'primary' : 'secondary'} onClick={() => setLang('en')}>
-            English
-          </Button>
-          <Button variant={largeText ? 'primary' : 'secondary'} onClick={toggleLarge}>
-            {bn ? `বড় ফন্ট (A+): ${largeText ? 'চালু' : 'বন্ধ'}` : `Large Text (A+): ${largeText ? 'ON' : 'OFF'}`}
-          </Button>
-        </div>
       </Card>
 
       {!mustReset && (
@@ -705,21 +990,16 @@ function SettingsInner() {
                 required
               />
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="timezone" className="text-sm font-medium text-[var(--ink)]">
+                <span className="text-sm font-medium text-[var(--ink)]">
                   {bn ? 'টাইমজোন' : 'Timezone'}
-                </label>
-                <select
-                  id="timezone"
+                </span>
+                <CustomSelect
+                  fullWidth
+                  ariaLabel={bn ? 'টাইমজোন' : 'Timezone'}
                   value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  {TIMEZONES.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTimezone}
+                  options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
+                />
               </div>
               <Input
                 id="emergencyPhone"
@@ -740,10 +1020,11 @@ function SettingsInner() {
                 type="number"
                 min={1900}
                 max={new Date().getFullYear()}
-                label={bn ? 'জন্ম সাল (ঐচ্ছিক)' : 'Birth Year (optional)'}
+                label={bn ? 'জন্ম সাল *' : 'Birth Year *'}
                 placeholder="1965"
                 value={birthYear}
                 onChange={(e) => setBirthYear(e.target.value)}
+                required
               />
               <Input
                 id="chronicConditions"
@@ -770,33 +1051,94 @@ function SettingsInner() {
                 value={refillDays}
                 onChange={(e) => setRefillDays(e.target.value)}
               />
+              {/* Separate Alarm Sound (Loud, Mobile-style long ring) & Notification Sound (Gentle short chime) */}
               <div className="flex flex-col gap-1.5 md:col-span-2">
-                <label htmlFor="alarmSound" className="text-sm font-medium text-[var(--ink)]">
-                  {bn ? 'অ্যালার্ম সাউন্ড' : 'Alarm Sound'}
-                </label>
+                <span className="text-sm font-semibold text-[var(--ink)]">
+                  {bn
+                    ? 'অ্যালার্ম সাউন্ড (মোবাইলের মতো জোরালো ও লম্বা রিং)'
+                    : 'Alarm Sound (Loud, Long Ring)'}
+                </span>
                 <div className="flex flex-wrap gap-2">
-                  <select
-                    id="alarmSound"
-                    value={alarmSound}
-                    onChange={(e) => setAlarmSound(e.target.value)}
-                    className="min-h-[48px] flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
+                  <div className="min-w-[220px] flex-1">
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'অ্যালার্ম সাউন্ড' : 'Alarm Sound'}
+                      value={alarmSound}
+                      onChange={setAlarmSound}
+                      options={ALARM_SOUND_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: bn ? o.labelBn : o.labelEn,
+                      }))}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant={alarmPlaying ? 'danger' : 'accent'}
+                    className="rounded-full px-5"
+                    onClick={() => {
+                      if (alarmPlaying) {
+                        stopAlarmSound();
+                        setAlarmPlaying(false);
+                      } else {
+                        setAlarmPlaying(true);
+                        playOfflineAlarmSound(alarmSound, 10, () => setAlarmPlaying(false));
+                      }
+                    }}
                   >
-                    <option value="soft_chime">{bn ? 'মৃদু চাইম' : 'Soft Chime'}</option>
-                    <option value="classic_bell">{bn ? 'সাধারণ ঘণ্টা' : 'Classic Bell'}</option>
-                    <option value="voice_bn_reminder">
-                      {bn ? 'রিমাইন্ডার টোন' : 'Reminder Chime'}
-                    </option>
-                    <option value="voice_bn_water">
-                      {bn ? 'মৃদু পানি-ওষুধ টোন' : 'Gentle Water Chime'}
-                    </option>
-                  </select>
+                    {alarmPlaying ? (
+                      <>
+                        <VolumeX className="h-4 w-4" />
+                        <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-4 w-4" />
+                        <span>{bn ? 'অ্যালার্ম টেস্ট' : 'Test Alarm'}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <p className="text-sm text-[var(--muted)]">
+                  {bn
+                    ? 'ব্রাউজার ট্যাব খোলা থাকলে ১০ সেকেন্ড ধরে জোরালো অ্যালার্ম বাজবে (ট্যাব পুরো বন্ধ থাকলে ওয়েবসাইটে ব্যাকগ্রাউন্ড অ্যালার্ম বাজে না)।'
+                    : 'Rings loudly for 10 seconds while the browser tab is open (closed tabs require a native mobile app for OS alarms).'}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-1.5 md:col-span-2">
+                <span className="text-sm font-semibold text-[var(--ink)]">
+                  {bn
+                    ? 'নোটিফিকেশন সাউন্ড (সাধারণ মৃদু টোন)'
+                    : 'Notification Sound (Gentle Short Chime)'}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <div className="min-w-[220px] flex-1">
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'নোটিফিকেশন সাউন্ড' : 'Notification Sound'}
+                      value={notificationSound}
+                      onChange={(val) => {
+                        setNotificationSound(val);
+                        try {
+                          window.localStorage.setItem('carehub_notification_sound', val);
+                        } catch {
+                          // ignore storage errors
+                        }
+                      }}
+                      options={NOTIFICATION_SOUND_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: bn ? o.labelBn : o.labelEn,
+                      }))}
+                    />
+                  </div>
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => playOfflineAlarmSound(alarmSound)}
+                    className="rounded-full px-5"
+                    onClick={() => playNotificationSound(notificationSound)}
                   >
                     <Bell className="h-4 w-4" />
-                    <span>{bn ? 'সাউন্ড টেস্ট' : 'Test Sound'}</span>
+                    <span>{bn ? 'নোটিফিকেশন টেস্ট' : 'Test Tone'}</span>
                   </Button>
                 </div>
               </div>
@@ -857,7 +1199,7 @@ function SettingsInner() {
                 </div>
               </div>
               <div className="md:col-span-2">
-                <Button type="submit" variant="primary" disabled={saving}>
+                <Button type="submit" variant="accent" className="rounded-full px-6" disabled={saving}>
                   {saving
                     ? bn
                       ? 'সংরক্ষণ হচ্ছে...'
@@ -1064,7 +1406,7 @@ function SettingsInner() {
                   onChange={(e) => setRedeemRelation(e.target.value)}
                 />
                 <div className="md:col-span-3">
-                  <Button type="submit" variant="primary">
+                  <Button type="submit" variant="accent" className="rounded-full px-6">
                     {bn ? 'অনুরোধ পাঠান' : 'Send Request'}
                   </Button>
                 </div>
@@ -1121,28 +1463,34 @@ function SettingsInner() {
                           </>
                         )}
                         {settings?.role === 'PATIENT' && link.status === 'approved' && (
-                          <select
-                            aria-label="Caregiver permission"
+                          <CustomSelect
+                            ariaLabel="Caregiver permission"
                             disabled={actionBusy !== null}
                             value={link.permission}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               void handleLinkUpdate(link.id, {
-                                permission: e.target.value as
-                                  | 'PRIMARY'
-                                  | 'ATTENDANT'
-                                  | 'FAMILY_VIEWER',
+                                permission: val as 'PRIMARY' | 'ATTENDANT' | 'FAMILY_VIEWER',
                               })
                             }
-                            className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-2 text-sm text-[var(--ink)]"
+                            options={[
+                              { value: 'PRIMARY', label: permLabel('PRIMARY', bn) },
+                              { value: 'ATTENDANT', label: permLabel('ATTENDANT', bn) },
+                              { value: 'FAMILY_VIEWER', label: permLabel('FAMILY_VIEWER', bn) },
+                            ]}
+                          />
+                        )}
+                        {settings?.role === 'CAREGIVER' && link.status === 'approved' && (
+                          <Link
+                            href={`/caregiver/patients/${link.patient.id}`}
+                            className="inline-flex min-h-[48px] items-center rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--primary)]"
                           >
-                            <option value="PRIMARY">{permLabel('PRIMARY', bn)}</option>
-                            <option value="ATTENDANT">{permLabel('ATTENDANT', bn)}</option>
-                            <option value="FAMILY_VIEWER">{permLabel('FAMILY_VIEWER', bn)}</option>
-                          </select>
+                            {bn ? 'বিস্তারিত দেখুন' : 'View Patient'}
+                          </Link>
                         )}
                         {link.status === 'approved' && (
                           <Button
                             variant="secondary"
+                            className="rounded-full px-4"
                             disabled={actionBusy !== null}
                             onClick={() => void handleRevokeLink(link.id)}
                           >
@@ -1158,8 +1506,6 @@ function SettingsInner() {
           )}
         </>
       )}
-
-      <Disclaimer variant="card" />
     </div>
   );
 }

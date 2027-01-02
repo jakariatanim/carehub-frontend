@@ -25,6 +25,7 @@ import {
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { fmtNum, fmtUnit, formatMedicineName, friendlyZone } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 import { VitalsPanel } from '@/components/vitals';
 import { PrescriptionWizard } from '@/components/prescription';
@@ -35,7 +36,6 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { Toast } from '@/components/ui/toast';
 
 interface LinkItem {
@@ -148,9 +148,11 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
 
   const [restockTarget, setRestockTarget] = useState<ScheduleItem | null>(null);
   const [restockAdd, setRestockAdd] = useState('30');
+  const [scheduleFilter, setScheduleFilter] = useState<'all' | 'active' | 'stopped'>('all');
 
   const [allergyQuery, setAllergyQuery] = useState('');
   const [allergyOptions, setAllergyOptions] = useState<GenericOption[]>([]);
+  const [allergySearched, setAllergySearched] = useState(false);
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
 
@@ -334,26 +336,71 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
     const raw = (overrideQuery ?? allergyQuery).trim();
     if (!raw) {
       setAllergyOptions([]);
+      setAllergySearched(false);
       return;
     }
     try {
       const res = await apiFetch<{
         success: true;
-        data: { items: Array<{ ingredients?: GenericOption[] }> };
-      }>(`/api/v1/medicines/search?q=${encodeURIComponent(raw)}&limit=12`);
-      const map = new Map<string, GenericOption>();
+        data: { items: Array<{ name_en?: string; name_bn?: string; ingredients?: GenericOption[] }> };
+      }>(`/api/v1/medicines/search?q=${encodeURIComponent(raw)}&limit=15`);
+      const map = new Map<string, GenericOption & { brandNames: string[] }>();
       for (const brand of res.data.items || []) {
+        const bNames = [brand.name_en, brand.name_bn].filter(Boolean) as string[];
         for (const ing of brand.ingredients || []) {
-          if (!map.has(ing.generic_id)) {
+          const existing = map.get(ing.generic_id);
+          if (existing) {
+            existing.brandNames.push(...bNames);
+          } else {
             map.set(ing.generic_id, {
               generic_id: ing.generic_id,
               name_en: ing.name_en,
               name_bn: ing.name_bn,
+              brandNames: [...bNames],
             });
           }
         }
       }
-      setAllergyOptions(Array.from(map.values()));
+      if (map.size > 0) {
+        const ranked = smartFilterAndRank(Array.from(map.values()), raw, (g) => [
+          g.name_en,
+          g.name_bn,
+          ...g.brandNames.slice(0, 6),
+        ]);
+        setAllergyOptions(ranked.length > 0 ? ranked.slice(0, 12) : Array.from(map.values()).slice(0, 12));
+        setAllergySearched(true);
+        return;
+      }
+      // Fuzzy fallback across catalog if server search returns empty (handles typos)
+      const fallbackRes = await apiFetch<{
+        success: true;
+        data: { items: Array<{ name_en?: string; name_bn?: string; ingredients?: GenericOption[] }> };
+      }>('/api/v1/medicines/search?limit=100');
+      const poolMap = new Map<string, GenericOption & { brandNames: string[] }>();
+      for (const brand of fallbackRes.data.items || []) {
+        const bNames = [brand.name_en, brand.name_bn].filter(Boolean) as string[];
+        for (const ing of brand.ingredients || []) {
+          const existing = poolMap.get(ing.generic_id);
+          if (existing) {
+            existing.brandNames.push(...bNames);
+          } else {
+            poolMap.set(ing.generic_id, {
+              generic_id: ing.generic_id,
+              name_en: ing.name_en,
+              name_bn: ing.name_bn,
+              brandNames: [...bNames],
+            });
+          }
+        }
+      }
+      setAllergyOptions(
+        smartFilterAndRank(Array.from(poolMap.values()), raw, (g) => [
+          g.name_en,
+          g.name_bn,
+          ...g.brandNames.slice(0, 6),
+        ]).slice(0, 12),
+      );
+      setAllergySearched(true);
     } catch {
       setToast({
         message: bn ? 'জেনেরিক খুঁজতে সমস্যা হয়েছে।' : 'Could not search generics.',
@@ -367,6 +414,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
     const trimmed = allergyQuery.trim();
     if (!trimmed) {
       setAllergyOptions([]);
+      setAllergySearched(false);
       return;
     }
     const timer = window.setTimeout(() => {
@@ -390,6 +438,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
       setSelectedGeneric(null);
       setAllergyQuery('');
       setAllergyOptions([]);
+      setAllergySearched(false);
       setReactionNote('');
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
       void loadAll(true);
@@ -451,12 +500,17 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
     }
   }
 
-  const softCard = 'bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  const softCard = 'border border-[var(--border)] bg-[var(--card)]';
+  const filteredSchedules = schedules.filter((s) => {
+    if (scheduleFilter === 'active') return s.status === 'active';
+    if (scheduleFilter === 'stopped') return s.status !== 'active';
+    return true;
+  });
 
   return (
     <div className="space-y-6">
-      {/* Airy CareHub homepage-matched hero band */}
-      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-7 sm:px-8 sm:py-8">
+      {/* Calm hero band matching CareHub Patient Today & Caregiver Dashboard */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 py-7 sm:px-8 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/caregiver/dashboard"
@@ -491,13 +545,11 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowWizard((v) => !v)}
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+                  onClick={() => setShowWizard(true)}
+                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] active:translate-y-0"
                 >
-                  <Plus className="h-4 w-4" strokeWidth={1.75} />
-                  <span>
-                    {showWizard ? t(lang, 'hidePrescriptionBtn') : t(lang, 'addPrescriptionBtn')}
-                  </span>
+                  <Plus className="h-4 w-4" strokeWidth={2.2} />
+                  <span>{t(lang, 'addPrescriptionBtn')}</span>
                 </button>
               </>
             )}
@@ -531,15 +583,15 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
           </div>
         </div>
 
-        {/* Rich jewel-toned summary tiles matching homepage callouts */}
+        {/* Rich jewel-toned summary tiles matching homepage & Patient Today */}
         {!loading && !error && summary && (
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="flex items-center gap-3.5 rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-                <Check className="h-5 w-5" strokeWidth={2} />
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <Check className="h-5 w-5" strokeWidth={2.2} />
               </span>
               <div>
-                <p className="text-sm font-medium text-white/80">
+                <p className="text-sm font-semibold text-white/95">
                   {bn ? 'আজকের অগ্রগতি' : "Today's progress"}
                 </p>
                 <p className="text-2xl leading-tight font-bold tabular-nums">
@@ -549,11 +601,11 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             </div>
 
             <div className="flex items-center gap-3.5 rounded-2xl bg-[var(--jewel-amber)] px-5 py-4 text-white">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-                <Flame className="h-5 w-5" strokeWidth={1.75} />
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <Flame className="h-5 w-5" strokeWidth={2} />
               </span>
               <div>
-                <p className="text-sm font-medium text-white/80">{bn ? 'ধারাবাহিকতা' : 'Streak'}</p>
+                <p className="text-sm font-semibold text-white/95">{bn ? 'ধারাবাহিকতা' : 'Streak'}</p>
                 <p className="text-2xl leading-tight font-bold tabular-nums">
                   {fmtNum(summary.streakDays, bn)} {bn ? 'দিন' : 'days'}
                 </p>
@@ -565,20 +617,20 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 summary.missed > 0 ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-teal)]'
               }`}
             >
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-                <Clock className="h-5 w-5" strokeWidth={1.75} />
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <Clock className="h-5 w-5" strokeWidth={2} />
               </span>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm tabular-nums">
                 <span>
-                  <span className="text-white/80">{bn ? 'বাকি' : 'Due'}</span>{' '}
+                  <span className="font-semibold text-white/95">{bn ? 'বাকি' : 'Due'}</span>{' '}
                   <strong className="text-lg font-bold">{fmtNum(summary.pending, bn)}</strong>
                 </span>
                 <span>
-                  <span className="text-white/80">{bn ? 'মিসড' : 'Missed'}</span>{' '}
+                  <span className="font-semibold text-white/95">{bn ? 'মিসড' : 'Missed'}</span>{' '}
                   <strong className="text-lg font-bold">{fmtNum(summary.missed, bn)}</strong>
                 </span>
                 <span>
-                  <span className="text-white/80">{bn ? 'বাদ' : 'Skipped'}</span>{' '}
+                  <span className="font-semibold text-white/95">{bn ? 'বাদ' : 'Skipped'}</span>{' '}
                   <strong className="text-lg font-bold">{fmtNum(summary.skipped, bn)}</strong>
                 </span>
               </div>
@@ -595,18 +647,6 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
         <ErrorState message={error} retryLabel={t(lang, 'retry')} onRetry={() => void loadAll()} />
       ) : (
         <div className="space-y-6">
-          {showWizard && isPrimary && (
-            <PrescriptionWizard
-              patientId={patientId}
-              onSavedItem={() => void loadAll(true)}
-              onComplete={() => {
-                setShowWizard(false);
-                void loadAll(true);
-              }}
-              onCancel={() => setShowWizard(false)}
-            />
-          )}
-
           {/* Today's Doses — single calm white card sheet */}
           <section className={`overflow-hidden rounded-3xl ${softCard}`}>
             <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
@@ -625,11 +665,12 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             ) : (
               <div className="divide-y divide-[var(--border)]">
                 {doses.map((d) => {
-                  const name = d.schedule
-                    ? formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)
-                    : bn
-                      ? 'ওষুধ'
-                      : 'Medicine';
+                  const name =
+                    d.schedule?.nameEn || d.schedule?.nameBn
+                      ? formatMedicineName(d.schedule?.nameEn, d.schedule?.nameBn)
+                      : bn
+                        ? 'ওষুধ'
+                        : 'Medicine';
                   const isTaken = d.status === 'taken' || d.status === 'taken_late';
                   const isMissed = d.status === 'missed';
                   const isSkipped = d.status === 'skipped';
@@ -655,11 +696,6 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                         : bn
                           ? 'বাকি'
                           : 'Due';
-                  const statusColor = isTaken
-                    ? 'text-[var(--safe)]'
-                    : isMissed
-                      ? 'text-[var(--danger)]'
-                      : 'text-[var(--muted)]';
                   const Icon = isTaken ? Check : isMissed ? AlertTriangle : isSkipped ? XCircle : Clock;
 
                   return (
@@ -675,8 +711,18 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                         </span>
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-baseline gap-2">
-                            <p className="text-[16px] font-bold text-[var(--ink)]">{name}</p>
-                            <span className={`text-sm font-semibold ${statusColor}`}>
+                            <p className="text-[17px] font-bold text-[var(--ink)]">{name}</p>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-bold ${
+                                isTaken
+                                  ? 'bg-[var(--tint-emerald)] text-[var(--safe)]'
+                                  : isMissed
+                                    ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
+                                    : isSkipped
+                                      ? 'bg-[var(--canvas)] text-[var(--muted)]'
+                                      : 'bg-[var(--tint-teal)] text-[var(--primary)]'
+                              }`}
+                            >
                               {statusText}
                             </span>
                           </div>
@@ -763,23 +809,46 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 })}
               </div>
             )}
-
-            <div className="border-t border-[var(--border)] px-6 py-4">
-              <Disclaimer variant="card" />
-            </div>
           </section>
 
           {/* 2-column Schedules & Allergies */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Schedules & Stock (7 cols) */}
             <section className={`overflow-hidden rounded-3xl lg:col-span-7 ${softCard}`}>
-              <div className="flex items-center gap-3 border-b border-[var(--border)] px-6 py-4">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--jewel-teal)] text-white">
-                  <Pill className="h-4 w-4" strokeWidth={1.75} />
-                </span>
-                <h2 className="text-[17px] font-bold text-[var(--ink)]">
-                  {bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & stock'}
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--jewel-teal)] text-white">
+                    <Pill className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                  <h2 className="text-[17px] font-bold text-[var(--ink)]">
+                    {bn ? 'চলমান ওষুধ ও স্টক' : 'Schedules & stock'}
+                  </h2>
+                </div>
+                {schedules.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['all', bn ? 'সব' : 'All'],
+                        ['active', bn ? 'সক্রিয়' : 'Active'],
+                        ['stopped', bn ? 'বন্ধ' : 'Stopped'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={scheduleFilter === key}
+                        onClick={() => setScheduleFilter(key)}
+                        className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
+                          scheduleFilter === key
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'border border-[var(--border)] bg-[var(--navbar)] text-[var(--ink)] hover:bg-[var(--tint-emerald)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {schedulesFailed ? (
@@ -795,9 +864,13 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
                   {bn ? 'কোনো শিডিউল এখনো যোগ করা হয়নি।' : 'No schedules yet.'}
                 </p>
+              ) : filteredSchedules.length === 0 ? (
+                <p className="px-6 py-8 text-center text-sm text-[var(--muted)]">
+                  {bn ? 'এই ফিল্টারে কোনো ওষুধ পাওয়া যায়নি।' : 'No medicines match this filter.'}
+                </p>
               ) : (
                 <div className="divide-y divide-[var(--border)]">
-                  {schedules.map((s) => {
+                  {filteredSchedules.map((s) => {
                     const sName = s.brand
                       ? formatMedicineName(s.brand.nameEn, s.brand.nameBn)
                       : s.customName || (bn ? 'ওষুধ' : 'Medicine');
@@ -887,7 +960,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                       </button>
                     </div>
 
-                    {allergyOptions.length > 0 && (
+                    {allergyOptions.length > 0 ? (
                       <div className="max-h-[216px] divide-y divide-[var(--border)] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--card)]">
                         {allergyOptions.map((g) => (
                           <button
@@ -896,6 +969,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                             onClick={() => {
                               setSelectedGeneric(g);
                               setAllergyOptions([]);
+                              setAllergySearched(false);
                             }}
                             className={`flex min-h-[48px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium transition-colors ${
                               selectedGeneric?.generic_id === g.generic_id
@@ -903,11 +977,15 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                                 : 'text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'
                             }`}
                           >
-                            <span className="truncate">{bn ? g.name_bn : g.name_en}</span>
+                            <span className="truncate">{formatMedicineName(g.name_en, g.name_bn)}</span>
                           </button>
                         ))}
                       </div>
-                    )}
+                    ) : allergySearched && allergyQuery.trim() && !selectedGeneric ? (
+                      <p className="rounded-xl bg-[var(--navbar)] px-4 py-3 text-sm text-[var(--muted)]">
+                        {bn ? 'এই নামে কোনো জেনেরিক পাওয়া যায়নি।' : 'No matching generic found.'}
+                      </p>
+                    ) : null}
 
                     {selectedGeneric && (
                       <form
@@ -916,7 +994,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                       >
                         <Input
                           id="cg-allergy-note"
-                          label={`${bn ? selectedGeneric.name_bn : selectedGeneric.name_en} — ${bn ? 'প্রতিক্রিয়া (ঐচ্ছিক)' : 'Reaction (optional)'}`}
+                          label={`${formatMedicineName(selectedGeneric.name_en, selectedGeneric.name_bn)} — ${bn ? 'প্রতিক্রিয়া (ঐচ্ছিক)' : 'Reaction (optional)'}`}
                           value={reactionNote}
                           onChange={(e) => setReactionNote(e.target.value)}
                         />
@@ -958,7 +1036,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                       >
                         <div className="min-w-0">
                           <p className="font-bold text-[var(--danger)]">
-                            {bn ? a.generic.nameBn : a.generic.nameEn}
+                            {formatMedicineName(a.generic.nameEn, a.generic.nameBn)}
                           </p>
                           {a.reactionNote && (
                             <p className="text-sm text-[var(--ink)]">{a.reactionNote}</p>
@@ -970,7 +1048,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                             disabled={allergyBusy}
                             onClick={() => void handleDeleteAllergy(a.id)}
                             aria-label={t(lang, 'deleteBtn')}
-                            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--card)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-50"
+                            className="inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--card)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-50"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                           </button>
@@ -1001,10 +1079,10 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             onChange={(e) => setSkipReason(e.target.value)}
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setSkipTarget(null)}>
+            <Button type="button" variant="secondary" className="rounded-full px-5" onClick={() => setSkipTarget(null)}>
               {t(lang, 'cancelBtn')}
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="rounded-full px-5">
               {bn ? 'নিশ্চিত করুন' : 'Confirm'}
             </Button>
           </div>
@@ -1023,11 +1101,12 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
               : `${confirmTarget?.medicineName} was already taken within the last 20 minutes. Record again?`}
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setConfirmTarget(null)}>
+            <Button variant="secondary" className="rounded-full px-5" onClick={() => setConfirmTarget(null)}>
               {t(lang, 'cancelBtn')}
             </Button>
             <Button
               variant="accent"
+              className="rounded-full px-5"
               onClick={() => {
                 if (!confirmTarget) return;
                 const tgt = confirmTarget;
@@ -1055,6 +1134,26 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 : restockTarget?.customName}
             </strong>
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {[10, 20, 30].map((qty) => {
+              const active = restockAdd === String(qty);
+              return (
+                <button
+                  key={qty}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRestockAdd(String(qty))}
+                  className={`min-h-[48px] cursor-pointer rounded-full border px-4 text-sm font-bold transition-colors ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] text-[var(--safe)] hover:bg-[var(--accent)] hover:text-white'
+                  }`}
+                >
+                  +{fmtNum(qty, bn)}
+                </button>
+              );
+            })}
+          </div>
           <Input
             id="cg-restock-add"
             type="number"
@@ -1065,14 +1164,34 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             required
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setRestockTarget(null)}>
+            <Button type="button" variant="secondary" className="rounded-full px-5" onClick={() => setRestockTarget(null)}>
               {t(lang, 'cancelBtn')}
             </Button>
-            <Button type="submit" variant="primary" disabled={busyId === restockTarget?.id}>
+            <Button type="submit" variant="accent" className="rounded-full px-5" disabled={busyId === restockTarget?.id}>
               {t(lang, 'restockBtn')}
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={showWizard && isPrimary}
+        size="xl"
+        title={t(lang, 'addPrescriptionBtn')}
+        onClose={() => setShowWizard(false)}
+      >
+        {showWizard && isPrimary && (
+          <PrescriptionWizard
+            embedded
+            patientId={patientId}
+            onSavedItem={() => void loadAll(true)}
+            onComplete={() => {
+              setShowWizard(false);
+              void loadAll(true);
+            }}
+            onCancel={() => setShowWizard(false)}
+          />
+        )}
       </Modal>
 
       <Modal
@@ -1089,10 +1208,10 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                   : 'Generating a new temporary PIN revokes all existing patient sessions and sends a security notice.'}
               </p>
               <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setShowPinModal(false)}>
+                <Button variant="secondary" className="rounded-full px-5" onClick={() => setShowPinModal(false)}>
                   {t(lang, 'cancelBtn')}
                 </Button>
-                <Button variant="danger" disabled={pinBusy} onClick={() => void handleResetPin()}>
+                <Button variant="danger" className="rounded-full px-5" disabled={pinBusy} onClick={() => void handleResetPin()}>
                   {pinBusy ? (bn ? 'রিসেট হচ্ছে...' : 'Resetting...') : t(lang, 'confirmResetBtn')}
                 </Button>
               </div>
@@ -1105,6 +1224,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 </span>
                 <Button
                   variant="secondary"
+                  className="rounded-full px-5"
                   onClick={() => {
                     void navigator.clipboard?.writeText(generatedPin);
                     setToast({
@@ -1118,7 +1238,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                 </Button>
               </div>
               <div className="flex justify-end">
-                <Button variant="primary" onClick={() => setShowPinModal(false)}>
+                <Button variant="primary" className="rounded-full px-6" onClick={() => setShowPinModal(false)}>
                   {bn ? 'বুঝেছি' : 'Done'}
                 </Button>
               </div>

@@ -28,7 +28,7 @@ describe('CareHub audit smoke invariants', () => {
 
   it('Caregiver patient detail reads flattened schedule.nameBn/nameEn from backend contract', () => {
     const detail = read('src/components/caregiver/patient-detail.tsx');
-    expect(detail).toContain('formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)');
+    expect(detail).toContain('formatMedicineName(d.schedule?.nameEn, d.schedule?.nameBn)');
     expect(detail).not.toContain('d.schedule?.brand?.nameBn');
   });
 

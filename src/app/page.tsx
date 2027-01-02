@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BadgePercent,
   Bell,
@@ -14,6 +15,7 @@ import {
   ChevronDown,
   EyeOff,
   FileText,
+  Globe,
   HeartHandshake,
   History,
   KeyRound,
@@ -31,15 +33,20 @@ import {
   X,
 } from 'lucide-react';
 import { roleHomePath, useApp } from '@/lib/app-context';
-import { Card } from '@/components/ui/card';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 export default function HomePage() {
   const { user, authReady, lang } = useApp();
   const bn = lang === 'bn';
+  const [showPublicHome, setShowPublicHome] = useState(false);
   const privacySectionRef = useRef<HTMLElement>(null);
   const privacyPhotoRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('home=1')) {
+      setShowPublicHome(true);
+    }
+  }, []);
 
   useEffect(() => {
     const section = privacySectionRef.current;
@@ -78,7 +85,7 @@ export default function HomePage() {
       window.removeEventListener('resize', onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [authReady, user]);
+  }, [authReady, user, showPublicHome]);
 
   const trustPillars = [
     {
@@ -329,7 +336,7 @@ export default function HomePage() {
           ]
         : [
             { href: '/patient/today', label: bn ? 'আজকের ওষুধ' : "Today's Medicines", Icon: CalendarClock },
-            { href: '/patient/prescriptions', label: bn ? 'প্রেসক্রিপশন ও শিডিউল' : 'Prescriptions & Schedules', Icon: FileText },
+            { href: '/patient/prescriptions', label: bn ? 'প্রেসক্রিপশন' : 'Prescriptions', Icon: FileText },
             { href: '/patient/history', label: bn ? 'হিস্ট্রি ও রক্তচাপ' : 'History & Vitals', Icon: History },
             { href: '/patient/summary-card', label: bn ? 'ডাক্তার ভিজিট কার্ড' : 'Doctor Visit Card', Icon: Printer },
             { href: '/notifications', label: bn ? 'অ্যালার্ট সেন্টার' : 'Alert Center', Icon: Bell },
@@ -337,15 +344,20 @@ export default function HomePage() {
           ];
 
   /* ---------------- Logged-in Quick Dashboard Landing ---------------- */
-  if (authReady && user) {
+  if (authReady && user && !showPublicHome) {
+    const shortcutTileColors = [
+      'bg-[var(--jewel-indigo)]',
+      'bg-[var(--jewel-emerald)]',
+      'bg-[var(--jewel-teal)]',
+      'bg-[var(--jewel-amber)]',
+      'bg-[var(--jewel-rose)]',
+      'bg-[var(--primary)]',
+    ];
     return (
       <div className="space-y-6">
-        <Card className="ch-hero-in space-y-5 p-6 sm:p-8">
-          <div className="max-w-3xl space-y-3">
-            <p className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--navbar)] px-3 py-1 text-sm font-semibold text-[var(--primary)]">
-              {bn ? 'CareHub — বাংলাদেশের পরিবারের জন্য' : 'CareHub — Built for Bangladeshi Families'}
-            </p>
-            <h1 className="text-2xl font-bold leading-snug text-[var(--ink)] sm:text-3xl">
+        <section className="ch-hero-in space-y-5 rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-6 sm:p-8">
+          <div className="max-w-3xl space-y-2.5">
+            <h1 className="text-[28px] font-bold leading-snug text-[var(--ink)] sm:text-[34px]">
               {bn ? `স্বাগতম, ${user.name}` : `Welcome back, ${user.name}`}
             </h1>
             <p className="text-base leading-relaxed text-[var(--muted)]">
@@ -358,38 +370,49 @@ export default function HomePage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href={user.mustChangePassword ? '/settings' : roleHomePath(user.role)}
-              className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2.5 text-base font-semibold text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+              className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-base font-bold text-[var(--on-accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
             >
               <span>{bn ? 'আমার ড্যাশবোর্ডে যান' : 'Go to my dashboard'}</span>
               <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
             <Link
               href="/medicines"
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-5 py-2.5 text-base font-medium text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-6 py-2.5 text-base font-semibold text-[var(--ink)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
             >
               <Pill className="h-5 w-5" />
               <span>{bn ? 'ওষুধ ও সাশ্রয় দেখুন' : 'Explore Medicines'}</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setShowPublicHome(true);
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
+              className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--tint-indigo-border)] bg-[var(--card)] px-6 py-2.5 text-base font-semibold text-[var(--primary)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0"
+            >
+              <Globe className="h-5 w-5" />
+              <span>{bn ? 'মূল হোমপেজ দেখুন' : 'View Main Homepage'}</span>
+            </button>
           </div>
-
-          <Disclaimer variant="card" />
-        </Card>
+        </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-[var(--ink)]">
+          <h2 className="px-1 text-lg font-bold text-[var(--ink)]">
             {bn ? 'দ্রুত শর্টকাট' : 'Quick Actions'}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {quickLinks.map(({ href, label, Icon }) => (
-              <Link key={href} href={href} className="group block">
-                <Card className="flex h-full items-center gap-3 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-[var(--primary)]">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--navbar)] text-[var(--primary)] transition-colors duration-200 group-hover:border-[var(--primary)] group-hover:bg-[var(--primary)] group-hover:text-white">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="text-base font-bold text-[var(--ink)] transition-colors group-hover:text-[var(--primary)]">
-                    {label}
-                  </span>
-                </Card>
+            {quickLinks.map(({ href, label, Icon }, idx) => (
+              <Link
+                key={href}
+                href={href}
+                className={`group flex min-h-[76px] items-center gap-3.5 rounded-2xl px-5 py-4 text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-95 ${
+                  shortcutTileColors[idx % shortcutTileColors.length]
+                }`}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+                  <Icon className="h-5 w-5" strokeWidth={2} />
+                </div>
+                <span className="text-base font-bold text-white">{label}</span>
               </Link>
             ))}
           </div>
@@ -398,9 +421,37 @@ export default function HomePage() {
     );
   }
 
-  /* ---------------- Public Logged-out Healthcare Landing Page ---------------- */
+  /* ---------------- Public Healthcare Landing Page (also viewable while logged in) ---------------- */
   return (
-    <div className="w-full overflow-x-clip">
+    <div
+      className={
+        authReady && user
+          ? 'relative left-1/2 -my-6 w-[100vw] -translate-x-1/2 overflow-x-clip'
+          : 'w-full overflow-x-clip'
+      }
+    >
+      {authReady && user && (
+        <div className="border-b border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)]">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <p className="text-sm font-semibold text-[var(--primary)] sm:text-base">
+              {bn
+                ? 'আপনি এখন CareHub-এর মূল ওয়েবসাইট হোমপেজ দেখছেন।'
+                : 'You are viewing the main CareHub public homepage.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowPublicHome(false);
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-colors hover:bg-[var(--primary)]"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
+              <span>{bn ? 'শর্টকাট ও ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}</span>
+            </button>
+          </div>
+        </div>
+      )}
       {/* SECTION 1: Editorial Classical Arch Hero with Light Shifting Dual-Color Motion */}
       <section className="ch-hero-surface relative overflow-hidden pt-6 pb-20 sm:pt-14 sm:pb-32 lg:pt-20 lg:pb-36">
         {/* Crisp subtle architectural grid fading softly at edges */}

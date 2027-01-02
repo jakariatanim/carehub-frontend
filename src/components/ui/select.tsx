@@ -34,10 +34,30 @@ export function CustomSelect({
   fullWidth = false,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
 
   const selected = options.find((o) => o.value === value);
+
+  const toggleOpen = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && rootRef.current) {
+        const rect = rootRef.current.getBoundingClientRect();
+        // Check nearest scrollable modal/dialog or viewport bottom edge
+        const dialog = rootRef.current.closest('[role="dialog"] > div');
+        const bottomEdge = dialog
+          ? dialog.getBoundingClientRect().bottom
+          : window.innerHeight;
+        const spaceBelow = bottomEdge - rect.bottom;
+        const topEdge = dialog ? dialog.getBoundingClientRect().top : 0;
+        const spaceAbove = rect.top - topEdge;
+        setOpenUp(spaceBelow < 220 && spaceAbove > spaceBelow);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +89,7 @@ export function CustomSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         className={`flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-full border border-[var(--input-border)] bg-[var(--card)] px-4 text-left text-base font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
           fullWidth ? 'w-full' : 'min-w-[165px]'
         }`}
@@ -88,7 +108,9 @@ export function CustomSelect({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 z-50 mt-2 max-h-72 w-[min(90vw,280px)] overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--card)] p-1.5 sm:right-0 sm:left-auto sm:w-auto sm:min-w-[230px]"
+          className={`absolute z-50 max-h-56 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--card)] p-1.5 ${
+            fullWidth ? 'right-0 left-0 min-w-0' : 'left-0 w-[min(90vw,280px)] sm:right-0 sm:left-auto sm:w-auto sm:min-w-[230px]'
+          } ${openUp ? 'bottom-full mb-2' : 'mt-2'}`}
         >
           {options.map((opt) => {
             const active = opt.value === value;
