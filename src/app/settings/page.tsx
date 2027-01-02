@@ -28,6 +28,7 @@ import { ErrorState } from '@/components/ui/error';
 import { EmptyState } from '@/components/ui/empty';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Modal } from '@/components/ui/modal';
+import { PushNotificationCard } from '@/components/ui/push-notification-card';
 import { apiFetch, ApiError } from '@/lib/api';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import {
@@ -1246,6 +1247,8 @@ function SettingsInner() {
               </div>
             </form>
           </Card>
+
+          <PushNotificationCard />
 
           {/* Allergies Manager (PATIENT) */}
           {settings?.role === 'PATIENT' && (

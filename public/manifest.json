@@ -1,0 +1,26 @@
+{
+  "name": "CareHub — পরিবারের ওষুধ ও স্বাস্থ্য যত্ন",
+  "short_name": "CareHub",
+  "description": "Medication safety, reminders, and affordable generic alternatives for Bangladesh.",
+  "start_url": "/patient/today",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#2E2A72",
+  "background_color": "#F1F5F9",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
