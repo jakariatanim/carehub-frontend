@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -35,6 +36,7 @@ import { roleHomePath, useApp } from '@/lib/app-context';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 export default function HomePage() {
+  preload('/hero-care.webp', { as: 'image', fetchPriority: 'high' });
   const { user, authReady, lang } = useApp();
   const bn = lang === 'bn';
   const [showPublicHome, setShowPublicHome] = useState(true);
@@ -145,7 +147,7 @@ export default function HomePage() {
       Icon: CalendarClock,
       iconClass: 'bg-[var(--accent)] text-white',
       eyebrowClass: 'text-[var(--accent)]',
-      image: '/images/patient-role.jpg',
+      image: '/images/patient-role.webp',
       imageAlt: bn
         ? 'একজন হাসিমুখের মা টেবিলে বসে মোবাইলে ওষুধের সময়সূচি ও পিল বক্স দেখছেন'
         : 'A smiling Bangladeshi mother checking her daily medicine schedule beside a pill organizer',
@@ -185,7 +187,7 @@ export default function HomePage() {
       Icon: UserCheck,
       iconClass: 'bg-[var(--primary)] text-white',
       eyebrowClass: 'text-[var(--primary)]',
-      image: '/images/caregiver-remote.jpg',
+      image: '/images/caregiver-remote.webp',
       imageAlt: bn
         ? 'দূরে থাকা সন্তান ফোনে বাবা-মায়ের ওষুধ খাওয়ার সময় ও খবর দেখছেন'
         : 'A caregiver checking parents’ medicine schedule remotely on a phone',
@@ -495,12 +497,17 @@ export default function HomePage() {
               {/* Primary framed photograph — clean, no outer border lines */}
               <div className="relative overflow-hidden rounded-t-[16rem] rounded-b-[2rem] border-[4px] border-white/95 bg-[var(--card)] shadow-[0_24px_55px_-22px_rgba(46,42,114,0.3)]">
                 <img
-                  src="/hero-care.jpg"
+                  src="/hero-care.webp"
                   alt={
                     bn
                       ? 'একজন বাংলাদেশি ছেলে তার বাবার সাথে ট্যাবলেটে ওষুধের সময়সূচি দেখছেন'
                       : 'A Bangladeshi son calmly reviewing medicine schedule on a tablet with his father'
                   }
+                  width={940}
+                  height={705}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="sync"
                   className="aspect-[4/4.35] w-full object-cover object-top transition-transform duration-700 ease-out group-hover/arch:scale-[1.038]"
                 />
                 {/* Soft bottom vignette for editorial depth */}
@@ -551,9 +558,9 @@ export default function HomePage() {
                     <Icon className="h-5 w-5 stroke-[2]" />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="ch-font-display text-[1.12rem] font-bold leading-snug text-[var(--ink)]">
+                    <h2 className="ch-font-display text-[1.12rem] font-bold leading-snug text-[var(--ink)]">
                       {label}
-                    </h3>
+                    </h2>
                     <p className="text-sm font-medium leading-relaxed text-[var(--muted)]">
                       <span className="block">{subLine1}</span>
                       <span className="block">{subLine2}</span>
@@ -661,12 +668,16 @@ export default function HomePage() {
               <div className="group/media">
                 <div className="relative overflow-hidden rounded-3xl bg-white shadow-[0_24px_50px_-24px_rgba(15,23,42,0.22)]">
                   <img
-                    src="/images/alarm-reminder.jpg"
+                    src="/images/alarm-reminder.webp"
                     alt={
                       bn
                         ? 'সকালে বাবা টেবিলে বসে মোবাইলে ওষুধের রিমাইন্ডার ও পিল অর্গানাইজার দেখছেন'
                         : 'Elderly father checking his daily medicine reminder on his phone beside a pill organizer'
                     }
+                    width={960}
+                    height={601}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[16/10] w-full object-cover object-top transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
                   />
                   <div
@@ -732,12 +743,16 @@ export default function HomePage() {
               <div className="group/media">
                 <div className="relative overflow-hidden rounded-3xl bg-white shadow-[0_24px_50px_-24px_rgba(15,23,42,0.22)]">
                   <img
-                    src="/images/safety-check.jpg"
+                    src="/images/safety-check.webp"
                     alt={
                       bn
                         ? 'ছেলে তার বাবার পাশে বসে দুটি ওষুধের পাতা মনোযোগ দিয়ে মিলিয়ে দেখছেন'
                         : 'Adult son carefully comparing two medicine blister packs beside his father'
                     }
+                    width={960}
+                    height={601}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[16/10] w-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
                   />
                   <div
@@ -888,12 +903,16 @@ export default function HomePage() {
               <div className="group/media">
                 <div className="relative overflow-hidden rounded-3xl bg-white shadow-[0_24px_50px_-24px_rgba(15,23,42,0.22)]">
                   <img
-                    src="/images/doctor-visit.jpg"
+                    src="/images/doctor-visit.webp"
                     alt={
                       bn
                         ? 'চিকিৎসকের সাথে ভিজিটে প্রিন্ট করা ওষুধের তালিকা নিয়ে আলোচনা করছেন রোগী ও পরিবারের সদস্য'
                         : 'Patient and family member reviewing a printed medicine visit card with a doctor'
                     }
+                    width={960}
+                    height={720}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[16/10] w-full object-cover object-top transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
                   />
                   <div
@@ -957,12 +976,16 @@ export default function HomePage() {
               <div className="group/media">
                 <div className="relative overflow-hidden rounded-3xl bg-white shadow-[0_24px_50px_-24px_rgba(15,23,42,0.22)]">
                   <img
-                    src="/images/medicine-table.jpg"
+                    src="/images/medicine-table.webp"
                     alt={
                       bn
                         ? 'টেবিলে সাজানো পরিষ্কার ওষুধের পাতা, বোতল ও প্রতিদিনের ডোজের প্রস্তুতি'
                         : 'Organized medicine strips, bottle, and daily dosage preparation on a clean table'
                     }
+                    width={960}
+                    height={720}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[16/10] w-full object-cover object-center transition-transform duration-700 ease-out group-hover/media:scale-[1.03]"
                   />
                   <div
@@ -1133,6 +1156,10 @@ export default function HomePage() {
                       <img
                         src={image}
                         alt={imageAlt}
+                        width={id === 'PATIENT' ? 960 : 960}
+                        height={id === 'PATIENT' ? 540 : 720}
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-[16/10] w-full object-cover object-[center_20%]"
                       />
                       <div
@@ -1299,12 +1326,16 @@ export default function HomePage() {
               <div className="relative h-full min-h-[320px] overflow-hidden rounded-3xl border border-[var(--border)]/35 bg-white">
                 <img
                   ref={privacyPhotoRef}
-                  src="/images/father-peace.jpg"
+                  src="/images/father-peace.webp"
                   alt={
                     bn
                       ? 'নিশ্চিন্ত ও হাসিমুখে একজন বাবা তার ওষুধের সময়সূচি ও তথ্যের নিরাপত্তা নিয়ে স্বস্তিতে আছেন'
                       : 'A calm smiling father feeling reassured about his private medication records'
                   }
+                  width={960}
+                  height={720}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover object-top will-change-transform"
                   style={{ transform: 'translate3d(0, 0, 0) scale(1.06)' }}
                 />

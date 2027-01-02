@@ -307,7 +307,7 @@ function SettingsInner() {
       const token = getStoredToken();
       if (!token) throw new Error('No auth token');
       const res = await fetch(`${API_URL}/api/v1/settings/avatar`, {
-        method: 'PUT',
+        method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': compressed.type || 'image/webp',
