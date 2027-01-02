@@ -327,6 +327,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               { href: '/#roles', label: lang === 'bn' ? 'রোগী ও পরিবার' : 'Roles', Icon: Users },
               { href: '/#privacy', label: lang === 'bn' ? 'নিরাপত্তা' : 'Privacy', Icon: Shield },
               { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
+              { href: '/faq', label: lang === 'bn' ? 'সাহায্য' : 'Help', Icon: HelpCircle },
             ];
 
   const mobileNav: NavLinkItem[] =
@@ -355,8 +356,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           : [
               { href: '/', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
               { href: '/#features', label: lang === 'bn' ? 'সুবিধা' : 'Features', Icon: Sparkles },
-              { href: '/faq', label: lang === 'bn' ? 'সাহায্য' : 'Help', Icon: HelpCircle },
-              { href: '/login', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
+              { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
+              { href: '/login', label: t(lang, 'login'), Icon: LogIn },
             ];
 
   const isRouteActive = (href: string) => {
@@ -604,11 +605,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Main Centered 3-Column Block (Hugged to content so left & right space are equal) */}
         <div className="mx-auto flex max-w-7xl justify-center px-4 py-10 sm:px-6 sm:py-12">
-          <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:w-auto md:max-w-none md:grid-cols-[auto_auto_auto] md:items-start md:gap-0">
+          <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:w-auto md:max-w-none md:grid-cols-[auto_auto_auto] md:items-stretch md:gap-0">
             {/* Column 1: CareHub Brand (clean logo, no box/border) & Compact Tagline */}
             <div className="space-y-3 md:pr-12 lg:pr-16">
               <Link
-                href="/"
+                href={user ? roleHomePath(user.role) : '/'}
                 className="group inline-flex w-fit items-center focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
                 <img
@@ -749,10 +750,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                         </li>
                         <li>
                           <Link
-                            href="/"
+                            href="/admin/catalog?tab=users"
                             className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                           >
-                            {lang === 'bn' ? 'মূল হোমপেজ' : 'Home Page'}
+                            {lang === 'bn' ? 'ইউজার ম্যানেজমেন্ট' : 'User Management'}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/admin/catalog?tab=interactions"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'ইন্টারঅ্যাকশন রুল' : 'Interaction Rules'}
                           </Link>
                         </li>
                       </>
@@ -813,14 +822,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </li>
                 {user ? (
                   <>
-                    <li>
-                      <Link
-                        href="/notifications"
-                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
-                      >
-                        {t(lang, 'navAlerts')}
-                      </Link>
-                    </li>
+                    {user.role !== 'ADMIN' && (
+                      <li>
+                        <Link
+                          href="/notifications"
+                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                        >
+                          {t(lang, 'navAlerts')}
+                        </Link>
+                      </li>
+                    )}
                     <li>
                       <Link
                         href="/faq"
@@ -834,9 +845,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                         href="/settings"
                         className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                       >
-                        {lang === 'bn' ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle'}
+                        {user.role === 'ADMIN'
+                          ? lang === 'bn'
+                            ? 'অ্যাডমিন সেটিংস'
+                            : 'Admin Settings'
+                          : lang === 'bn'
+                            ? 'সেটিংস ও কেয়ার সার্কেল'
+                            : 'Settings & Care Circle'}
                       </Link>
                     </li>
+                    {user.role === 'ADMIN' && (
+                      <li>
+                        <Link
+                          href="/"
+                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                        >
+                          {lang === 'bn' ? 'মূল হোমপেজ' : 'Home Page'}
+                        </Link>
+                      </li>
+                    )}
                   </>
                 ) : (
                   <>
@@ -876,8 +903,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 text-sm font-medium text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>
               {lang === 'bn'
-                ? '© ২০২৬ CareHub। সর্বস্বত্ব সংরক্ষিত'
-                : '© 2026 CareHub. All rights reserved'}
+                ? '© ২০২৭ CareHub। সর্বস্বত্ব সংরক্ষিত'
+                : '© 2027 CareHub. All rights reserved'}
             </span>
             <button
               type="button"
