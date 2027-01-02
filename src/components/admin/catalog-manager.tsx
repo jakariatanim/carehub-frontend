@@ -12,7 +12,6 @@ import {
   Pencil,
   Pill,
   Plus,
-  Search,
   Shield,
   Trash2,
   Unlock,

@@ -12,23 +12,19 @@ import {
   ChevronUp,
   Clock,
   Copy,
-  Info,
   KeyRound,
   Package,
   Phone,
   Pill,
   RefreshCw,
   Repeat2,
-  Search,
   Settings,
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { SmartSearchInput } from '@/components/ui/smart-search-input';
 import {
   fmtNum,
   fmtUnit,
@@ -241,12 +237,6 @@ function formatSlotTime(slotKey: string | null, iso: string, lang: 'bn' | 'en'):
   return formatShortTime(iso, lang);
 }
 
-function permissionLabel(permission: LinkItem['permission'], bn: boolean): string {
-  if (permission === 'PRIMARY') return bn ? 'প্রধান' : 'Primary';
-  if (permission === 'ATTENDANT') return bn ? 'সহযোগী' : 'Attendant';
-  return bn ? 'দর্শক' : 'Viewer';
-}
-
 const RELATION_EN_MAP: Record<string, string> = {
   সন্তান: 'Child',
   ছেলে: 'Son',
@@ -271,24 +261,6 @@ function formatRelation(relation: string | null, bn: boolean): string {
   if (!relation) return '';
   if (bn) return relation;
   return RELATION_EN_MAP[relation.trim()] ?? relation;
-}
-
-function doseStatusLabel(status: DoseItem['status'], bn: boolean): string {
-  switch (status) {
-    case 'taken':
-    case 'taken_late':
-      return bn ? 'নেওয়া' : 'Taken';
-    case 'missed':
-      return bn ? 'মিসড' : 'Missed';
-    case 'skipped':
-      return bn ? 'বাদ' : 'Skipped';
-    default:
-      return bn ? 'বাকি' : 'Due';
-  }
-}
-
-function cleanAlertTitle(raw: string): string {
-  return raw.replace(/\s*\(L[12]\)/gi, '').trim();
 }
 
 function getEscalationRank(type?: string): number {
@@ -329,36 +301,6 @@ function deduplicatePreviewAlerts(raw: AlertPreviewItem[]): AlertPreviewItem[] {
 
   merged.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   return merged;
-}
-
-function formatAlertWhen(iso: string, lang: 'bn' | 'en'): string {
-  try {
-    const d = new Date(iso);
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
-    const targetStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    const timeStr = new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    }).format(d);
-    if (targetStart >= todayStart) {
-      return lang === 'bn' ? `আজ, ${timeStr}` : `Today, ${timeStr}`;
-    }
-    if (targetStart >= yesterdayStart) {
-      return lang === 'bn' ? `গতকাল, ${timeStr}` : `Yesterday, ${timeStr}`;
-    }
-    return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-US', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    }).format(d);
-  } catch {
-    return '';
-  }
 }
 
 function getNextDose(doses: DoseItem[] | undefined): DoseItem | null {
@@ -419,7 +361,6 @@ function CaregiverDashboardInner() {
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [busyDoseId, setBusyDoseId] = useState<string | null>(null);
-  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
   const [busyRestockId, setBusyRestockId] = useState<string | null>(null);
   const [confirmDoseTarget, setConfirmDoseTarget] = useState<{
     dose: DoseItem;
@@ -652,7 +593,6 @@ function CaregiverDashboardInner() {
   const caregiverTz = user?.timezone || 'Asia/Dhaka';
   const showSecondClock = Boolean(activeLink && activeLink.patient.timezone !== caregiverTz);
 
-  const patientNameMap = new Map(links.map((l) => [l.patient.id, l.patient.name]));
   const totalToday = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.total, 0);
   const totalTaken = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.taken, 0);
   const totalMissed = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.missed, 0);
@@ -707,35 +647,6 @@ function CaregiverDashboardInner() {
       });
     } finally {
       setRefreshing(false);
-    }
-  };
-
-  const handleAcknowledgeAlert = async (alert: AlertPreviewItem) => {
-    if (busyAlertId) return;
-    setBusyAlertId(alert.id);
-    const ids = [alert.id, ...(alert.supersededIds ?? [])];
-    try {
-      await Promise.all(
-        ids.map((id) => apiFetch(`/api/v1/alerts/${id}/acknowledge`, { method: 'PATCH' })),
-      );
-      setAllAlerts((prev) => prev.filter((a) => a.id !== alert.id));
-      void refreshUnreadCount();
-      setToast({
-        message: bn ? 'অ্যালার্ট পড়া হয়েছে' : 'Marked as read',
-        tone: 'safe',
-      });
-    } catch (err) {
-      setToast({
-        message:
-          err instanceof ApiError
-            ? bn
-              ? err.messageBn
-              : err.messageEn
-            : t(lang, 'errorGeneric'),
-        tone: 'danger',
-      });
-    } finally {
-      setBusyAlertId(null);
     }
   };
 
@@ -873,35 +784,6 @@ function CaregiverDashboardInner() {
         ? bn
           ? 'রিফিল তালিকা কপি হয়েছে'
           : 'Refill list copied'
-        : bn
-          ? 'কপি করা যায়নি, আবার চেষ্টা করুন'
-          : 'Could not copy to clipboard',
-      tone: ok ? 'safe' : 'danger',
-    });
-  };
-
-  const handleCopyAllRefills = async () => {
-    const sections: string[] = [
-      bn ? 'CareHub — সব রোগীর রিফিল তালিকা (৭ দিন)' : 'CareHub — Combined Refill List (7 days)',
-    ];
-    for (const link of links) {
-      const items = refillsByPatient[link.patient.id] ?? [];
-      if (!items.length) continue;
-      sections.push(`\n${link.patient.name}:`);
-      for (const r of items) {
-        const med = brandLabel(r.medicine_name_bn, r.medicine_name_en, bn);
-        const cost = r.estimated_cost_bdt !== null ? ` (~${fmtBdt(r.estimated_cost_bdt, bn)})` : '';
-        sections.push(
-          `- ${med}: ${bn ? 'কিনতে হবে' : 'Buy'} ${fmtNum(r.suggested_buy_qty, bn)} ${fmtUnit(r.dosage_unit, bn)}${cost}`,
-        );
-      }
-    }
-    const ok = await copyTextSafe(sections.join('\n'));
-    setToast({
-      message: ok
-        ? bn
-          ? 'সব রোগীর রিফিল তালিকা কপি হয়েছে'
-          : 'Combined refill list copied'
         : bn
           ? 'কপি করা যায়নি, আবার চেষ্টা করুন'
           : 'Could not copy to clipboard',
@@ -1059,21 +941,10 @@ function CaregiverDashboardInner() {
                   setInviteError(null);
                   setShowInviteModal(true);
                 }}
-                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors duration-150 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
+                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-bold text-white transition-colors duration-150 hover:bg-[var(--primary)]"
               >
                 <KeyRound className="h-4 w-4" strokeWidth={2} />
                 <span>{bn ? 'ইনভাইট কোড' : 'Invite code'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateError(null);
-                  setShowCreateModal(true);
-                }}
-                className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-colors duration-150 hover:bg-[var(--primary)]"
-              >
-                <UserPlus className="h-4 w-4" strokeWidth={2} />
-                <span>{bn ? 'রোগী যোগ করুন' : 'Add patient'}</span>
               </button>
             </div>
           )}
@@ -1422,8 +1293,8 @@ function CaregiverDashboardInner() {
                           ? `রিফিল বাকি (${fmtNum(visibleLinks.length, bn)})`
                           : `Refills due (${visibleLinks.length})`
                         : bn
-                          ? `পরিবারের সদস্য (${fmtNum(visibleLinks.length, bn)})`
-                          : `Family members (${visibleLinks.length})`}
+                          ? `রোগীর সংখ্যা (${fmtNum(visibleLinks.length, bn)})`
+                          : `Patients (${visibleLinks.length})`}
                 </h2>
                 {patientFilter !== 'all' && (
                   <button
@@ -1433,35 +1304,6 @@ function CaregiverDashboardInner() {
                   >
                     {bn ? 'সব দেখুন' : 'Show all'}
                   </button>
-                )}
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                {totalRefillsAll > 0 && (
-                  <Button
-                    variant="secondary"
-                    className="min-h-[48px] rounded-full px-4 text-sm"
-                    onClick={handleCopyAllRefills}
-                  >
-                    <Copy className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-                    <span>{bn ? 'রিফিল তালিকা কপি' : 'Copy refills'}</span>
-                  </Button>
-                )}
-                {links.length >= 2 && (
-                  <SmartSearchInput
-                    value={patientSearch}
-                    onChange={setPatientSearch}
-                    suggestions={links.map((l) => ({
-                      id: l.id,
-                      label: bn ? l.patient.name.replace(/\s*\(ডেমো\)/g, '') : l.patient.name,
-                      sublabel: l.patient.phone,
-                      value: bn ? l.patient.name.replace(/\s*\(ডেমো\)/g, '') : l.patient.name,
-                      searchFields: [l.patient.name, l.patient.phone],
-                    }))}
-                    placeholder={bn ? 'রোগী খুঁজুন' : 'Search patient'}
-                    ariaLabel={bn ? 'রোগী খুঁজুন' : 'Search patient'}
-                    bn={bn}
-                    className="w-full sm:w-56"
-                  />
                 )}
               </div>
             </div>
@@ -1747,122 +1589,53 @@ function CaregiverDashboardInner() {
             )}
           </section>
 
-          {/* All-patient alerts inbox preview */}
-          {allAlerts.length > 0 && (
-            <section id="alerts-section" className={`scroll-mt-20 overflow-hidden rounded-3xl ${softCard}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-6 py-4">
-                <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-[var(--ink)]">
-                  <span
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-white ${
-                      hasRedAlert ? 'bg-[var(--jewel-rose)]' : 'bg-[var(--jewel-amber)]'
-                    }`}
-                  >
-                    <Bell className="h-4 w-4" strokeWidth={1.75} />
-                  </span>
-                  <span>
-                    {bn
-                      ? `জরুরি ও সক্রিয় অ্যালার্ট (${fmtNum(allAlerts.length, bn)})`
-                      : `Active alerts (${allAlerts.length})`}
-                  </span>
-                </h2>
-                <Link
-                  href="/notifications"
-                  className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
-                >
-                  {bn ? 'সব অ্যালার্ট' : 'View all'}
-                </Link>
-              </div>
-              <div className="divide-y divide-[var(--border)]">
-                {allAlerts.slice(0, 5).map((a) => {
-                  const patientLink = links.find((l) => l.patient.id === a.patient_id);
-                  const isRed = a.severity === 'RED';
-                  const isInfo = a.severity === 'INFO';
-                  const alertIconBg = isRed
-                    ? 'bg-[var(--jewel-rose)]'
-                    : isInfo
-                      ? 'bg-[var(--jewel-teal)]'
-                      : 'bg-[var(--jewel-amber)]';
-                  const alertPillClass = isRed
-                    ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
-                    : isInfo
-                      ? 'bg-[var(--tint-indigo)] text-[var(--primary)]'
-                      : 'bg-[var(--tint-amber)] text-[var(--warn)]';
-                  const alertPillLabel = isRed
+          {/* Clean single-card shortcut to the dedicated Alerts Center */}
+          <section
+            id="alerts-section"
+            className={`scroll-mt-20 flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-5 ${softCard}`}
+          >
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span
+                className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${
+                  allAlerts.length === 0
+                    ? 'bg-[var(--jewel-emerald)]'
+                    : hasRedAlert
+                      ? 'bg-[var(--jewel-rose)]'
+                      : 'bg-[var(--jewel-amber)]'
+                }`}
+                aria-hidden="true"
+              >
+                <Bell className="h-5 w-5" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-[17px] font-bold text-[var(--ink)] tabular-nums">
+                  {allAlerts.length > 0
                     ? bn
-                      ? 'জরুরি'
-                      : 'Urgent'
-                    : isInfo
-                      ? bn
-                        ? 'তথ্য'
-                        : 'Info'
-                      : bn
-                        ? 'সতর্কতা'
-                        : 'Warning';
-
-                  return (
-                    <div
-                      key={a.id}
-                      className="flex flex-col gap-3 px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 items-start gap-3 sm:flex-1">
-                        <span
-                          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${alertIconBg}`}
-                          aria-hidden="true"
-                        >
-                          {isInfo ? (
-                            <Info className="h-4 w-4" strokeWidth={2} />
-                          ) : (
-                            <AlertTriangle className="h-4 w-4" strokeWidth={2} />
-                          )}
-                        </span>
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="font-bold text-[var(--ink)]">
-                              {patientNameMap.get(a.patient_id) ? (
-                                <span className="font-medium text-[var(--muted)]">
-                                  {patientNameMap.get(a.patient_id)} ·{' '}
-                                </span>
-                              ) : null}
-                              {cleanAlertTitle(bn ? a.title_bn : a.title_en)}
-                            </p>
-                            <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${alertPillClass}`}>
-                              {alertPillLabel}
-                            </span>
-                          </div>
-                          <p className="leading-relaxed text-[var(--muted)]">
-                            {bn ? a.message_bn : a.message_en}
-                          </p>
-                          <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
-                            {formatAlertWhen(a.created_at, lang)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:pl-0">
-                        {isRed && patientLink?.patient.phone && (
-                          <a
-                            href={`tel:${patientLink.patient.phone}`}
-                            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-4 text-sm font-semibold text-[var(--safe)] transition-colors hover:bg-[var(--accent)] hover:text-white"
-                          >
-                            <Phone className="h-4 w-4" strokeWidth={2} />
-                            <span>{bn ? 'কল' : 'Call'}</span>
-                          </a>
-                        )}
-                        <Button
-                          variant="secondary"
-                          className="min-h-[48px] rounded-full px-4 text-sm"
-                          disabled={busyAlertId === a.id}
-                          onClick={() => void handleAcknowledgeAlert(a)}
-                        >
-                          <Check className="h-4 w-4 text-[var(--safe)]" strokeWidth={2} />
-                          <span>{bn ? 'দেখেছি' : 'Mark read'}</span>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
+                      ? `সক্রিয় অ্যালার্ট (${fmtNum(allAlerts.length, bn)})`
+                      : `Active alerts (${allAlerts.length})`
+                    : bn
+                      ? 'কোনো সক্রিয় অ্যালার্ট নেই'
+                      : 'No active alerts'}
+                </h2>
+                <p className="text-sm text-[var(--muted)]">
+                  {allAlerts.length > 0
+                    ? bn
+                      ? 'সব অ্যালার্ট এক জায়গায় পরিষ্কারভাবে দেখতে ও ব্যবস্থা নিতে অ্যালার্ট সেন্টারে যান।'
+                      : 'Open the Alerts Center to review and act on all alerts calmly.'
+                    : bn
+                      ? 'সবকিছু স্বাভাবিক আছে। আগের হিস্ট্রি দেখতে অ্যালার্ট সেন্টারে যান।'
+                      : 'Everything looks calm. Visit the Alerts Center for past history.'}
+                </p>
               </div>
-            </section>
-          )}
+            </div>
+            <Link
+              href="/notifications"
+              className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-colors duration-150 hover:bg-[var(--primary)]"
+            >
+              <span>{bn ? 'অ্যালার্ট পেজে যান' : 'Go to Alerts'}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </Link>
+          </section>
 
           {/* Quick patient switcher bar right above focused Refill & Savings sections */}
           {links.length >= 2 && (
