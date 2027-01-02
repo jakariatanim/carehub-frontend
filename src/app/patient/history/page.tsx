@@ -1,14 +1,12 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
+  CalendarDays,
   CheckCircle2,
   Clock,
-  FileText,
   History,
   XCircle,
 } from 'lucide-react';
@@ -18,9 +16,16 @@ import { useLiveEvents, type LiveEventPayload } from '@/lib/sse/useLiveEvents';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
+import { CustomSelect } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VitalsPanel } from '@/components/vitals';
-import { fmtNum, fmtUnit, formatMedicineName } from '@/lib/patient-format';
+import {
+  fmtNum,
+  fmtUnit,
+  formatDisplayDate,
+  formatLocalTime,
+  formatMedicineName,
+} from '@/lib/patient-format';
 
 interface HistoryDose {
   id: string;
@@ -48,6 +53,27 @@ interface HistoryResponse {
   };
 }
 
+type StatusFilter = 'all' | 'taken' | 'pending' | 'missed' | 'skipped';
+
+function getRelativeDateHeading(dateStr: string, tz: string, bn: boolean): string {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const todayStr = fmt.format(new Date());
+    const yesterdayStr = fmt.format(new Date(Date.now() - 86_400_000));
+    const display = formatDisplayDate(dateStr, bn);
+    if (dateStr === todayStr) return bn ? `আজ · ${display}` : `Today · ${display}`;
+    if (dateStr === yesterdayStr) return bn ? `গতকাল · ${display}` : `Yesterday · ${display}`;
+    return display;
+  } catch {
+    return dateStr;
+  }
+}
+
 function PatientHistoryInner() {
   const { user, lang } = useApp();
   const bn = lang === 'bn';
@@ -56,11 +82,14 @@ function PatientHistoryInner() {
 
   const userId = user?.id ?? null;
   const userRole = user?.role ?? null;
+  const userTz = user?.timezone || 'Asia/Dhaka';
   const mustChangePw = Boolean(user?.mustChangePassword);
 
   const [activeTab, setActiveTab] = useState<'history' | 'vitals'>('history');
   const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [visibleLimit, setVisibleLimit] = useState(25);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [medicineFilter, setMedicineFilter] = useState<string>('all');
+  const [visibleLimit, setVisibleLimit] = useState(30);
   const [history, setHistory] = useState<HistoryResponse['data'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,117 +151,222 @@ function PatientHistoryInner() {
   );
   useLiveEvents(Boolean(userId && userRole === 'PATIENT' && !mustChangePw), handleLiveEvent);
 
+  const medicineOptions = useMemo(() => {
+    if (!history) return [];
+    const map = new Map<string, string>();
+    for (const d of history.doses) {
+      const key = d.schedule.nameEn;
+      if (!map.has(key)) {
+        map.set(key, formatMedicineName(d.schedule.nameEn, d.schedule.nameBn));
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [history]);
+
+  const scopedDoses = useMemo(() => {
+    if (!history) return [];
+    if (medicineFilter === 'all') return history.doses;
+    return history.doses.filter((d) => d.schedule.nameEn === medicineFilter);
+  }, [history, medicineFilter]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = {
+      all: scopedDoses.length,
+      taken: 0,
+      pending: 0,
+      missed: 0,
+      skipped: 0,
+    };
+    for (const d of scopedDoses) {
+      if (d.status === 'taken' || d.status === 'taken_late') counts.taken++;
+      else if (d.status === 'pending') counts.pending++;
+      else if (d.status === 'missed') counts.missed++;
+      else if (d.status === 'skipped') counts.skipped++;
+    }
+    return counts;
+  }, [scopedDoses]);
+
+  const filteredDoses = useMemo(() => {
+    if (statusFilter === 'all') return scopedDoses;
+    if (statusFilter === 'taken') {
+      return scopedDoses.filter((d) => d.status === 'taken' || d.status === 'taken_late');
+    }
+    return scopedDoses.filter((d) => d.status === statusFilter);
+  }, [scopedDoses, statusFilter]);
+
+  const groupedByDate = useMemo(() => {
+    const slice = filteredDoses.slice(0, visibleLimit);
+    const groups: Array<{ date: string; items: HistoryDose[] }> = [];
+    const map = new Map<string, HistoryDose[]>();
+    for (const d of slice) {
+      let arr = map.get(d.localScheduledDate);
+      if (!arr) {
+        arr = [];
+        map.set(d.localScheduledDate, arr);
+        groups.push({ date: d.localScheduledDate, items: arr });
+      }
+      arr.push(d);
+    }
+    return groups;
+  }, [filteredDoses, visibleLimit]);
+
+  function selectStatusFilter(next: StatusFilter) {
+    setStatusFilter(next);
+    setVisibleLimit(30);
+  }
+
   function statusTag(status: HistoryDose['status']) {
-    if (status === 'taken' || status === 'taken_late') {
+    if (status === 'taken') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3 py-1 text-sm font-semibold text-[var(--safe)]">
-          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-emerald)] px-3.5 py-1.5 text-sm font-semibold text-[var(--safe)]">
+          <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
           <span>{bn ? 'নেওয়া হয়েছে' : 'Taken'}</span>
+        </span>
+      );
+    }
+    if (status === 'taken_late') {
+      return (
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3.5 py-1.5 text-sm font-semibold text-[var(--warn)]">
+          <Clock className="h-4 w-4" strokeWidth={2} />
+          <span>{bn ? 'দেরিতে নেওয়া হয়েছে' : 'Taken late'}</span>
         </span>
       );
     }
     if (status === 'missed') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3 py-1 text-sm font-semibold text-[var(--danger)]">
-          <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-rose)] px-3.5 py-1.5 text-sm font-semibold text-[var(--danger)]">
+          <AlertTriangle className="h-4 w-4" strokeWidth={2} />
           <span>{bn ? 'মিসড' : 'Missed'}</span>
         </span>
       );
     }
     if (status === 'skipped') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3 py-1 text-sm font-semibold text-[var(--warn)]">
-          <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-amber)] px-3.5 py-1.5 text-sm font-semibold text-[var(--warn)]">
+          <XCircle className="h-4 w-4" strokeWidth={2} />
           <span>{bn ? 'এড়ানো হয়েছে' : 'Skipped'}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--canvas)] px-3 py-1 text-sm font-semibold text-[var(--muted)]">
-        <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>{bn ? 'বাকি' : 'Pending'}</span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--tint-indigo)] px-3.5 py-1.5 text-sm font-semibold text-[var(--primary)]">
+        <Clock className="h-4 w-4" strokeWidth={2} />
+        <span>{bn ? 'বাকি আছে' : 'Pending'}</span>
       </span>
     );
   }
 
-  const softCard =
-    'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  function emptyMessageForFilter(): string {
+    if (statusFilter === 'missed') {
+      return bn ? 'দারুণ! এই সময়ে কোনো ওষুধ মিস হয়নি।' : 'Great! No missed doses in this period.';
+    }
+    if (statusFilter === 'pending') {
+      return bn ? 'এই মুহূর্তে কোনো বাকি ডোজ নেই।' : 'No pending doses right now.';
+    }
+    if (statusFilter === 'skipped') {
+      return bn ? 'এই সময়ে কোনো ওষুধ এড়িয়ে যাওয়া হয়নি।' : 'No skipped doses in this period.';
+    }
+    if (statusFilter === 'taken') {
+      return bn ? 'এই সময়ে নেওয়া ডোজের রেকর্ড নেই।' : 'No taken doses recorded in this period.';
+    }
+    return bn
+      ? 'এই সময়ের মধ্যে কোনো ডোজ রেকর্ড পাওয়া যায়নি।'
+      : 'No dose records found for this period.';
+  }
+
+  const filterChips: Array<{
+    key: StatusFilter;
+    label: string;
+    count: number;
+    activeClass: string;
+    inactiveClass: string;
+  }> = [
+    {
+      key: 'all',
+      label: bn ? 'সবগুলো' : 'All',
+      count: categoryCounts.all,
+      activeClass: 'bg-[var(--primary)] text-white border-[var(--primary)]',
+      inactiveClass:
+        'bg-[var(--card)] text-[var(--ink)] border-[var(--border-strong)] hover:bg-[var(--tint-indigo)]',
+    },
+    {
+      key: 'taken',
+      label: bn ? 'নেওয়া হয়েছে' : 'Taken',
+      count: categoryCounts.taken,
+      activeClass: 'bg-[var(--jewel-emerald)] text-white border-[var(--jewel-emerald)]',
+      inactiveClass:
+        'bg-[var(--tint-emerald)] text-[var(--safe)] border-[var(--tint-emerald-border)] hover:opacity-90',
+    },
+    {
+      key: 'pending',
+      label: bn ? 'বাকি আছে' : 'Pending',
+      count: categoryCounts.pending,
+      activeClass: 'bg-[var(--jewel-teal)] text-white border-[var(--jewel-teal)]',
+      inactiveClass:
+        'bg-[var(--tint-teal)] text-[var(--jewel-teal)] border-[var(--tint-teal-border)] hover:opacity-90',
+    },
+    {
+      key: 'missed',
+      label: bn ? 'মিসড / নেওয়া হয়নি' : 'Missed',
+      count: categoryCounts.missed,
+      activeClass: 'bg-[var(--jewel-rose)] text-white border-[var(--jewel-rose)]',
+      inactiveClass:
+        'bg-[var(--tint-rose)] text-[var(--danger)] border-[var(--tint-rose-border)] hover:opacity-90',
+    },
+    {
+      key: 'skipped',
+      label: bn ? 'এড়ানো হয়েছে' : 'Skipped',
+      count: categoryCounts.skipped,
+      activeClass: 'bg-[var(--jewel-amber)] text-white border-[var(--jewel-amber)]',
+      inactiveClass:
+        'bg-[var(--tint-amber)] text-[var(--warn)] border-[var(--tint-amber-border)] hover:opacity-90',
+    },
+  ];
+
+  const softCard = 'rounded-3xl border border-[var(--border)] bg-[var(--card)]';
 
   return (
     <div className="space-y-6">
-      {/* Airy CareHub-matched hero band */}
-      <section className="rounded-3xl bg-[var(--tint-indigo)] px-6 py-7 sm:px-8 sm:py-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--jewel-teal)] text-white">
-                <History className="h-5 w-5" strokeWidth={1.75} />
-              </span>
-              <span className="rounded-full bg-[var(--card)] px-3.5 py-1 text-sm font-semibold text-[var(--primary)]">
-                {bn ? 'রোগী' : 'Patient'}
-              </span>
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-[26px] leading-tight font-bold text-[var(--ink)] sm:text-[30px]">
-                {bn ? 'হিস্ট্রি ও প্রেশার-সুগার' : 'History & Vitals'}
-              </h1>
-              <p className="max-w-xl text-sm text-[var(--muted)] sm:text-[15px]">
-                {bn
-                  ? 'ওষুধ খাওয়ার ধারাবাহিকতা ও রক্তচাপ/সুগারের রেকর্ড এক জায়গায় দেখুন।'
-                  : 'Track medication adherence history and blood pressure / sugar logs.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/patient/today"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--navbar)]"
-            >
-              <ArrowLeft className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} />
-              <span>{bn ? 'আজকের ওষুধ' : 'Today'}</span>
-            </Link>
-            <Link
-              href="/patient/summary-card"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              <FileText className="h-4 w-4" strokeWidth={1.75} />
-              <span>{bn ? 'ডাক্তার ভিজিট কার্ড' : 'Doctor Visit Card'}</span>
-            </Link>
-          </div>
+      {/* Centered, calm hero band (matching Prescriptions redesign; no badge or top icon) */}
+      <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 py-7 text-center sm:px-8 sm:py-9">
+        <div className="mx-auto flex max-w-2xl flex-col items-center space-y-2">
+          <h1 className="text-[28px] leading-tight font-bold text-[var(--ink)] sm:text-[34px]">
+            {bn ? 'হিস্ট্রি ও প্রেশার-সুগার' : 'History & Vitals'}
+          </h1>
+          <p className="text-base text-[var(--muted)] sm:text-[17px]">
+            {bn
+              ? 'ওষুধ খাওয়ার ধারাবাহিকতা ও রক্তচাপ/সুগারের রেকর্ড এক জায়গায় সহজে দেখুন।'
+              : 'Track medication adherence history and blood pressure / sugar logs easily.'}
+          </p>
         </div>
 
-        {/* 2 clean tab tiles */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:max-w-md">
+        {/* Centered 2 clean colored tab tiles */}
+        <div className="mx-auto mt-6 grid max-w-md grid-cols-2 gap-3">
           <button
             type="button"
             aria-pressed={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold transition-opacity ${
+            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 text-base font-bold transition-all ${
               activeTab === 'history'
-                ? 'bg-[var(--jewel-indigo)] text-white ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
-                : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--navbar)]'
+                ? 'border-[var(--jewel-indigo)] bg-[var(--jewel-indigo)] text-white'
+                : 'border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] hover:bg-[var(--jewel-indigo)] hover:text-white'
             }`}
           >
-            <span className="inline-flex items-center gap-2">
-              <History className="h-4 w-4" strokeWidth={1.75} />
-              <span>{bn ? 'ডোজ হিস্ট্রি' : 'Dose History'}</span>
-            </span>
+            <History className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <span>{bn ? 'ডোজ হিস্ট্রি' : 'Dose History'}</span>
           </button>
           <button
             type="button"
             aria-pressed={activeTab === 'vitals'}
             onClick={() => setActiveTab('vitals')}
-            className={`cursor-pointer rounded-2xl px-5 py-3.5 text-left text-sm font-semibold transition-opacity ${
+            className={`inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--jewel-emerald)] bg-[var(--jewel-emerald)] px-4 text-base font-bold text-white transition-all ${
               activeTab === 'vitals'
-                ? 'bg-[var(--jewel-teal)] text-white ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
-                : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--navbar)]'
+                ? 'opacity-100'
+                : 'opacity-90 hover:opacity-100'
             }`}
           >
-            <span className="inline-flex items-center gap-2">
-              <Activity className="h-4 w-4" strokeWidth={1.75} />
-              <span>{bn ? 'প্রেশার ও সুগার' : 'Vitals Tracker'}</span>
-            </span>
+            <Activity className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <span>{bn ? 'প্রেশার ও সুগার' : 'Vitals Tracker'}</span>
           </button>
         </div>
       </section>
@@ -241,23 +375,38 @@ function PatientHistoryInner() {
         <VitalsPanel patientId={userId} />
       ) : (
         <section className={softCard}>
+          {/* Header with range toggle + optional medicine dropdown */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-            <h2 className="text-[17px] font-bold text-[var(--ink)]">
+            <h2 className="text-[19px] font-bold text-[var(--ink)]">
               {bn ? 'ডোজ হিস্ট্রি' : 'Dose History'}
             </h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {medicineOptions.length > 1 && (
+                <CustomSelect
+                  ariaLabel={bn ? 'ওষুধ অনুযায়ী ফিল্টার' : 'Filter by medicine'}
+                  value={medicineFilter}
+                  onChange={(val) => {
+                    setMedicineFilter(val);
+                    setVisibleLimit(30);
+                  }}
+                  options={[
+                    { value: 'all', label: bn ? 'সব ওষুধ' : 'All medicines' },
+                    ...medicineOptions.map(([key, label]) => ({ value: key, label })),
+                  ]}
+                />
+              )}
               {(['7d', '30d'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => {
                     setRange(r);
-                    setVisibleLimit(25);
+                    setVisibleLimit(30);
                   }}
-                  className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
+                  className={`min-h-[48px] cursor-pointer rounded-full border px-5 text-sm font-bold transition-colors ${
                     range === r
-                      ? 'bg-[var(--jewel-indigo)] text-white'
-                      : 'bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
+                      ? 'border-[var(--jewel-indigo)] bg-[var(--jewel-indigo)] text-white'
+                      : 'border-[var(--border-strong)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--tint-indigo)]'
                   }`}
                 >
                   {r === '7d' ? (bn ? '৭ দিন' : '7 Days') : bn ? '৩০ দিন' : '30 Days'}
@@ -277,75 +426,157 @@ function PatientHistoryInner() {
             </div>
           ) : history ? (
             <>
-              <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] p-6 sm:grid-cols-3">
-                <div className="rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-white">
-                  <p className="text-sm font-medium text-white/80">
+              {/* Clickable summary jewel cards */}
+              <div className="grid grid-cols-2 gap-3 border-b border-[var(--border)] p-5 sm:p-6 lg:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => selectStatusFilter('all')}
+                  className="cursor-pointer rounded-2xl bg-[var(--jewel-emerald)] px-5 py-4 text-left text-white transition-transform hover:-translate-y-0.5"
+                >
+                  <p className="text-sm font-medium text-white/90">
                     {bn ? 'নিয়মিততার হার' : 'Adherence rate'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
                     {fmtNum(history.adherencePct, bn)}%
                   </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-white">
-                  <p className="text-sm font-medium text-white/80">
-                    {bn ? 'মোট নির্ধারিত ডোজ' : 'Total scheduled'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectStatusFilter('all')}
+                  className="cursor-pointer rounded-2xl bg-[var(--jewel-indigo)] px-5 py-4 text-left text-white transition-transform hover:-translate-y-0.5"
+                >
+                  <p className="text-sm font-medium text-white/90">
+                    {bn ? 'মোট ডোজ' : 'Total scheduled'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                    {fmtNum(history.totalScheduled, bn)}
+                    {fmtNum(categoryCounts.all, bn)}
                   </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-white">
-                  <p className="text-sm font-medium text-white/80">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectStatusFilter('taken')}
+                  className="cursor-pointer rounded-2xl bg-[var(--jewel-teal)] px-5 py-4 text-left text-white transition-transform hover:-translate-y-0.5"
+                >
+                  <p className="text-sm font-medium text-white/90">
                     {bn ? 'নেওয়া হয়েছে' : 'Taken'}
                   </p>
                   <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
-                    {fmtNum(history.takenCount, bn)}
+                    {fmtNum(categoryCounts.taken, bn)}
                   </p>
-                </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    selectStatusFilter(categoryCounts.missed > 0 ? 'missed' : 'pending')
+                  }
+                  className="cursor-pointer rounded-2xl bg-[var(--jewel-rose)] px-5 py-4 text-left text-white transition-transform hover:-translate-y-0.5"
+                >
+                  <p className="text-sm font-medium text-white/90">
+                    {bn ? 'মিসড / নেওয়া হয়নি' : 'Missed'}
+                  </p>
+                  <p className="mt-1.5 text-[28px] leading-none font-bold tabular-nums">
+                    {fmtNum(categoryCounts.missed, bn)}
+                  </p>
+                </button>
               </div>
 
-              {history.doses.length === 0 ? (
+              {/* Category filter chips */}
+              <div
+                role="tablist"
+                aria-label={bn ? 'অবস্থা অনুযায়ী ফিল্টার' : 'Filter by status'}
+                className="flex flex-wrap gap-2.5 border-b border-[var(--border)] bg-[var(--navbar)] px-5 py-4 sm:px-6"
+              >
+                {filterChips.map((chip) => {
+                  const active = statusFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => selectStatusFilter(chip.key)}
+                      className={`inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-bold transition-colors sm:text-base ${
+                        active ? chip.activeClass : chip.inactiveClass
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-sm font-bold tabular-nums ${
+                          active ? 'bg-white/25 text-white' : 'bg-[var(--card)] text-[var(--ink)]'
+                        }`}
+                      >
+                        {fmtNum(chip.count, bn)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Grouped-by-date dose list */}
+              {filteredDoses.length === 0 ? (
                 <div className="p-8">
-                  <EmptyState
-                    message={
-                      bn
-                        ? 'এই সময়ের মধ্যে কোনো ডোজ রেকর্ড পাওয়া যায়নি।'
-                        : 'No dose records found for this period.'
-                    }
-                  />
+                  <EmptyState message={emptyMessageForFilter()} />
                 </div>
               ) : (
                 <>
-                  <div className="divide-y divide-[var(--border)]">
-                    {history.doses.slice(0, visibleLimit).map((d) => (
+                  <div className="space-y-4 p-5 sm:p-6">
+                    {groupedByDate.map((group) => (
                       <div
-                        key={d.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-[var(--navbar)]"
+                        key={group.date}
+                        className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]"
                       >
-                        <div className="min-w-0">
-                          <p className="break-words text-base font-bold text-[var(--ink)]">
-                            {formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)}
-                          </p>
-                          <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
-                            {d.localScheduledDate} · {fmtNum(d.schedule.dosageQty, bn)}{' '}
-                            {fmtUnit(d.schedule.dosageUnit, bn)}
-                            {d.skipReason ? ` · ${bn ? 'কারণ:' : 'Reason:'} ${d.skipReason}` : ''}
-                          </p>
+                        <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--navbar)] px-5 py-3">
+                          <CalendarDays
+                            className="h-4 w-4 shrink-0 text-[var(--primary)]"
+                            strokeWidth={2}
+                          />
+                          <h3 className="text-base font-bold text-[var(--ink)]">
+                            {getRelativeDateHeading(group.date, userTz, bn)}
+                          </h3>
                         </div>
-                        {statusTag(d.status)}
+                        <div className="divide-y divide-[var(--border)]">
+                          {group.items.map((d) => (
+                            <div
+                              key={d.id}
+                              className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-[var(--navbar)]/60"
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <p className="break-words text-lg font-bold text-[var(--ink)]">
+                                  {formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)}
+                                </p>
+                                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-[var(--muted)] tabular-nums">
+                                  <span className="font-bold text-[var(--primary)]">
+                                    {formatLocalTime(d.scheduledAt, userTz, lang)}
+                                  </span>
+                                  <span>
+                                    · {fmtNum(d.schedule.dosageQty, bn)}{' '}
+                                    {fmtUnit(d.schedule.dosageUnit, bn)}
+                                  </span>
+                                  {d.skipReason && (
+                                    <span>
+                                      · {bn ? 'কারণ:' : 'Reason:'} {d.skipReason}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                              {statusTag(d.status)}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
-                  {history.doses.length > visibleLimit && (
+
+                  {filteredDoses.length > visibleLimit && (
                     <div className="border-t border-[var(--border)] px-6 py-4 text-center">
                       <button
                         type="button"
-                        onClick={() => setVisibleLimit((prev) => prev + 25)}
-                        className="cursor-pointer rounded-full bg-[var(--tint-indigo)] px-5 py-2 text-sm font-semibold text-[var(--primary)] hover:opacity-85"
+                        onClick={() => setVisibleLimit((prev) => prev + 30)}
+                        className="inline-flex min-h-[48px] cursor-pointer items-center rounded-full border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-6 text-base font-bold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
                       >
                         {bn
-                          ? `আরও দেখুন (${fmtNum(history.doses.length - visibleLimit, bn)}টি বাকি)`
-                          : `Show more (${fmtNum(history.doses.length - visibleLimit, bn)} left)`}
+                          ? `আরও দেখুন (${fmtNum(filteredDoses.length - visibleLimit, bn)}টি বাকি)`
+                          : `Show more (${fmtNum(filteredDoses.length - visibleLimit, bn)} left)`}
                       </button>
                     </div>
                   )}

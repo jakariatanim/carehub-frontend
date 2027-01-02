@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, ChevronUp, Pill, Search } from 'lucide-reac
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { fmtNum, formatMedicineName } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 import { t, type Lang } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
@@ -142,6 +143,8 @@ function MedicinesExplorerInner() {
   const [category, setCategory] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP);
   const [items, setItems] = useState<MedicineBrand[]>([]);
+  const catalogCacheRef = useRef<MedicineBrand[]>([]);
+  const [fuzzyUsed, setFuzzyUsed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,8 +179,30 @@ function MedicinesExplorerInner() {
         if (activeCategory) params.set('category', activeCategory);
         params.set('limit', '100');
         const res = await apiFetch<SearchResponse>(`/api/v1/medicines/search?${params.toString()}`);
-        const sorted = [...res.data.items].sort((a, b) => a.name_en.localeCompare(b.name_en));
-        setItems(sorted);
+        const rawItems = res.data.items;
+        if (!searchText.trim() && !activeCategory) {
+          catalogCacheRef.current = rawItems;
+        }
+        if (rawItems.length === 0 && searchText.trim()) {
+          let pool = catalogCacheRef.current;
+          if (pool.length === 0) {
+            const catRes = await apiFetch<SearchResponse>('/api/v1/medicines/search?limit=100');
+            pool = catRes.data.items;
+            catalogCacheRef.current = pool;
+          }
+          const fuzzyMatches = smartFilterAndRank(pool, searchText.trim(), (b) => [
+            b.name_en,
+            b.name_bn,
+            b.company,
+            ...b.ingredients.flatMap((i) => [i.name_en, i.name_bn, i.category]),
+          ]);
+          setItems(fuzzyMatches);
+          setFuzzyUsed(fuzzyMatches.length > 0);
+        } else {
+          const sorted = [...rawItems].sort((a, b) => a.name_en.localeCompare(b.name_en));
+          setItems(sorted);
+          setFuzzyUsed(Boolean(searchText.trim() && res.data.total > 0 && (res.data as { fuzzy?: boolean }).fuzzy));
+        }
         setVisibleLimit(PAGE_STEP);
       } catch (err) {
         const l = langRef.current;
@@ -200,10 +225,10 @@ function MedicinesExplorerInner() {
     void loadMedicines('', '');
   }, [loadMedicines]);
 
-  // Debounced live typo-tolerant suggestions (English or Bangla)
+  // Debounced live typo-tolerant suggestions from first character (English or Bangla)
   useEffect(() => {
     const trimmed = query.trim();
-    if (!userId || userMustChangePw || trimmed.length < 2) {
+    if (!userId || userMustChangePw || trimmed.length < 1) {
       setSuggestions([]);
       return;
     }
@@ -212,7 +237,24 @@ function MedicinesExplorerInner() {
         const params = new URLSearchParams({ q: trimmed, limit: '6' });
         if (category) params.set('category', category);
         const res = await apiFetch<SearchResponse>(`/api/v1/medicines/search?${params.toString()}`);
-        setSuggestions(res.data.items);
+        if (res.data.items.length > 0) {
+          setSuggestions(res.data.items);
+        } else {
+          let pool = catalogCacheRef.current;
+          if (pool.length === 0) {
+            const catRes = await apiFetch<SearchResponse>('/api/v1/medicines/search?limit=100');
+            pool = catRes.data.items;
+            catalogCacheRef.current = pool;
+          }
+          setSuggestions(
+            smartFilterAndRank(pool, trimmed, (b) => [
+              b.name_en,
+              b.name_bn,
+              b.company,
+              ...b.ingredients.flatMap((i) => [i.name_en, i.name_bn, i.category]),
+            ]).slice(0, 6),
+          );
+        }
       } catch {
         setSuggestions([]);
       }
@@ -349,11 +391,11 @@ function MedicinesExplorerInner() {
             </Button>
           </form>
 
-          {showSuggestions && query.trim().length >= 2 && suggestions.length > 0 && (
+          {showSuggestions && query.trim().length >= 1 && suggestions.length > 0 && (
             <ul
               role="listbox"
               aria-label={bn ? 'সাজেশন' : 'Suggestions'}
-              className="absolute right-0 left-0 z-20 mt-1.5 max-h-80 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--card)] p-1.5"
+              className="absolute right-0 left-0 z-20 mt-1.5 max-h-[216px] divide-y divide-[var(--border)] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--card)]"
             >
               {suggestions.map((sug) => (
                 <li key={sug.id}>
@@ -367,18 +409,10 @@ function MedicinesExplorerInner() {
                       setAltData(null);
                       void loadMedicines(sug.name_en, category);
                     }}
-                    className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-2 text-left transition-colors hover:bg-[var(--tint-emerald)]"
+                    className="flex min-h-[44px] w-full cursor-pointer items-center px-4 py-2 text-left text-base font-medium text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate text-base font-bold text-[var(--ink)]">
-                        {formatMedicineName(sug.name_en, sug.name_bn)}
-                      </span>
-                      <span className="block truncate text-sm text-[var(--muted)]">
-                        {sug.company} · {formatDosageForm(sug.dosage_form, bn)}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-sm font-bold text-[var(--accent)] tabular-nums">
-                      {fmtBdt(sug.unit_price, bn)}
+                    <span className="truncate">
+                      {formatMedicineName(sug.name_en, sug.name_bn)}
                     </span>
                   </button>
                 </li>
@@ -412,6 +446,13 @@ function MedicinesExplorerInner() {
             </span>
           )}
         </div>
+        {!loading && fuzzyUsed && items.length > 0 && (
+          <p className="mx-auto mt-3 w-fit rounded-full border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] px-4 py-1.5 text-sm font-semibold text-[var(--primary)]">
+            {bn
+              ? 'বানান একটু ভিন্ন হলেও কাছাকাছি ওষুধ দেখানো হচ্ছে'
+              : 'Showing closest matching medicines for your spelling'}
+          </p>
+        )}
       </section>
 
       {/* Pure white borderless-feel medicine catalog sheet */}

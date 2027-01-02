@@ -7,12 +7,25 @@ import { useApp } from '@/lib/app-context';
 import { fmtNum } from '@/lib/patient-format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Disclaimer } from '@/components/ui/disclaimer';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Input } from '@/components/ui/input';
+import { CustomSelect } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toast } from '@/components/ui/toast';
+
+function getTodayDateStr(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
 
 export interface VitalItem {
   id: string;
@@ -52,6 +65,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
   const [context, setContext] = useState<'FASTING' | 'AFTER_MEAL' | 'RANDOM'>('FASTING');
   const [weightKg, setWeightKg] = useState('');
   const [pulseBpm, setPulseBpm] = useState('');
+  const [measureDate, setMeasureDate] = useState<string>(() => getTodayDateStr());
   const [note, setNote] = useState('');
 
   const loadVitals = useCallback(async () => {
@@ -123,6 +137,22 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
       if (hasWeight) body.weightKg = Number(weightKg);
       if (hasPulse) body.pulseBpm = Number(pulseBpm);
       if (note.trim()) body.note = note.trim();
+      if (measureDate) {
+        // Anchor selected calendar date cleanly in Asia/Dhaka (+06:00)
+        const now = new Date();
+        const todayStr = getTodayDateStr();
+        const hhmm =
+          measureDate === todayStr
+            ? new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Dhaka',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              }).format(now)
+            : '12:00';
+        const localIso = new Date(`${measureDate}T${hhmm}:00+06:00`).toISOString();
+        body.measuredAt = localIso;
+      }
 
       const res = await apiFetch<{ success: true; data: { vital: VitalItem } }>(
         `/api/v1/patients/${patientId}/vitals`,
@@ -149,6 +179,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
       setBloodSugar('');
       setWeightKg('');
       setPulseBpm('');
+      setMeasureDate(getTodayDateStr());
       setNote('');
       await loadVitals();
     } catch (err) {
@@ -187,6 +218,8 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 id="vital-sys"
                 label={bn ? 'উপরের প্রেশার' : 'Systolic BP'}
                 type="number"
+                min="40"
+                max="300"
                 placeholder="120"
                 value={systolicBp}
                 onChange={(e) => setSystolicBp(e.target.value)}
@@ -195,6 +228,8 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 id="vital-dia"
                 label={bn ? 'নিচের প্রেশার' : 'Diastolic BP'}
                 type="number"
+                min="20"
+                max="200"
                 placeholder="80"
                 value={diastolicBp}
                 onChange={(e) => setDiastolicBp(e.target.value)}
@@ -204,35 +239,46 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 label={bn ? 'ব্লাড সুগার (মিলিমোল/লি.)' : 'Blood Sugar (mmol/L)'}
                 type="number"
                 step="0.1"
+                min="0.5"
+                max="50"
                 placeholder="5.8"
                 value={bloodSugar}
                 onChange={(e) => setBloodSugar(e.target.value)}
               />
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="vital-context" className="text-sm font-medium text-[var(--ink)]">
+                <span className="text-sm font-medium text-[var(--ink)]">
                   {bn ? 'সুগার মাপার সময়' : 'Measurement Context'}
-                </label>
-                <select
-                  id="vital-context"
+                </span>
+                <CustomSelect
+                  fullWidth
+                  ariaLabel={bn ? 'সুগার মাপার সময়' : 'Measurement Context'}
                   value={context}
-                  onChange={(e) =>
-                    setContext(e.target.value as 'FASTING' | 'AFTER_MEAL' | 'RANDOM')
-                  }
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
-                >
-                  <option value="FASTING">{bn ? 'খালি পেটে' : 'Fasting'}</option>
-                  <option value="AFTER_MEAL">{bn ? 'খাওয়ার পর' : 'After meal'}</option>
-                  <option value="RANDOM">{bn ? 'যেকোনো সময়' : 'Random'}</option>
-                </select>
+                  onChange={(val) => setContext(val as 'FASTING' | 'AFTER_MEAL' | 'RANDOM')}
+                  options={[
+                    { value: 'FASTING', label: bn ? 'খালি পেটে' : 'Fasting' },
+                    { value: 'AFTER_MEAL', label: bn ? 'খাওয়ার পর' : 'After meal' },
+                    { value: 'RANDOM', label: bn ? 'যেকোনো সময়' : 'Random' },
+                  ]}
+                />
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Input
+                id="vital-date"
+                label={bn ? 'পরিমাপের তারিখ' : 'Date'}
+                type="date"
+                max={getTodayDateStr()}
+                value={measureDate}
+                onChange={(e) => setMeasureDate(e.target.value)}
+              />
               <Input
                 id="vital-weight"
                 label={bn ? 'ওজন (কেজি)' : 'Weight (kg)'}
                 type="number"
                 step="0.1"
+                min="1"
+                max="350"
                 placeholder="65"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
@@ -241,6 +287,8 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                 id="vital-pulse"
                 label={bn ? 'পালস (বিপিএম)' : 'Pulse (bpm)'}
                 type="number"
+                min="20"
+                max="250"
                 placeholder="72"
                 value={pulseBpm}
                 onChange={(e) => setPulseBpm(e.target.value)}
@@ -320,16 +368,14 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
                   </p>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border bg-[var(--card)] px-3 py-1 text-sm font-medium ${
-                    v.isAbnormal
-                      ? 'border-[var(--danger)] text-[var(--danger)]'
-                      : 'border-[var(--safe)] text-[var(--safe)]'
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold text-white ${
+                    v.isAbnormal ? 'bg-[var(--danger)]' : 'bg-[var(--safe)]'
                   }`}
                 >
                   {v.isAbnormal ? (
-                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTriangle className="h-4 w-4" strokeWidth={2} />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
                   )}
                   <span>{v.isAbnormal ? (bn ? 'সতর্কতা' : 'Alert') : bn ? 'স্বাভাবিক' : 'Normal'}</span>
                 </span>
@@ -337,7 +383,6 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             ))}
           </div>
         )}
-        <Disclaimer variant="card" />
       </Card>
     </div>
   );
