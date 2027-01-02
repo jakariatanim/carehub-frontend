@@ -17,6 +17,7 @@ import {
   Pill,
   Plus,
   RotateCcw,
+  ShieldAlert,
   Sun,
   Sunrise,
   Sunset,
@@ -80,11 +81,17 @@ interface StockTarget {
 
 interface AlertPreviewItem {
   id: string;
+  type: string;
   severity: 'RED' | 'YELLOW' | 'INFO';
   title_bn: string;
   title_en: string;
+  message_bn: string;
+  message_en: string;
+  is_read?: boolean;
   resolved_at: string | null;
 }
+
+const SAFETY_ALERT_TYPES = new Set(['INTERACTION', 'ALLERGY', 'DUPLICATE_GENERIC']);
 
 interface TodayResponse {
   success: true;
@@ -241,7 +248,7 @@ function PatientTodayInner() {
             signal: controller.signal,
           }),
           apiFetch<{ success: true; data: { items: AlertPreviewItem[] } }>(
-            '/api/v1/alerts?unreadOnly=true',
+            '/api/v1/alerts',
             { signal: controller.signal },
           ).catch(() => null),
         ]);
@@ -803,32 +810,106 @@ function PatientTodayInner() {
         <ErrorState message={error} onRetry={() => void loadToday()} />
       ) : data ? (
         <>
-          {/* Active Alert Banner */}
-          {alerts.length > 0 && (
-            <Link
-              href="/notifications"
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm transition-opacity hover:opacity-90 ${
-                alerts.some((a) => a.severity === 'RED')
-                  ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
-                  : 'bg-[var(--tint-amber)] text-[var(--warn)]'
-              }`}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-                <span className="truncate font-semibold">
-                  {bn ? alerts[0].title_bn : alerts[0].title_en}
-                </span>
-                {alerts.length > 1 && (
-                  <span className="shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-sm font-bold tabular-nums">
-                    +{fmtNum(alerts.length - 1, bn)}
-                  </span>
+          {/* Prominent Medication Safety Banner (unresolved INTERACTION / ALLERGY / DUPLICATE_GENERIC) */}
+          {(() => {
+            const safetyAlerts = alerts
+              .filter((a) => !a.resolved_at && SAFETY_ALERT_TYPES.has(a.type))
+              .sort((a, b) => (a.severity === 'RED' ? -1 : b.severity === 'RED' ? 1 : 0));
+            const otherUnreadAlerts = alerts.filter(
+              (a) => !a.resolved_at && !SAFETY_ALERT_TYPES.has(a.type) && !a.is_read,
+            );
+            const hasRedSafety = safetyAlerts.some((a) => a.severity === 'RED');
+            const topSafety = safetyAlerts[0];
+
+            return (
+              <>
+                {topSafety && (
+                  <div
+                    role="alert"
+                    className={`min-w-0 space-y-2.5 overflow-hidden rounded-3xl border px-4 py-4 sm:px-6 sm:py-5 ${
+                      hasRedSafety
+                        ? 'border-[var(--tint-rose-border)] bg-[var(--tint-rose)] text-[var(--danger)]'
+                        : 'border-[var(--warn)]/35 bg-[var(--tint-amber)] text-[var(--warn)]'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white ${
+                            hasRedSafety ? 'bg-[var(--danger)]' : 'bg-[var(--warn)]'
+                          }`}
+                        >
+                          {hasRedSafety ? (
+                            <ShieldAlert className="h-5 w-5" strokeWidth={2} />
+                          ) : (
+                            <AlertTriangle className="h-5 w-5" strokeWidth={2} />
+                          )}
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="break-words text-base font-bold leading-snug">
+                              {bn ? topSafety.title_bn : topSafety.title_en}
+                            </p>
+                            {safetyAlerts.length > 1 && (
+                              <span className="shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-sm font-bold tabular-nums">
+                                {bn
+                                  ? `মোট ${fmtNum(safetyAlerts.length, true)}টি`
+                                  : `${safetyAlerts.length} total`}
+                              </span>
+                            )}
+                          </div>
+                          <p className="break-words text-sm leading-relaxed text-[var(--ink)]">
+                            {bn ? topSafety.message_bn : topSafety.message_en}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Link
+                        href="/notifications"
+                        className={`inline-flex min-h-[48px] shrink-0 items-center justify-center self-start rounded-full px-5 text-sm font-bold text-white transition-opacity hover:opacity-90 ${
+                          hasRedSafety ? 'bg-[var(--danger)]' : 'bg-[var(--warn)]'
+                        }`}
+                      >
+                        {bn ? 'বিস্তারিত দেখুন' : 'View Details'}
+                      </Link>
+                    </div>
+
+                    <p className="break-words border-t border-current/15 pt-2 text-xs leading-relaxed text-[var(--muted)] sm:pl-[52px]">
+                      {bn
+                        ? 'চিকিৎসা সতর্কবার্তা: এটি কেবল সাধারণ সচেতনতার জন্য। চিকিৎসকের পরামর্শ ছাড়া কোনো ওষুধ শুরু, পরিবর্তন বা বন্ধ করবেন না।'
+                        : 'Medical disclaimer: For awareness only. Never start, change, or stop any medicine without consulting a doctor.'}
+                    </p>
+                  </div>
                 )}
-              </div>
-              <span className="shrink-0 text-sm font-bold underline underline-offset-4">
-                {bn ? 'দেখুন' : 'View'}
-              </span>
-            </Link>
-          )}
+
+                {otherUnreadAlerts.length > 0 && (
+                  <Link
+                    href="/notifications"
+                    className={`flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm transition-opacity hover:opacity-90 ${
+                      otherUnreadAlerts.some((a) => a.severity === 'RED')
+                        ? 'bg-[var(--tint-rose)] text-[var(--danger)]'
+                        : 'bg-[var(--tint-amber)] text-[var(--warn)]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                      <span className="truncate font-semibold">
+                        {bn ? otherUnreadAlerts[0].title_bn : otherUnreadAlerts[0].title_en}
+                      </span>
+                      {otherUnreadAlerts.length > 1 && (
+                        <span className="shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 text-sm font-bold tabular-nums">
+                          +{fmtNum(otherUnreadAlerts.length - 1, bn)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-sm font-bold underline underline-offset-4">
+                      {bn ? 'দেখুন' : 'View'}
+                    </span>
+                  </Link>
+                )}
+              </>
+            );
+          })()}
 
           {/* #1 BIG SENIOR-FRIENDLY FOCUS CARD: "এখন আপনার ওষুধ" */}
           {data.doses.length === 0 ? (
