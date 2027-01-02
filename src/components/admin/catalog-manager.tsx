@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowLeft,
-  Hash,
   KeyRound,
   Layers,
   Lock,
@@ -176,7 +175,6 @@ function CatalogManagerInner() {
   const [bGenericId, setBGenericId] = useState('');
   const [bStrength, setBStrength] = useState('500');
   const [bUnit, setBUnit] = useState<'mg' | 'mcg' | 'g' | 'IU' | 'ml'>('mg');
-  const [hashPreview, setHashPreview] = useState<string | null>(null);
 
   // Edit Brand inline state
   const [editBrandId, setEditBrandId] = useState<string | null>(null);
@@ -388,41 +386,6 @@ function CatalogManagerInner() {
     void loadTab(tab);
   }, [tab, loadTab]);
 
-  // Live composition_hash preview when brand form ingredient changes
-  useEffect(() => {
-    if (tab !== 'brands' || !showAddForm || !bGenericId || !Number(bStrength)) {
-      setHashPreview(null);
-      return;
-    }
-    let cancelled = false;
-    apiFetch<{ success: true; data: { composition_hash: string } }>(
-      '/api/v1/admin/brands/preview-hash',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          dosage_form: bForm,
-          release_type: bRelease,
-          ingredients: [
-            {
-              generic_id: bGenericId,
-              strength_value: Number(bStrength),
-              strength_unit: bUnit,
-            },
-          ],
-        }),
-      },
-    )
-      .then((res) => {
-        if (!cancelled) setHashPreview(res.data.composition_hash);
-      })
-      .catch(() => {
-        if (!cancelled) setHashPreview(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, showAddForm, bForm, bRelease, bGenericId, bStrength, bUnit]);
-
   const roleLabel = (role: AdminUserItem['role']) => {
     if (role === 'ADMIN') return t(lang, 'roleAdmin');
     if (role === 'CAREGIVER') return t(lang, 'roleCaregiver');
@@ -556,7 +519,6 @@ function CatalogManagerInner() {
       setBNameBn('');
       setBCompany('');
       setBPrice('');
-      setHashPreview(null);
       setShowAddForm(false);
       setToast({ message: t(lang, 'savedToast'), tone: 'safe' });
       void loadTab('brands', true);
@@ -1411,15 +1373,7 @@ function CatalogManagerInner() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 sm:col-span-2 lg:col-span-4">
-                  {hashPreview ? (
-                    <p className="flex min-w-0 items-center gap-1.5 text-sm text-[var(--muted)]">
-                      <Hash className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                      <span className="truncate font-mono">{hashPreview}</span>
-                    </p>
-                  ) : (
-                    <span />
-                  )}
+                <div className="flex justify-end pt-1 sm:col-span-2 lg:col-span-4">
                   <Button
                     type="submit"
                     variant="accent"
