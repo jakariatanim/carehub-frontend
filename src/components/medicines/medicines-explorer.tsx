@@ -7,7 +7,6 @@ import { useApp } from '@/lib/app-context';
 import { fmtNum, formatMedicineName } from '@/lib/patient-format';
 import { smartFilterAndRank } from '@/lib/smart-search';
 import { t, type Lang } from '@/i18n';
-import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -161,12 +160,11 @@ function MedicinesExplorerInner() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const userId = user?.id ?? null;
   const userMustChangePw = Boolean(user?.mustChangePassword);
 
   const loadMedicines = useCallback(
     async (searchText: string, activeCategory = '') => {
-      if (!userId || userMustChangePw) {
+      if (userMustChangePw) {
         setLoading(false);
         return;
       }
@@ -217,7 +215,7 @@ function MedicinesExplorerInner() {
         setLoading(false);
       }
     },
-    [userId, userMustChangePw],
+    [userMustChangePw],
   );
 
   useEffect(() => {
@@ -227,7 +225,7 @@ function MedicinesExplorerInner() {
   // Debounced live typo-tolerant suggestions from first character (English or Bangla)
   useEffect(() => {
     const trimmed = query.trim();
-    if (!userId || userMustChangePw || trimmed.length < 1) {
+    if (userMustChangePw || trimmed.length < 1) {
       setSuggestions([]);
       return;
     }
@@ -259,7 +257,7 @@ function MedicinesExplorerInner() {
       }
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [query, category, userId, userMustChangePw]);
+  }, [query, category, userMustChangePw]);
 
   const loadAlternatives = useCallback(
     async (brandId: string, unitsRaw: string, showToast = false) => {
@@ -714,10 +712,5 @@ function MedicinesExplorerInner() {
 }
 
 export function MedicinesExplorer() {
-  const { lang } = useApp();
-  return (
-    <AuthGate title={t(lang, 'loginRequiredTitle')} description={t(lang, 'loginRequiredDesc')}>
-      <MedicinesExplorerInner />
-    </AuthGate>
-  );
+  return <MedicinesExplorerInner />;
 }
