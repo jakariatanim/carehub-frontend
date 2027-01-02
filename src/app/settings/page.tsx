@@ -350,9 +350,10 @@ function SettingsInner() {
 
   async function handleSaveSettings(e: FormEvent) {
     e.preventDefault();
+    const isAdmin = settings?.role === 'ADMIN';
     const yr = Number(birthYear.trim());
     const currentYear = new Date().getFullYear();
-    if (!birthYear.trim() || !Number.isInteger(yr) || yr < 1900 || yr > currentYear) {
+    if (!isAdmin && (!birthYear.trim() || !Number.isInteger(yr) || yr < 1900 || yr > currentYear)) {
       setToast({
         tone: 'danger',
         message: bn
@@ -368,11 +369,13 @@ function SettingsInner() {
         .split(',')
         .map((x) => x.trim())
         .filter(Boolean);
-      const res = await apiFetch<{ success: true; data: { settings: SettingsData } }>(
-        '/api/v1/settings',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
+      const payload = isAdmin
+        ? {
+            name: name.trim(),
+            timezone,
+            language: lang,
+          }
+        : {
             name: name.trim(),
             timezone,
             language: lang,
@@ -384,7 +387,12 @@ function SettingsInner() {
             birthYear: yr,
             chronicConditions: chronicList,
             defaultMealTimes: mealTimes,
-          }),
+          };
+      const res = await apiFetch<{ success: true; data: { settings: SettingsData } }>(
+        '/api/v1/settings',
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
         },
       );
       setSettings(res.data.settings);
@@ -1015,7 +1023,13 @@ function SettingsInner() {
         <>
           <Card className="space-y-4">
             <h2 className="text-lg font-bold text-[var(--ink)]">
-              {bn ? 'প্রোফাইল ও অ্যালার্ম সেটিংস' : 'Profile & Alarm Settings'}
+              {settings?.role === 'ADMIN'
+                ? bn
+                  ? 'অ্যাডমিন প্রোফাইল সেটিংস'
+                  : 'Admin Profile Settings'
+                : bn
+                  ? 'প্রোফাইল ও অ্যালার্ম সেটিংস'
+                  : 'Profile & Alarm Settings'}
             </h2>
             <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Input
@@ -1037,204 +1051,208 @@ function SettingsInner() {
                   options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
                 />
               </div>
-              <Input
-                id="emergencyPhone"
-                label={bn ? 'জরুরি ফোন নম্বর (E.164 বা বাংলাদেশ)' : 'Emergency Phone (E.164 or BD)'}
-                placeholder="017XXXXXXXX"
-                value={emergencyPhone}
-                onChange={(e) => setEmergencyPhone(e.target.value)}
-              />
-              <Input
-                id="bloodGroup"
-                label={bn ? 'রক্তের গ্রুপ' : 'Blood Group'}
-                placeholder="B+"
-                value={bloodGroup}
-                onChange={(e) => setBloodGroup(e.target.value)}
-              />
-              <Input
-                id="birthYear"
-                type="number"
-                min={1900}
-                max={new Date().getFullYear()}
-                label={bn ? 'জন্ম সাল *' : 'Birth Year *'}
-                placeholder="1965"
-                value={birthYear}
-                onChange={(e) => setBirthYear(e.target.value)}
-                required
-              />
-              <Input
-                id="chronicConditions"
-                label={bn ? 'দীর্ঘমেয়াদী রোগ (কমা দিয়ে)' : 'Chronic Conditions (comma-separated)'}
-                placeholder={bn ? 'যেমন: ডায়াবেটিস, উচ্চ রক্তচাপ' : 'e.g. Diabetes, Hypertension'}
-                value={chronicText}
-                onChange={(e) => setChronicText(e.target.value)}
-              />
-              <Input
-                id="missedMinutes"
-                type="number"
-                min={1}
-                max={120}
-                label={bn ? 'মিসড অ্যালার্ট সময় (মিনিট)' : 'Missed Alert After (minutes)'}
-                value={missedMinutes}
-                onChange={(e) => setMissedMinutes(e.target.value)}
-              />
-              <Input
-                id="refillDays"
-                type="number"
-                min={1}
-                max={30}
-                label={bn ? 'রিফিল সতর্কতা (দিন আগে)' : 'Default Refill Alert (days)'}
-                value={refillDays}
-                onChange={(e) => setRefillDays(e.target.value)}
-              />
-              {/* Separate Alarm Sound (Loud, Mobile-style long ring) & Notification Sound (Gentle short chime) */}
-              <div className="flex flex-col gap-1.5 md:col-span-2">
-                <span className="text-sm font-semibold text-[var(--ink)]">
-                  {bn
-                    ? 'অ্যালার্ম সাউন্ড (মোবাইলের মতো জোরালো ও লম্বা রিং)'
-                    : 'Alarm Sound (Loud, Long Ring)'}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <div className="min-w-[220px] flex-1">
-                    <CustomSelect
-                      fullWidth
-                      ariaLabel={bn ? 'অ্যালার্ম সাউন্ড' : 'Alarm Sound'}
-                      value={alarmSound}
-                      onChange={setAlarmSound}
-                      options={ALARM_SOUND_OPTIONS.map((o) => ({
-                        value: o.value,
-                        label: bn ? o.labelBn : o.labelEn,
-                      }))}
-                    />
+              {settings?.role !== 'ADMIN' && (
+                <>
+                  <Input
+                    id="emergencyPhone"
+                    label={bn ? 'জরুরি ফোন নম্বর (E.164 বা বাংলাদেশ)' : 'Emergency Phone (E.164 or BD)'}
+                    placeholder="017XXXXXXXX"
+                    value={emergencyPhone}
+                    onChange={(e) => setEmergencyPhone(e.target.value)}
+                  />
+                  <Input
+                    id="bloodGroup"
+                    label={bn ? 'রক্তের গ্রুপ' : 'Blood Group'}
+                    placeholder="B+"
+                    value={bloodGroup}
+                    onChange={(e) => setBloodGroup(e.target.value)}
+                  />
+                  <Input
+                    id="birthYear"
+                    type="number"
+                    min={1900}
+                    max={new Date().getFullYear()}
+                    label={bn ? 'জন্ম সাল *' : 'Birth Year *'}
+                    placeholder="1965"
+                    value={birthYear}
+                    onChange={(e) => setBirthYear(e.target.value)}
+                    required
+                  />
+                  <Input
+                    id="chronicConditions"
+                    label={bn ? 'দীর্ঘমেয়াদী রোগ (কমা দিয়ে)' : 'Chronic Conditions (comma-separated)'}
+                    placeholder={bn ? 'যেমন: ডায়াবেটিস, উচ্চ রক্তচাপ' : 'e.g. Diabetes, Hypertension'}
+                    value={chronicText}
+                    onChange={(e) => setChronicText(e.target.value)}
+                  />
+                  <Input
+                    id="missedMinutes"
+                    type="number"
+                    min={1}
+                    max={120}
+                    label={bn ? 'মিসড অ্যালার্ট সময় (মিনিট)' : 'Missed Alert After (minutes)'}
+                    value={missedMinutes}
+                    onChange={(e) => setMissedMinutes(e.target.value)}
+                  />
+                  <Input
+                    id="refillDays"
+                    type="number"
+                    min={1}
+                    max={30}
+                    label={bn ? 'রিফিল সতর্কতা (দিন আগে)' : 'Default Refill Alert (days)'}
+                    value={refillDays}
+                    onChange={(e) => setRefillDays(e.target.value)}
+                  />
+                  {/* Separate Alarm Sound (Loud, Mobile-style long ring) & Notification Sound (Gentle short chime) */}
+                  <div className="flex flex-col gap-1.5 md:col-span-2">
+                    <span className="text-sm font-semibold text-[var(--ink)]">
+                      {bn
+                        ? 'অ্যালার্ম সাউন্ড (মোবাইলের মতো জোরালো ও লম্বা রিং)'
+                        : 'Alarm Sound (Loud, Long Ring)'}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <div className="min-w-[220px] flex-1">
+                        <CustomSelect
+                          fullWidth
+                          ariaLabel={bn ? 'অ্যালার্ম সাউন্ড' : 'Alarm Sound'}
+                          value={alarmSound}
+                          onChange={setAlarmSound}
+                          options={ALARM_SOUND_OPTIONS.map((o) => ({
+                            value: o.value,
+                            label: bn ? o.labelBn : o.labelEn,
+                          }))}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant={alarmPlaying ? 'danger' : 'accent'}
+                        className="rounded-full px-5"
+                        onClick={() => {
+                          if (alarmPlaying) {
+                            stopAlarmSound();
+                            setAlarmPlaying(false);
+                          } else {
+                            setAlarmPlaying(true);
+                            playOfflineAlarmSound(alarmSound, 10, () => setAlarmPlaying(false));
+                          }
+                        }}
+                      >
+                        {alarmPlaying ? (
+                          <>
+                            <VolumeX className="h-4 w-4" />
+                            <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-4 w-4" />
+                            <span>{bn ? 'অ্যালার্ম টেস্ট' : 'Test Alarm'}</span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    <p className="text-sm text-[var(--muted)]">
+                      {bn
+                        ? 'ব্রাউজার ট্যাব খোলা থাকলে ১০ সেকেন্ড ধরে জোরালো অ্যালার্ম বাজবে (ট্যাব পুরো বন্ধ থাকলে ওয়েবসাইটে ব্যাকগ্রাউন্ড অ্যালার্ম বাজে না)।'
+                        : 'Rings loudly for 10 seconds while the browser tab is open (closed tabs require a native mobile app for OS alarms).'}
+                    </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant={alarmPlaying ? 'danger' : 'accent'}
-                    className="rounded-full px-5"
-                    onClick={() => {
-                      if (alarmPlaying) {
-                        stopAlarmSound();
-                        setAlarmPlaying(false);
-                      } else {
-                        setAlarmPlaying(true);
-                        playOfflineAlarmSound(alarmSound, 10, () => setAlarmPlaying(false));
-                      }
-                    }}
-                  >
-                    {alarmPlaying ? (
-                      <>
-                        <VolumeX className="h-4 w-4" />
-                        <span>{bn ? 'বন্ধ করুন' : 'Stop'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="h-4 w-4" />
-                        <span>{bn ? 'অ্যালার্ম টেস্ট' : 'Test Alarm'}</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-                <p className="text-sm text-[var(--muted)]">
-                  {bn
-                    ? 'ব্রাউজার ট্যাব খোলা থাকলে ১০ সেকেন্ড ধরে জোরালো অ্যালার্ম বাজবে (ট্যাব পুরো বন্ধ থাকলে ওয়েবসাইটে ব্যাকগ্রাউন্ড অ্যালার্ম বাজে না)।'
-                    : 'Rings loudly for 10 seconds while the browser tab is open (closed tabs require a native mobile app for OS alarms).'}
-                </p>
-              </div>
 
-              <div className="flex flex-col gap-1.5 md:col-span-2">
-                <span className="text-sm font-semibold text-[var(--ink)]">
-                  {bn
-                    ? 'নোটিফিকেশন সাউন্ড (সাধারণ মৃদু টোন)'
-                    : 'Notification Sound (Gentle Short Chime)'}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <div className="min-w-[220px] flex-1">
-                    <CustomSelect
-                      fullWidth
-                      ariaLabel={bn ? 'নোটিফিকেশন সাউন্ড' : 'Notification Sound'}
-                      value={notificationSound}
-                      onChange={(val) => {
-                        setNotificationSound(val);
-                        try {
-                          window.localStorage.setItem('carehub_notification_sound', val);
-                        } catch {
-                          // ignore storage errors
-                        }
-                      }}
-                      options={NOTIFICATION_SOUND_OPTIONS.map((o) => ({
-                        value: o.value,
-                        label: bn ? o.labelBn : o.labelEn,
-                      }))}
-                    />
+                  <div className="flex flex-col gap-1.5 md:col-span-2">
+                    <span className="text-sm font-semibold text-[var(--ink)]">
+                      {bn
+                        ? 'নোটিফিকেশন সাউন্ড (সাধারণ মৃদু টোন)'
+                        : 'Notification Sound (Gentle Short Chime)'}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <div className="min-w-[220px] flex-1">
+                        <CustomSelect
+                          fullWidth
+                          ariaLabel={bn ? 'নোটিফিকেশন সাউন্ড' : 'Notification Sound'}
+                          value={notificationSound}
+                          onChange={(val) => {
+                            setNotificationSound(val);
+                            try {
+                              window.localStorage.setItem('carehub_notification_sound', val);
+                            } catch {
+                              // ignore storage errors
+                            }
+                          }}
+                          options={NOTIFICATION_SOUND_OPTIONS.map((o) => ({
+                            value: o.value,
+                            label: bn ? o.labelBn : o.labelEn,
+                          }))}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="rounded-full px-5"
+                        onClick={() => playNotificationSound(notificationSound)}
+                      >
+                        <Bell className="h-4 w-4" />
+                        <span>{bn ? 'নোটিফিকেশন টেস্ট' : 'Test Tone'}</span>
+                      </Button>
+                    </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="rounded-full px-5"
-                    onClick={() => playNotificationSound(notificationSound)}
-                  >
-                    <Bell className="h-4 w-4" />
-                    <span>{bn ? 'নোটিফিকেশন টেস্ট' : 'Test Tone'}</span>
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <p className="text-sm font-semibold text-[var(--ink)]">
-                  {bn ? 'খাবারের স্বাভাবিক সময় (ঐচ্ছিক)' : 'Default Meal Times (optional)'}
-                </p>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                  <Input
-                    id="mt-mb"
-                    type="time"
-                    label={bn ? 'সকাল (আগে)' : 'Morning (before)'}
-                    value={mealTimes.morning_before}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, morning_before: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-ma"
-                    type="time"
-                    label={bn ? 'সকাল (পরে)' : 'Morning (after)'}
-                    value={mealTimes.morning_after}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, morning_after: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-nb"
-                    type="time"
-                    label={bn ? 'দুপুর (আগে)' : 'Noon (before)'}
-                    value={mealTimes.noon_before}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, noon_before: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-na"
-                    type="time"
-                    label={bn ? 'দুপুর (পরে)' : 'Noon (after)'}
-                    value={mealTimes.noon_after}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, noon_after: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-eb"
-                    type="time"
-                    label={bn ? 'রাত (আগে)' : 'Night (before)'}
-                    value={mealTimes.night_before}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, night_before: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-ea"
-                    type="time"
-                    label={bn ? 'রাত (পরে)' : 'Night (after)'}
-                    value={mealTimes.night_after}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, night_after: e.target.value }))}
-                  />
-                  <Input
-                    id="mt-bt"
-                    type="time"
-                    label={bn ? 'ঘুমানোর আগে' : 'Bedtime'}
-                    value={mealTimes.bedtime}
-                    onChange={(e) => setMealTimes((m) => ({ ...m, bedtime: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="md:col-span-2">
+                  <div className="space-y-2 md:col-span-2">
+                    <p className="text-sm font-semibold text-[var(--ink)]">
+                      {bn ? 'খাবারের স্বাভাবিক সময় (ঐচ্ছিক)' : 'Default Meal Times (optional)'}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                      <Input
+                        id="mt-mb"
+                        type="time"
+                        label={bn ? 'সকাল (আগে)' : 'Morning (before)'}
+                        value={mealTimes.morning_before}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, morning_before: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-ma"
+                        type="time"
+                        label={bn ? 'সকাল (পরে)' : 'Morning (after)'}
+                        value={mealTimes.morning_after}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, morning_after: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-nb"
+                        type="time"
+                        label={bn ? 'দুপুর (আগে)' : 'Noon (before)'}
+                        value={mealTimes.noon_before}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, noon_before: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-na"
+                        type="time"
+                        label={bn ? 'দুপুর (পরে)' : 'Noon (after)'}
+                        value={mealTimes.noon_after}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, noon_after: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-eb"
+                        type="time"
+                        label={bn ? 'রাত (আগে)' : 'Night (before)'}
+                        value={mealTimes.night_before}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, night_before: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-ea"
+                        type="time"
+                        label={bn ? 'রাত (পরে)' : 'Night (after)'}
+                        value={mealTimes.night_after}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, night_after: e.target.value }))}
+                      />
+                      <Input
+                        id="mt-bt"
+                        type="time"
+                        label={bn ? 'ঘুমানোর আগে' : 'Bedtime'}
+                        value={mealTimes.bedtime}
+                        onChange={(e) => setMealTimes((m) => ({ ...m, bedtime: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
                 <Button type="submit" variant="accent" className="rounded-full px-6" disabled={saving}>
                   {saving
                     ? bn
@@ -1244,11 +1262,27 @@ function SettingsInner() {
                       ? 'সেটিংস সেভ করুন'
                       : 'Save Settings'}
                 </Button>
+                {settings?.role === 'ADMIN' && (
+                  <>
+                    <Link
+                      href="/admin"
+                      className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)]"
+                    >
+                      {bn ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}
+                    </Link>
+                    <Link
+                      href="/admin/catalog"
+                      className="inline-flex min-h-[48px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)]"
+                    >
+                      {bn ? 'ক্যাটালগ ও ইউজার' : 'Catalog & Users'}
+                    </Link>
+                  </>
+                )}
               </div>
             </form>
           </Card>
 
-          <PushNotificationCard />
+          {settings?.role !== 'ADMIN' && <PushNotificationCard />}
 
           {/* Allergies Manager (PATIENT) */}
           {settings?.role === 'PATIENT' && (

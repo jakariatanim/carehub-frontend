@@ -102,7 +102,7 @@ export function SmartSearchInput({
 
   return (
     <div className={`relative min-w-0 ${className}`}>
-      <div className="relative flex min-h-[48px] w-full items-center rounded-full border border-[var(--input-border)] bg-[var(--card)] transition-colors duration-150 focus-within:border-2 focus-within:border-[var(--primary)]">
+      <div className="relative flex min-h-[48px] w-full items-center rounded-full border border-[var(--input-border)] bg-[var(--card)]">
         <Search
           className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-[var(--muted)]"
           strokeWidth={1.85}
@@ -126,7 +126,7 @@ export function SmartSearchInput({
             setActiveIdx(-1);
           }}
           placeholder={placeholder}
-          className={`min-h-[46px] min-w-0 flex-1 bg-transparent px-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus-visible:outline-none ${inputClassName}`}
+          className={`ch-no-outline min-h-[46px] min-w-0 flex-1 bg-transparent px-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus-visible:outline-none ${inputClassName}`}
         />
         {value && (
           <button
