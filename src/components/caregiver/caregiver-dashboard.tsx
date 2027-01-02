@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { fmtNum, fmtUnit, friendlyZone } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatMedicineName, friendlyZone } from '@/lib/patient-format';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
@@ -253,8 +253,8 @@ function doseStatusLabel(status: DoseItem['status'], bn: boolean): string {
   }
 }
 
-function brandLabel(nameBn: string | null | undefined, nameEn: string, bn: boolean): string {
-  return bn ? nameBn || nameEn : nameEn;
+function brandLabel(nameBn: string | null | undefined, nameEn: string, _bn: boolean): string {
+  return formatMedicineName(nameEn, nameBn);
 }
 
 function CaregiverDashboardInner() {

@@ -20,7 +20,7 @@ import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VitalsPanel } from '@/components/vitals';
-import { fmtNum, fmtUnit } from '@/lib/patient-format';
+import { fmtNum, fmtUnit, formatMedicineName } from '@/lib/patient-format';
 
 interface HistoryDose {
   id: string;
@@ -324,7 +324,7 @@ function PatientHistoryInner() {
                       >
                         <div className="min-w-0">
                           <p className="break-words text-base font-bold text-[var(--ink)]">
-                            {bn ? d.schedule.nameBn || d.schedule.nameEn : d.schedule.nameEn}
+                            {formatMedicineName(d.schedule.nameEn, d.schedule.nameBn)}
                           </p>
                           <p className="text-sm font-medium text-[var(--muted)] tabular-nums">
                             {d.localScheduledDate} · {fmtNum(d.schedule.dosageQty, bn)}{' '}
