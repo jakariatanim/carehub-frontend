@@ -22,16 +22,17 @@ import {
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { fmtNum } from '@/lib/patient-format';
+import { smartFilterAndRank } from '@/lib/smart-search';
 import { t } from '@/i18n';
 import { AuthGate } from '@/components/ui/auth-gate';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SmartSearchInput } from '@/components/ui/smart-search-input';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Modal } from '@/components/ui/modal';
 import { Toast } from '@/components/ui/toast';
-import { Disclaimer } from '@/components/ui/disclaimer';
 
 type TabKey = 'generics' | 'brands' | 'interactions' | 'users';
 type GenericFilter = 'all' | 'nti' | 'empty';
@@ -121,7 +122,7 @@ const selectCls =
   'min-h-[48px] w-full rounded-xl border border-[var(--input-border)] bg-[var(--card)] px-3 text-sm font-medium text-[var(--ink)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--tint-indigo)]';
 
 const softCard =
-  'overflow-hidden rounded-3xl bg-[var(--card)] shadow-[0_8px_28px_rgba(15,23,42,0.05)]';
+  'overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]';
 
 function CatalogManagerInner() {
   const { user, lang } = useApp();
@@ -809,62 +810,57 @@ function CatalogManagerInner() {
   };
 
   // ---------------- Filters & smooth paging ----------------
-  const q = searchQuery.trim().toLowerCase();
-  const filteredGenerics = generics.filter((g) => {
-    if (genericFilter === 'nti' && !g.is_nti) return false;
-    if (genericFilter === 'empty' && g.brand_ingredient_count > 0) return false;
-    if (!q) return true;
-    return (
-      g.name_en.toLowerCase().includes(q) ||
-      g.name_bn.toLowerCase().includes(q) ||
-      g.category.toLowerCase().includes(q)
-    );
-  });
-  const filteredBrands = brands.filter((b) => {
-    if (brandFilter === 'verified' && !b.last_verified_at) return false;
-    if (brandFilter === 'draft' && (b.last_verified_at || !b.is_active)) return false;
-    if (brandFilter === 'missing-pill' && (!b.is_active || (b.pill_color && b.pill_shape))) {
-      return false;
-    }
-    if (!q) return true;
-    const genericHit = (b.ingredients ?? []).some(
-      (ing) => ing.name_en.toLowerCase().includes(q) || ing.name_bn.toLowerCase().includes(q),
-    );
-    return (
-      b.name_en.toLowerCase().includes(q) ||
-      b.name_bn.toLowerCase().includes(q) ||
-      b.company.toLowerCase().includes(q) ||
-      b.medicine_code.toLowerCase().includes(q) ||
-      genericHit
-    );
-  });
-  const filteredInteractions = interactions.filter((r) => {
-    if (ruleFilter === 'draft' && (r.review_status !== 'draft' || !r.is_active)) return false;
-    if (ruleFilter === 'verified' && r.review_status !== 'verified') return false;
-    if (ruleFilter === 'RED' && r.severity !== 'RED') return false;
-    if (ruleFilter === 'YELLOW' && r.severity !== 'YELLOW') return false;
-    if (!q) return true;
-    return (
-      r.generic_a.name_en.toLowerCase().includes(q) ||
-      r.generic_b.name_en.toLowerCase().includes(q) ||
-      r.warning_bn.toLowerCase().includes(q) ||
-      (r.warning_en ?? '').toLowerCase().includes(q)
-    );
-  });
-  const filteredUsers = users.filter((u) => {
-    const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
-    if (hideDemoUsers && u.is_test_data) return false;
-    if (roleFilter !== 'all' && u.role !== roleFilter) return false;
-    if (userFilter === 'active' && !u.is_active) return false;
-    if (userFilter === 'inactive' && u.is_active) return false;
-    if (userFilter === 'locked' && !isLocked) return false;
-    if (!q) return true;
-    return (
-      u.name.toLowerCase().includes(q) ||
-      u.phone.toLowerCase().includes(q) ||
-      roleLabel(u.role).toLowerCase().includes(q)
-    );
-  });
+  const filteredGenerics = smartFilterAndRank(
+    generics.filter((g) => {
+      if (genericFilter === 'nti' && !g.is_nti) return false;
+      if (genericFilter === 'empty' && g.brand_ingredient_count > 0) return false;
+      return true;
+    }),
+    searchQuery,
+    (g) => [g.name_en, g.name_bn, g.category],
+  );
+  const filteredBrands = smartFilterAndRank(
+    brands.filter((b) => {
+      if (brandFilter === 'verified' && !b.last_verified_at) return false;
+      if (brandFilter === 'draft' && (b.last_verified_at || !b.is_active)) return false;
+      if (brandFilter === 'missing-pill' && (!b.is_active || (b.pill_color && b.pill_shape))) {
+        return false;
+      }
+      return true;
+    }),
+    searchQuery,
+    (b) => [
+      b.name_en,
+      b.name_bn,
+      b.company,
+      b.medicine_code,
+      ...(b.ingredients ?? []).flatMap((ing) => [ing.name_en, ing.name_bn]),
+    ],
+  );
+  const filteredInteractions = smartFilterAndRank(
+    interactions.filter((r) => {
+      if (ruleFilter === 'draft' && (r.review_status !== 'draft' || !r.is_active)) return false;
+      if (ruleFilter === 'verified' && r.review_status !== 'verified') return false;
+      if (ruleFilter === 'RED' && r.severity !== 'RED') return false;
+      if (ruleFilter === 'YELLOW' && r.severity !== 'YELLOW') return false;
+      return true;
+    }),
+    searchQuery,
+    (r) => [r.generic_a.name_en, r.generic_b.name_en, r.warning_bn, r.warning_en],
+  );
+  const filteredUsers = smartFilterAndRank(
+    users.filter((u) => {
+      const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
+      if (hideDemoUsers && u.is_test_data) return false;
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (userFilter === 'active' && !u.is_active) return false;
+      if (userFilter === 'inactive' && u.is_active) return false;
+      if (userFilter === 'locked' && !isLocked) return false;
+      return true;
+    }),
+    searchQuery,
+    (u) => [u.name, u.phone, roleLabel(u.role)],
+  );
 
   const visibleGenerics = filteredGenerics.slice(0, visibleLimit);
   const visibleBrands = filteredBrands.slice(0, visibleLimit);
@@ -1093,23 +1089,24 @@ function CatalogManagerInner() {
 
           <section className={softCard}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setVisibleLimit(PAGE_STEP);
-                  }}
-                  placeholder={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
-                  aria-label={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
-                  className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
-                />
-              </div>
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
+                  setVisibleLimit(PAGE_STEP);
+                }}
+                suggestions={generics.map((g) => ({
+                  id: g.id,
+                  label: bn ? `${g.name_bn} (${g.name_en})` : g.name_en,
+                  sublabel: g.category,
+                  value: g.name_en,
+                  searchFields: [g.name_bn, g.category],
+                }))}
+                placeholder={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
+                ariaLabel={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
+                bn={bn}
+                className="min-w-[200px] flex-1"
+              />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'nti', 'empty'] as const).map((f) => (
                   <button
@@ -1440,25 +1437,31 @@ function CatalogManagerInner() {
 
           <section className={softCard}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setVisibleLimit(PAGE_STEP);
-                  }}
-                  placeholder={
-                    bn ? 'ব্র্যান্ড, জেনেরিক বা কোম্পানি খুঁজুন' : 'Search brand, generic, or company'
-                  }
-                  aria-label={bn ? 'ব্র্যান্ড খুঁজুন' : 'Search brands'}
-                  className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
-                />
-              </div>
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
+                  setVisibleLimit(PAGE_STEP);
+                }}
+                suggestions={brands.map((b) => ({
+                  id: b.id,
+                  label: bn ? `${b.name_bn} (${b.name_en})` : b.name_en,
+                  sublabel: b.company,
+                  value: b.name_en,
+                  searchFields: [
+                    b.name_bn,
+                    b.company,
+                    b.medicine_code,
+                    ...(b.ingredients ?? []).flatMap((ing) => [ing.name_en, ing.name_bn]),
+                  ],
+                }))}
+                placeholder={
+                  bn ? 'ব্র্যান্ড, জেনেরিক বা কোম্পানি খুঁজুন' : 'Search brand, generic, or company'
+                }
+                ariaLabel={bn ? 'ব্র্যান্ড খুঁজুন' : 'Search brands'}
+                bn={bn}
+                className="min-w-[200px] flex-1"
+              />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'verified', 'draft', 'missing-pill'] as const).map((f) => (
                   <button
@@ -1672,8 +1675,6 @@ function CatalogManagerInner() {
               </>
             )}
           </section>
-
-          <Disclaimer variant="price" />
         </div>
       ) : tab === 'interactions' ? (
         <div className="space-y-4">
@@ -1772,8 +1773,7 @@ function CatalogManagerInner() {
                   required
                   minLength={5}
                 />
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 md:col-span-3">
-                  <Disclaimer variant="card" />
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-1 md:col-span-3">
                   <Button
                     type="submit"
                     variant="accent"
@@ -1790,23 +1790,24 @@ function CatalogManagerInner() {
 
           <section className={softCard}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setVisibleLimit(PAGE_STEP);
-                  }}
-                  placeholder={bn ? 'জেনেরিক বা সতর্কবার্তা খুঁজুন' : 'Search interactions'}
-                  aria-label={bn ? 'ইন্টারঅ্যাকশন খুঁজুন' : 'Search interactions'}
-                  className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
-                />
-              </div>
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
+                  setVisibleLimit(PAGE_STEP);
+                }}
+                suggestions={interactions.map((r) => ({
+                  id: r.id,
+                  label: `${r.generic_a.name_en} + ${r.generic_b.name_en}`,
+                  sublabel: bn ? r.warning_bn : r.warning_en ?? undefined,
+                  value: r.generic_a.name_en,
+                  searchFields: [r.generic_b.name_en, r.warning_bn, r.warning_en],
+                }))}
+                placeholder={bn ? 'জেনেরিক বা সতর্কবার্তা খুঁজুন' : 'Search interactions'}
+                ariaLabel={bn ? 'ইন্টারঅ্যাকশন খুঁজুন' : 'Search interactions'}
+                bn={bn}
+                className="min-w-[200px] flex-1"
+              />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'draft', 'verified', 'RED', 'YELLOW'] as const).map((f) => (
                   <button
@@ -2002,23 +2003,24 @@ function CatalogManagerInner() {
         <section className={softCard}>
           <div className="space-y-3 border-b border-[var(--border)] px-6 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="relative min-w-[200px] flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setVisibleLimit(PAGE_STEP);
-                  }}
-                  placeholder={bn ? 'নাম বা ফোন নম্বর খুঁজুন' : 'Search users'}
-                  aria-label={bn ? 'ব্যবহারকারী খুঁজুন' : 'Search users'}
-                  className="min-h-[48px] w-full rounded-full border border-[var(--input-border)] bg-[var(--canvas)] py-2 pr-4 pl-10 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--primary)]"
-                />
-              </div>
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={(val) => {
+                  setSearchQuery(val);
+                  setVisibleLimit(PAGE_STEP);
+                }}
+                suggestions={users.map((u) => ({
+                  id: u.id,
+                  label: u.name,
+                  sublabel: u.phone,
+                  value: u.name,
+                  searchFields: [u.phone, roleLabel(u.role)],
+                }))}
+                placeholder={bn ? 'নাম বা ফোন নম্বর খুঁজুন' : 'Search users'}
+                ariaLabel={bn ? 'ব্যবহারকারী খুঁজুন' : 'Search users'}
+                bn={bn}
+                className="min-w-[200px] flex-1"
+              />
               <div className="flex flex-wrap gap-2">
                 {(['all', 'active', 'inactive', 'locked'] as const).map((f) => (
                   <button

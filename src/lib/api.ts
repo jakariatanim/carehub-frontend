@@ -63,12 +63,15 @@ export async function apiFetch<T>(
     const code = err?.code || 'REQUEST_FAILED';
 
     // Notify app shell once when a stored session token is revoked/expired
+    // (Never log out when the user mistypes their current password on change-password)
     if (
       res.status === 401 &&
       token &&
       typeof window !== 'undefined' &&
+      code !== 'WRONG_CURRENT_PASSWORD' &&
       !path.startsWith('/api/v1/auth/login') &&
-      !path.startsWith('/api/v1/auth/register')
+      !path.startsWith('/api/v1/auth/register') &&
+      !path.startsWith('/api/v1/auth/change-password')
     ) {
       window.dispatchEvent(new CustomEvent(AUTH_INVALID_EVENT, { detail: { code } }));
     }
