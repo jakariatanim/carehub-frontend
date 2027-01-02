@@ -18,8 +18,6 @@ import {
   Pill,
   RefreshCw,
   Repeat2,
-  Settings,
-  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -628,7 +626,6 @@ function CaregiverDashboardInner() {
   const totalTaken = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.taken, 0);
   const totalMissed = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.missed, 0);
   const totalPending = Object.values(todayByPatient).reduce((acc, s) => acc + s.summary.pending, 0);
-  const totalRefillsAll = Object.values(refillsByPatient).reduce((acc, arr) => acc + arr.length, 0);
   const activeRefills = selectedPatientId ? refillsByPatient[selectedPatientId] ?? [] : [];
   const hasRedAlert = allAlerts.some((a) => a.severity === 'RED');
 
@@ -1345,7 +1342,6 @@ function CaregiverDashboardInner() {
                   const isSelected = link.patient.id === selectedPatientId;
                   const isFailed = failedPatientIds.includes(link.patient.id);
                   const snap = todayByPatient[link.patient.id];
-                  const refillCount = refillsByPatient[link.patient.id]?.length ?? 0;
                   const total = snap?.summary.total ?? 0;
                   const taken = snap?.summary.taken ?? 0;
                   const missed = snap?.summary.missed ?? 0;

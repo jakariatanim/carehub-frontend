@@ -110,12 +110,6 @@ function scheduleTypeLabel(type: string, bn: boolean): string {
   return bn ? 'নির্দিষ্ট সময়' : 'Fixed time';
 }
 
-function permissionLabel(permission: LinkItem['permission'], bn: boolean): string {
-  if (permission === 'PRIMARY') return bn ? 'প্রধান' : 'Primary';
-  if (permission === 'ATTENDANT') return bn ? 'সহযোগী' : 'Attendant';
-  return bn ? 'দর্শক' : 'Viewer';
-}
-
 function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
   const { user, lang, refreshUnreadCount } = useApp();
   const bn = lang === 'bn';
