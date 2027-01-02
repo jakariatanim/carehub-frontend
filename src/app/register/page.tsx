@@ -264,11 +264,11 @@ function RegisterFormContent() {
                 </button>
               </form>
 
-              <p className="border-t border-[var(--border)] pt-4 text-center text-sm text-[var(--muted)] sm:text-base">
+              <p className="border-t border-[var(--border)] pt-2 text-center text-sm text-[var(--muted)] sm:text-base">
                 {bn ? 'আগেই অ্যাকাউন্ট আছে?' : 'Already have an account?'}{' '}
                 <Link
                   href="/login"
-                  className="font-bold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
+                  className="inline-flex min-h-[48px] items-center px-1 font-bold text-[var(--primary)] underline underline-offset-4 transition-colors hover:text-[var(--accent)]"
                 >
                   {bn ? 'লগইন করুন' : 'Login'}
                 </Link>

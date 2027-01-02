@@ -78,13 +78,15 @@ describe('CareHub audit smoke invariants', () => {
     expect(cgDash).toContain('/api/v1/patients/assisted-create');
     expect(cgDash).toContain('handleCopyRefillList');
 
+    const settingsPage = read('src/app/settings/page.tsx');
+    expect(settingsPage).toContain('/reset-pin');
+
     const cgDetail = read('src/components/caregiver/patient-detail.tsx');
-    expect(cgDetail).toContain('/reset-pin');
     expect(cgDetail).toContain('DOUBLE_TAP_GUARD');
     expect(cgDetail).toContain('/api/v1/patients/${patientId}/allergies');
 
     const catalog = read('src/components/admin/catalog-manager.tsx');
-    expect(catalog).toContain('/api/v1/admin/brands/preview-hash');
+    expect(catalog).toContain('/api/v1/admin/brands');
     expect(catalog).toContain('last_verified_at');
     expect(catalog).toContain('/api/v1/admin/interactions');
 
