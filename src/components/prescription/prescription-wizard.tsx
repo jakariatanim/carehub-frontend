@@ -642,7 +642,7 @@ export function PrescriptionWizard({
                         type="button"
                         onClick={() => removeTimeSlot(slot)}
                         aria-label={`${slot} remove`}
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--danger)] transition-colors hover:bg-[var(--tint-rose)] active:opacity-80"
+                        className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-[var(--danger)] transition-colors hover:bg-[var(--tint-rose)] active:opacity-80"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
