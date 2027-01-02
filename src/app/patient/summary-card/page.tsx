@@ -682,10 +682,15 @@ function PatientSummaryCardInner() {
           </div>
 
           {/* Branded CareHub Print Footer */}
-          <footer className="print-exact print-avoid-break flex items-center justify-center border-t-2 border-[var(--accent)] bg-[var(--navbar)] px-6 py-3.5 text-center text-sm text-[var(--muted)] sm:px-8 print:px-6 print:py-2.5">
-            <span className="font-bold text-[var(--primary)]">
+          <footer className="print-exact print-avoid-break space-y-1 border-t-2 border-[var(--accent)] bg-[var(--navbar)] px-6 py-3.5 text-center text-sm text-[var(--muted)] sm:px-8 print:px-6 print:py-2.5">
+            <p className="font-bold text-[var(--primary)]">
               CareHub · {bn ? 'পরিবারের ওষুধ ও স্বাস্থ্য যত্ন' : 'Family Medicine & Health Care'}
-            </span>
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--muted)]">
+              {bn
+                ? 'চিকিৎসা সতর্কবার্তা: এটি চিকিৎসকের বিকল্প নয়। চিকিৎসকের পরামর্শ ছাড়া কোনো ওষুধ পরিবর্তন বা বন্ধ করবেন না।'
+                : 'Medical disclaimer: Not a substitute for a doctor. Never change or stop any medicine without consulting a doctor.'}
+            </p>
           </footer>
         </article>
       ) : null}
