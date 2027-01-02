@@ -123,27 +123,27 @@ function RegisterFormContent() {
                     type="button"
                     onClick={() => setRole('PATIENT')}
                     aria-pressed={isPatient}
-                    className={`inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm font-bold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] sm:text-base ${
+                    className={`inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 text-sm leading-snug font-bold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] sm:gap-2 sm:px-3 sm:text-base ${
                       isPatient
                         ? 'border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--primary)] hover:border-[var(--primary)]'
                         : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
                     }`}
                   >
                     <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{bn ? 'আমি রোগী' : 'I am a Patient'}</span>
+                    <span>{bn ? 'রোগী' : 'Patient'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setRole('CAREGIVER')}
                     aria-pressed={!isPatient}
-                    className={`inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-sm font-bold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] sm:text-base ${
+                    className={`inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 px-2.5 text-sm leading-snug font-bold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] sm:gap-2 sm:px-3 sm:text-base ${
                       !isPatient
                         ? 'border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--accent)] hover:border-[var(--accent)]'
                         : 'border-[var(--border-strong)] bg-[var(--navbar)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
                     }`}
                   >
                     <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{bn ? 'আমি কেয়ারগিভার' : 'I am a Caregiver'}</span>
+                    <span>{bn ? 'কেয়ারগিভার' : 'Caregiver'}</span>
                   </button>
                 </div>
 
@@ -208,7 +208,7 @@ function RegisterFormContent() {
                     <input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder={bn ? 'একটি নিরাপদ পাসওয়ার্ড দিন' : 'Choose a password'}
+                      placeholder={bn ? 'নতুন পাসওয়ার্ড দিন' : 'Choose a password'}
                       autoComplete="new-password"
                       minLength={6}
                       value={password}

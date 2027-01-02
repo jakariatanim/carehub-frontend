@@ -453,7 +453,7 @@ export default function HomePage() {
         </div>
       )}
       {/* SECTION 1: Editorial Classical Arch Hero with Light Shifting Dual-Color Motion */}
-      <section className="ch-hero-surface relative overflow-hidden pt-12 pb-24 sm:pt-16 sm:pb-32 lg:pt-20 lg:pb-36">
+      <section className="ch-hero-surface relative overflow-hidden pt-6 pb-20 sm:pt-14 sm:pb-32 lg:pt-20 lg:pb-36">
         {/* Crisp subtle architectural grid fading softly at edges */}
         <div aria-hidden="true" className="ch-hero-grid pointer-events-none absolute inset-0" />
 
@@ -470,20 +470,20 @@ export default function HomePage() {
         />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
-            {/* Left Copy — Clean editorial typography pairing (Li Ador Noirrit + Bornomala) */}
-            <div className="space-y-7 lg:col-span-6">
+          <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-14">
+            {/* Left Copy on desktop, below photo on mobile */}
+            <div className="order-2 space-y-6 lg:order-1 lg:col-span-6 lg:space-y-7">
               <h1 className="ch-hero-in ch-font-display text-3xl font-bold leading-[1.3] tracking-tight text-[var(--ink)] sm:text-5xl lg:text-[3.05rem]">
                 {bn ? (
                   <>
                     আপনি দূরে থাকলেও,{' '}
-                    <span className="whitespace-nowrap text-[var(--accent)]">বাবা-মায়ের</span> কোনো
+                    <span className="text-[var(--accent)] sm:whitespace-nowrap">বাবা-মায়ের</span> কোনো
                     ওষুধ যেন আর মিস না হয়
                   </>
                 ) : (
                   <>
                     Even from afar,{' '}
-                    <span className="whitespace-nowrap text-[var(--accent)]">your parents’</span>{' '}
+                    <span className="text-[var(--accent)] sm:whitespace-nowrap">your parents’</span>{' '}
                     medicines are never missed
                   </>
                 )}
@@ -498,14 +498,14 @@ export default function HomePage() {
               <div className="ch-hero-in-delay-2 flex flex-wrap items-center gap-5 pt-1">
                 <Link
                   href="/register"
-                  className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-8 py-2.5 text-base font-semibold text-[var(--on-accent)] shadow-[0_14px_30px_-12px_rgba(4,108,78,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0 sm:w-auto"
+                  className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 py-2.5 text-base font-semibold text-[var(--on-accent)] shadow-[0_14px_30px_-12px_rgba(4,108,78,0.55)] transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] active:translate-y-0 sm:w-auto sm:px-8"
                 >
                   <span>{bn ? 'বিনামূল্যে শুরু করুন' : 'Get Started Free'}</span>
                   <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
                 <Link
                   href="/#how-it-works"
-                  className="group inline-flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-base font-bold text-[var(--primary)] underline-offset-4 transition-colors hover:text-[var(--accent)] hover:underline"
+                  className="group inline-flex min-h-[48px] items-center justify-center gap-1.5 px-2 text-base font-bold text-[var(--primary)] underline-offset-4 transition-colors hover:text-[var(--accent)] hover:underline"
                 >
                   <span>{bn ? 'কীভাবে কাজ করে' : 'How it works'}</span>
                   <ArrowRight className="h-4 w-4 rotate-90 transition-transform duration-200 group-hover:translate-y-0.5" />
@@ -513,24 +513,9 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right Classical Arch Photo Frame with Orbital Ring & Interactive Hover Sheen */}
-            <div className="ch-hero-visual group/arch relative mx-auto w-full max-w-[440px] lg:col-span-6 lg:max-w-[470px]">
-              {/* Slowly rotating delicate dashed ring behind arch */}
-              <div
-                aria-hidden="true"
-                className="ch-orbit-slow pointer-events-none absolute -top-8 -right-8 -bottom-8 -left-8 hidden rounded-full border border-dashed border-[var(--primary)]/25 sm:block"
-              />
-              {/* Outer hairline Indigo arch ring — aligns gracefully on hover */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-4 -right-4 bottom-5 left-5 rounded-t-[16rem] rounded-b-[2rem] border-[1.5px] border-[var(--primary)]/45 transition-all duration-700 ease-out group-hover/arch:-top-2.5 group-hover/arch:-right-2.5 group-hover/arch:bottom-3 group-hover/arch:left-3 group-hover/arch:border-[var(--primary)]/75"
-              />
-              {/* Soft Emerald frosted backing arch */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-4 right-5 -bottom-4 -left-4 rounded-t-[16rem] rounded-b-[2rem] border border-[var(--solid-emerald)]/50 bg-[var(--tint-emerald)]/70 backdrop-blur-sm transition-all duration-700 ease-out group-hover/arch:top-2.5 group-hover/arch:right-3 group-hover/arch:-bottom-2.5 group-hover/arch:-left-2.5"
-              />
-              {/* Primary framed photograph with crisp light mat border & hover sheen */}
+            {/* Right Classical Arch Photo Frame on desktop, top on mobile */}
+            <div className="ch-hero-visual group/arch relative order-1 mx-auto w-full max-w-[330px] sm:max-w-[440px] lg:order-2 lg:col-span-6 lg:max-w-[470px]">
+              {/* Primary framed photograph — clean, no outer border lines */}
               <div className="relative overflow-hidden rounded-t-[16rem] rounded-b-[2rem] border-[4px] border-white/95 bg-[var(--card)] shadow-[0_24px_55px_-22px_rgba(46,42,114,0.3)]">
                 <img
                   src="/hero-care.jpg"
@@ -1453,7 +1438,7 @@ export default function HomePage() {
                 className="group rounded-xl border border-[var(--border)] bg-[var(--card)] transition-colors open:border-[var(--primary)]"
               >
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-base font-bold text-[var(--ink)] transition-colors hover:text-[var(--primary)] [&::-webkit-details-marker]:hidden">
-                  <span>{q}</span>
+                  <span className="min-w-0 flex-1 leading-snug">{q}</span>
                   <ChevronDown
                     className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 group-open:text-[var(--primary)]"
                     aria-hidden="true"
@@ -1527,7 +1512,7 @@ export default function HomePage() {
             <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
               <Link
                 href="/register"
-                className="group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-8 py-3 text-base font-bold text-[var(--accent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto"
+                className="group inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-base font-bold text-[var(--accent)] transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto sm:px-8"
               >
                 <span>{bn ? 'নতুন অ্যাকাউন্ট খুলুন' : 'Create Free Account'}</span>
                 <ArrowRight
@@ -1538,7 +1523,7 @@ export default function HomePage() {
 
               <Link
                 href="/login"
-                className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-white/80 bg-white/10 px-8 py-3 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-[var(--accent)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto"
+                className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-[1.5px] border-white/80 bg-white/10 px-5 py-3 text-base font-bold text-white transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-[var(--accent)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white active:translate-y-0 sm:w-auto sm:px-8"
               >
                 {bn ? 'আমার অ্যাকাউন্টে লগইন' : 'Login to My Account'}
               </Link>

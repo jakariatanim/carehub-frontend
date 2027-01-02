@@ -470,7 +470,7 @@ function PatientPrescriptionsInner() {
               type="button"
               aria-pressed={activeTab === 'prescriptions'}
               onClick={() => setActiveTab('prescriptions')}
-              className={`min-h-[96px] cursor-pointer rounded-2xl px-5 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${
+              className={`min-h-[96px] cursor-pointer rounded-2xl px-4 py-4 text-center transition-transform duration-150 hover:-translate-y-0.5 sm:px-5 ${
                 activeTab === 'prescriptions'
                   ? 'bg-[var(--jewel-indigo)] text-white ring-4 ring-[var(--primary)]/30'
                   : 'border-2 border-[var(--tint-indigo-border)] bg-[var(--card)] text-[var(--primary)] hover:bg-[var(--tint-indigo)]'
@@ -478,12 +478,16 @@ function PatientPrescriptionsInner() {
             >
               <p
                 className={`text-sm font-semibold ${
-                  activeTab === 'prescriptions' ? 'text-white/90' : 'text-[var(--muted)]'
+                  activeTab === 'prescriptions' ? 'text-white' : 'text-[var(--muted)]'
                 }`}
               >
                 {bn ? 'প্রেসক্রিপশন তালিকা' : 'Prescriptions'}
               </p>
-              <p className="mt-1.5 text-[30px] leading-none font-bold tabular-nums">
+              <p
+                className={`mt-1.5 text-[30px] leading-none font-bold tabular-nums ${
+                  activeTab === 'prescriptions' ? 'text-white' : 'text-[var(--primary)]'
+                }`}
+              >
                 {fmtNum(prescriptions.length, bn)}
               </p>
             </button>
@@ -492,7 +496,7 @@ function PatientPrescriptionsInner() {
               type="button"
               aria-pressed={activeTab === 'medicines'}
               onClick={() => setActiveTab('medicines')}
-              className={`min-h-[96px] cursor-pointer rounded-2xl px-5 py-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${
+              className={`min-h-[96px] cursor-pointer rounded-2xl px-4 py-4 text-center transition-transform duration-150 hover:-translate-y-0.5 sm:px-5 ${
                 activeTab === 'medicines'
                   ? 'bg-[var(--jewel-emerald)] text-white ring-4 ring-[var(--accent)]/30'
                   : 'border-2 border-[var(--tint-emerald-border)] bg-[var(--card)] text-[var(--safe)] hover:bg-[var(--tint-emerald)]'
@@ -500,16 +504,20 @@ function PatientPrescriptionsInner() {
             >
               <p
                 className={`text-sm font-semibold ${
-                  activeTab === 'medicines' ? 'text-white/90' : 'text-[var(--muted)]'
+                  activeTab === 'medicines' ? 'text-white' : 'text-[var(--muted)]'
                 }`}
               >
                 {bn ? 'আমার ওষুধগুলো' : 'My Medicines'}
               </p>
-              <p className="mt-1.5 text-[30px] leading-none font-bold tabular-nums">
+              <p
+                className={`mt-1.5 text-[30px] leading-none font-bold tabular-nums ${
+                  activeTab === 'medicines' ? 'text-white' : 'text-[var(--safe)]'
+                }`}
+              >
                 {fmtNum(activeCount, bn)}
                 <span
                   className={`text-base font-medium ${
-                    activeTab === 'medicines' ? 'text-white/80' : 'text-[var(--muted)]'
+                    activeTab === 'medicines' ? 'text-white/90' : 'text-[var(--muted)]'
                   }`}
                 >
                   {' '}
@@ -613,7 +621,7 @@ function PatientPrescriptionsInner() {
                       };
                     })}
                     placeholder={
-                      bn ? 'ওষুধ বা কোম্পানির নাম লিখে খুঁজুন...' : 'Search medicine or company...'
+                      bn ? 'ওষুধ বা কোম্পানি খুঁজুন...' : 'Search medicine...'
                     }
                     ariaLabel={bn ? 'ওষুধ খুঁজুন' : 'Search medicines'}
                     bn={bn}
@@ -647,7 +655,7 @@ function PatientPrescriptionsInner() {
             </div>
 
             {schedules.length === 0 ? (
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 <EmptyState
                   message={
                     bn
@@ -657,7 +665,7 @@ function PatientPrescriptionsInner() {
                 />
               </div>
             ) : filteredSchedules.length === 0 ? (
-              <div className="p-8 text-center">
+              <div className="p-5 text-center sm:p-8">
                 <EmptyState
                   message={
                     bn
@@ -900,7 +908,7 @@ function PatientPrescriptionsInner() {
             </div>
 
             {prescriptions.length === 0 ? (
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 <EmptyState
                   message={bn ? 'কোনো প্রেসক্রিপশন সংরক্ষিত নেই।' : 'No prescriptions saved yet.'}
                 />
@@ -1129,7 +1137,7 @@ function PatientPrescriptionsInner() {
                 }
               }}
               placeholder={bn ? 'নতুন ওষুধ খুঁজুন' : 'Search new medicine'}
-              className="min-h-[48px] flex-1 rounded-full border border-[var(--input-border)] bg-[var(--canvas)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+              className="min-h-[48px] flex-1 rounded-full border border-[var(--input-border)] bg-[var(--canvas)] px-4 text-base text-[var(--ink)] outline-none focus:border-[var(--primary)] sm:text-sm"
             />
             <Button
               type="button"

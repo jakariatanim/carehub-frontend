@@ -981,14 +981,14 @@ function CatalogManagerInner() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => switchTab(key)}
-                className={`cursor-pointer rounded-2xl px-5 py-4 text-left text-white transition-opacity duration-150 ${bg} ${
+                className={`cursor-pointer rounded-2xl px-3.5 py-3.5 text-left text-white transition-opacity duration-150 sm:px-5 sm:py-4 ${bg} ${
                   active
                     ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--tint-indigo)]'
                     : 'opacity-85 hover:opacity-100'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-white/85">{label}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm leading-snug font-medium text-white/85">{label}</p>
                   <Icon className="h-4 w-4 shrink-0 text-white/85" strokeWidth={1.75} />
                 </div>
                 <p className="mt-2 text-[28px] leading-none font-bold tabular-nums">
@@ -1019,7 +1019,7 @@ function CatalogManagerInner() {
         <div className="space-y-4">
           {showAddForm && (
             <section className={`${softCard} p-6`}>
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-indigo)] text-white">
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
@@ -1104,7 +1104,7 @@ function CatalogManagerInner() {
                 placeholder={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
                 ariaLabel={bn ? 'জেনেরিক খুঁজুন' : 'Search generics'}
                 bn={bn}
-                className="min-w-[200px] flex-1"
+                className="w-full min-w-0 sm:min-w-[200px] sm:flex-1"
               />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'nti', 'empty'] as const).map((f) => (
@@ -1147,7 +1147,7 @@ function CatalogManagerInner() {
             </div>
 
             {filteredGenerics.length === 0 ? (
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 <EmptyState message={t(lang, 'emptyTabData')} />
               </div>
             ) : (
@@ -1244,7 +1244,7 @@ function CatalogManagerInner() {
         <div className="space-y-4">
           {showAddForm && (
             <section className={`${softCard} p-6`}>
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-emerald)] text-white">
                     <Plus className="h-4 w-4" strokeWidth={1.75} />
@@ -1314,7 +1314,7 @@ function CatalogManagerInner() {
                     ))}
                   </select>
                 </div>
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
                   <Input
                     id="b-str"
                     type="number"
@@ -1343,7 +1343,7 @@ function CatalogManagerInner() {
                     </select>
                   </div>
                 </div>
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <label htmlFor="b-form" className="text-sm font-medium text-[var(--ink)]">
                       {bn ? 'ধরন' : 'Form'}
@@ -1381,7 +1381,7 @@ function CatalogManagerInner() {
                     </select>
                   </div>
                 </div>
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
                   <Input
                     id="b-price"
                     type="number"
@@ -1455,11 +1455,11 @@ function CatalogManagerInner() {
                   ],
                 }))}
                 placeholder={
-                  bn ? 'ব্র্যান্ড, জেনেরিক বা কোম্পানি খুঁজুন' : 'Search brand, generic, or company'
+                  bn ? 'ব্র্যান্ড বা জেনেরিক খুঁজুন' : 'Search brand or generic'
                 }
                 ariaLabel={bn ? 'ব্র্যান্ড খুঁজুন' : 'Search brands'}
                 bn={bn}
-                className="min-w-[200px] flex-1"
+                className="w-full min-w-0 sm:min-w-[200px] sm:flex-1"
               />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'verified', 'draft', 'missing-pill'] as const).map((f) => (
@@ -1504,7 +1504,7 @@ function CatalogManagerInner() {
             </div>
 
             {filteredBrands.length === 0 ? (
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 <EmptyState message={t(lang, 'emptyTabData')} />
               </div>
             ) : (
@@ -1679,7 +1679,7 @@ function CatalogManagerInner() {
         <div className="space-y-4">
           {showAddForm && (
             <section className={`${softCard} p-6`}>
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--jewel-amber)] text-white">
                     <AlertTriangle className="h-4 w-4" strokeWidth={1.75} />
@@ -1805,7 +1805,7 @@ function CatalogManagerInner() {
                 placeholder={bn ? 'জেনেরিক বা সতর্কবার্তা খুঁজুন' : 'Search interactions'}
                 ariaLabel={bn ? 'ইন্টারঅ্যাকশন খুঁজুন' : 'Search interactions'}
                 bn={bn}
-                className="min-w-[200px] flex-1"
+                className="w-full min-w-0 sm:min-w-[200px] sm:flex-1"
               />
               <div className="flex flex-wrap items-center gap-2">
                 {(['all', 'draft', 'verified', 'RED', 'YELLOW'] as const).map((f) => (
@@ -1852,7 +1852,7 @@ function CatalogManagerInner() {
             </div>
 
             {filteredInteractions.length === 0 ? (
-              <div className="p-8">
+              <div className="p-5 sm:p-8">
                 <EmptyState message={t(lang, 'emptyTabData')} />
               </div>
             ) : (
@@ -2018,7 +2018,7 @@ function CatalogManagerInner() {
                 placeholder={bn ? 'নাম বা ফোন নম্বর খুঁজুন' : 'Search users'}
                 ariaLabel={bn ? 'ব্যবহারকারী খুঁজুন' : 'Search users'}
                 bn={bn}
-                className="min-w-[200px] flex-1"
+                className="w-full min-w-0 sm:min-w-[200px] sm:flex-1"
               />
               <div className="flex flex-wrap gap-2">
                 {(['all', 'active', 'inactive', 'locked'] as const).map((f) => (
@@ -2082,7 +2082,7 @@ function CatalogManagerInner() {
           </div>
 
           {filteredUsers.length === 0 ? (
-            <div className="p-8">
+            <div className="p-5 sm:p-8">
               <EmptyState message={t(lang, 'emptyTabData')} />
             </div>
           ) : (
@@ -2336,7 +2336,7 @@ function CatalogManagerInner() {
       )}
 
       {toast && (
-        <div className="fixed right-4 bottom-20 left-4 z-40 mx-auto max-w-md xl:bottom-6 xl:left-auto">
+        <div className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-4 z-40 mx-auto max-w-md lg:bottom-6 lg:left-auto">
           <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
         </div>
       )}

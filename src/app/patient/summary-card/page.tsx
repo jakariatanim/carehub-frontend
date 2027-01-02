@@ -378,8 +378,40 @@ function PatientSummaryCardInner() {
                   {bn ? 'কোনো সক্রিয় ওষুধ নেই।' : 'No active medicines.'}
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[var(--border)] print:rounded-xl">
-                  <table className="w-full border-collapse text-left text-base text-[var(--ink)]">
+                <>
+                  {/* Mobile Card View (no horizontal table scroll on phones) */}
+                  <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] sm:hidden print:hidden">
+                    {data.activeMedicines.map((m, idx) => (
+                      <div
+                        key={m.id}
+                        className={`space-y-1.5 px-4 py-3.5 ${
+                          idx % 2 === 1 ? 'bg-[var(--navbar)]' : 'bg-[var(--card)]'
+                        }`}
+                      >
+                        <p className="text-base leading-snug font-bold text-[var(--ink)]">
+                          {formatMedicineName(m.nameEn, m.nameBn)}
+                        </p>
+                        <p className="text-sm text-[var(--muted)] tabular-nums">
+                          {bn ? 'পরিমাণ: ' : 'Dose: '}
+                          <span className="font-semibold text-[var(--ink)]">
+                            {fmtNum(m.dosageQty, bn)} {fmtUnit(m.dosageUnit, bn)}
+                          </span>
+                        </p>
+                        <p className="text-sm font-semibold text-[var(--primary)] tabular-nums">
+                          {bn ? 'সময়: ' : 'Time: '}
+                          {m.scheduleType === 'prn'
+                            ? bn
+                              ? 'দরকার হলে খাবেন'
+                              : 'As needed'
+                            : m.times.map((tm) => formatClock24ToLabel(tm, bn)).join(' · ')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tablet / Desktop / Print Table View */}
+                  <div className="hidden overflow-x-auto rounded-2xl border border-[var(--border)] sm:block print:block print:rounded-xl">
+                    <table className="w-full border-collapse text-left text-base text-[var(--ink)]">
                     <thead>
                       <tr className="print-exact bg-[var(--tint-emerald)] text-sm font-bold text-[var(--safe)]">
                         <th className="px-4 py-2.5">{bn ? 'ওষুধের নাম' : 'Medicine'}</th>
@@ -413,6 +445,7 @@ function PatientSummaryCardInner() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </section>
 
@@ -429,37 +462,37 @@ function PatientSummaryCardInner() {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print:grid-cols-5 print:gap-2">
-                <div className="print-exact col-span-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-center text-white sm:col-span-1 print:rounded-xl print:py-2">
-                  <p className="text-sm font-medium text-white/90">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3 print:grid-cols-5 print:gap-2">
+                <div className="print-exact col-span-2 rounded-2xl bg-[var(--accent)] px-3 py-2.5 text-center text-white sm:col-span-1 sm:px-4 sm:py-3 print:rounded-xl print:py-2">
+                  <p className="text-sm leading-snug font-medium text-white/90">
                     {bn ? 'নিয়মিততা' : 'Rate'}
                   </p>
                   <p className="mt-0.5 text-3xl leading-tight font-bold tabular-nums">
                     {fmtNum(adherencePct, bn)}%
                   </p>
                 </div>
-                <div className="print-exact rounded-2xl border border-[var(--border)] bg-[var(--navbar)] px-3 py-3 text-center print:rounded-xl print:py-2">
-                  <p className="text-sm text-[var(--muted)]">{bn ? 'মোট' : 'Total'}</p>
+                <div className="print-exact rounded-2xl border border-[var(--border)] bg-[var(--navbar)] px-2.5 py-2.5 text-center sm:px-3 sm:py-3 print:rounded-xl print:py-2">
+                  <p className="text-sm leading-snug text-[var(--muted)]">{bn ? 'মোট' : 'Total'}</p>
                   <p className="mt-0.5 text-xl font-bold text-[var(--ink)] tabular-nums">
                     {fmtNum(data.adherence.totalScheduled, bn)}
                   </p>
                 </div>
-                <div className="print-exact rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-3 py-3 text-center print:rounded-xl print:py-2">
-                  <p className="text-sm font-medium text-[var(--safe)]">{bn ? 'খাওয়া' : 'Taken'}</p>
+                <div className="print-exact rounded-2xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-2.5 py-2.5 text-center sm:px-3 sm:py-3 print:rounded-xl print:py-2">
+                  <p className="text-sm leading-snug font-medium text-[var(--safe)]">{bn ? 'খাওয়া' : 'Taken'}</p>
                   <p className="mt-0.5 text-xl font-bold text-[var(--safe)] tabular-nums">
                     {fmtNum(data.adherence.takenCount, bn)}
                   </p>
                 </div>
-                <div className="print-exact rounded-2xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-3 py-3 text-center print:rounded-xl print:py-2">
-                  <p className="text-sm font-medium text-[var(--danger)]">
+                <div className="print-exact rounded-2xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-2.5 py-2.5 text-center sm:px-3 sm:py-3 print:rounded-xl print:py-2">
+                  <p className="text-sm leading-snug font-medium text-[var(--danger)]">
                     {bn ? 'মিসড' : 'Missed'}
                   </p>
                   <p className="mt-0.5 text-xl font-bold text-[var(--danger)] tabular-nums">
                     {fmtNum(data.adherence.missedCount, bn)}
                   </p>
                 </div>
-                <div className="print-exact rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-3 py-3 text-center print:rounded-xl print:py-2">
-                  <p className="text-sm font-medium text-[var(--warn)]">{bn ? 'এড়ানো' : 'Skipped'}</p>
+                <div className="print-exact rounded-2xl border border-[var(--tint-amber-border)] bg-[var(--tint-amber)] px-2.5 py-2.5 text-center sm:px-3 sm:py-3 print:rounded-xl print:py-2">
+                  <p className="text-sm leading-snug font-medium text-[var(--warn)]">{bn ? 'এড়ানো' : 'Skipped'}</p>
                   <p className="mt-0.5 text-xl font-bold text-[var(--warn)] tabular-nums">
                     {fmtNum(data.adherence.skippedCount, bn)}
                   </p>
@@ -522,8 +555,63 @@ function PatientSummaryCardInner() {
                     : 'No vitals recorded in the last 14 days.'}
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[var(--border)] print:rounded-xl">
-                  <table className="w-full border-collapse text-left text-sm text-[var(--ink)] tabular-nums sm:text-base print:text-sm">
+                <>
+                  {/* Mobile Card View for vitals trend (no side-scroll on 360px phones) */}
+                  <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] sm:hidden print:hidden">
+                    {data.vitalsTrend.map((v, idx) => (
+                      <div
+                        key={v.id}
+                        className={`space-y-2 px-4 py-3.5 tabular-nums ${
+                          idx % 2 === 1 ? 'bg-[var(--navbar)]' : 'bg-[var(--card)]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[var(--ink)]">
+                            {new Date(v.measuredAt).toLocaleDateString(bn ? 'bn-BD' : 'en-GB')}
+                          </span>
+                          {v.isAbnormal ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tint-rose)] px-2.5 py-0.5 text-xs font-bold text-[var(--danger)]">
+                              <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />
+                              {bn ? 'সতর্কতা' : 'Alert'}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tint-emerald)] px-2.5 py-0.5 text-xs font-bold text-[var(--safe)]">
+                              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                              {bn ? 'স্বাভাবিক' : 'Normal'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <p className="text-xs text-[var(--muted)]">{bn ? 'প্রেশার' : 'BP'}</p>
+                            <p className="font-semibold text-[var(--ink)]">
+                              {v.systolicBp !== null
+                                ? `${fmtNum(v.systolicBp, bn)}/${
+                                    v.diastolicBp !== null ? fmtNum(v.diastolicBp, bn) : '-'
+                                  }`
+                                : '-'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-[var(--muted)]">{bn ? 'সুগার' : 'Sugar'}</p>
+                            <p className="font-semibold text-[var(--ink)]">
+                              {v.bloodSugarMmol !== null ? fmtNum(v.bloodSugarMmol, bn) : '-'}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-[var(--muted)]">{bn ? 'ওজন' : 'Weight'}</p>
+                            <p className="font-semibold text-[var(--ink)]">
+                              {v.weightKg !== null ? fmtNum(v.weightKg, bn) : '-'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tablet / Desktop / Print Table View */}
+                  <div className="hidden overflow-x-auto rounded-2xl border border-[var(--border)] sm:block print:block print:rounded-xl">
+                    <table className="w-full border-collapse text-left text-sm text-[var(--ink)] tabular-nums sm:text-base print:text-sm">
                     <thead>
                       <tr className="print-exact bg-[var(--tint-indigo)] font-bold text-[var(--primary)]">
                         <th className="px-4 py-2.5 print:py-2">{bn ? 'তারিখ' : 'Date'}</th>
@@ -575,6 +663,7 @@ function PatientSummaryCardInner() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </section>
 

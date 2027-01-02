@@ -90,7 +90,7 @@ export function CustomSelect({
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={toggleOpen}
-        className={`flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-full border border-[var(--input-border)] bg-[var(--card)] px-4 text-left text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-full border border-[var(--input-border)] bg-[var(--card)] px-4 text-left text-base font-semibold text-[var(--ink)] transition-colors hover:border-[var(--primary)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${
           fullWidth ? 'w-full' : 'min-w-[165px]'
         }`}
       >
@@ -109,7 +109,7 @@ export function CustomSelect({
           role="listbox"
           aria-label={ariaLabel}
           className={`absolute z-50 max-h-56 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--card)] p-1.5 ${
-            fullWidth ? 'right-0 left-0 min-w-0' : 'right-0 min-w-[230px]'
+            fullWidth ? 'right-0 left-0 min-w-0' : 'left-0 w-[min(90vw,280px)] sm:right-0 sm:left-auto sm:w-auto sm:min-w-[230px]'
           } ${openUp ? 'bottom-full mb-2' : 'mt-2'}`}
         >
           {options.map((opt) => {
@@ -122,7 +122,7 @@ export function CustomSelect({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm transition-colors ${
+                  className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-base transition-colors sm:text-sm ${
                     active
                       ? 'bg-[var(--tint-emerald)] font-bold text-[var(--safe)]'
                       : 'font-medium text-[var(--ink)] hover:bg-[var(--tint-indigo)] hover:text-[var(--primary)]'

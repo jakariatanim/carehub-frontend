@@ -6,13 +6,14 @@ const root = process.cwd();
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 describe('CareHub audit smoke invariants', () => {
-  it('AppShell includes desktop navigation, mobile bottom nav, and More drawer', () => {
+  it('AppShell includes desktop navigation and role-based mobile bottom nav with Profile', () => {
     const shell = read('src/components/ui/app-shell.tsx');
     expect(shell).toContain('Primary Navigation');
     expect(shell).toContain('Bottom Navigation');
-    expect(shell).toContain('moreOpen');
+    expect(shell).toContain('/#features');
+    expect(shell).toContain('/faq');
+    expect(shell).toContain('/settings');
     expect(shell).toContain('/patient/prescriptions');
-    expect(shell).toContain('/patient/summary-card');
     expect(shell).toContain('/caregiver/dashboard');
     expect(shell).toContain('/admin/catalog');
     expect(shell).toContain('mustChangePassword');
@@ -27,8 +28,7 @@ describe('CareHub audit smoke invariants', () => {
 
   it('Caregiver patient detail reads flattened schedule.nameBn/nameEn from backend contract', () => {
     const detail = read('src/components/caregiver/patient-detail.tsx');
-    expect(detail).toContain('d.schedule?.nameBn');
-    expect(detail).toContain('d.schedule?.nameEn');
+    expect(detail).toContain('formatMedicineName(d.schedule?.nameEn, d.schedule?.nameBn)');
     expect(detail).not.toContain('d.schedule?.brand?.nameBn');
   });
 

@@ -154,7 +154,7 @@ export default function FaqPage() {
       <div className="space-y-4">
         <Link
           href="/"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>{bn ? 'হোমপেজে ফিরুন' : 'Back to Home'}</span>
@@ -189,7 +189,7 @@ export default function FaqPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setCategory(cat.id)}
-                className={`min-h-[42px] cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] ${
+                className={`min-h-[48px] cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors duration-200 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)] ${
                   active
                     ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
                     : 'border-[var(--border-strong)] bg-[var(--card)] text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'
@@ -210,7 +210,7 @@ export default function FaqPage() {
             className="group rounded-xl border border-[var(--border)] bg-[var(--card)] transition-colors open:border-[var(--primary)]"
           >
             <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-base font-bold text-[var(--ink)] transition-colors hover:text-[var(--accent)] [&::-webkit-details-marker]:hidden">
-              <span>{bn ? item.qBn : item.qEn}</span>
+              <span className="min-w-0 flex-1 leading-snug">{bn ? item.qBn : item.qEn}</span>
               <ChevronDown
                 className="h-5 w-5 shrink-0 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 group-open:text-[var(--primary)]"
                 aria-hidden="true"

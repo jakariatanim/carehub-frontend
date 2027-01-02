@@ -93,17 +93,11 @@ html {
 
 body {
   font-family: var(--font-sans);
-  overflow-x: hidden;
-}
-
-/* Force native form controls & dropdown options across the entire site to use Bornomala + Inter */
-button,
-input,
-select,
-option,
-optgroup,
-textarea {
-  font-family: var(--font-sans);
+  overflow-x: clip;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Force consistent CareHub fonts across ALL form controls & dropdown options */
@@ -114,6 +108,15 @@ optgroup,
 option,
 textarea {
   font-family: var(--font-sans);
+}
+
+/* Prevent iOS Safari auto-zoom when tapping any input/select/textarea on phones */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
 }
 
 /* Modern browsers (Chrome/Edge 135+): style native <select> popup with web fonts & theme tokens */
@@ -155,6 +158,31 @@ h2,
 h3,
 .ch-font-display {
   font-family: "Li Ador Noirrit", "Inter", system-ui, sans-serif;
+  line-height: 1.38;
+  letter-spacing: 0;
+}
+
+@keyframes ch-sheet-in {
+  from {
+    transform: translateY(28px);
+    opacity: 0.92;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 639px) {
+  .ch-sheet-in {
+    animation: ch-sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-sheet-in {
+    animation: none !important;
+  }
 }
 
 /* Smooth entrance & scroll-reveal motion (GPU-accelerated) */
