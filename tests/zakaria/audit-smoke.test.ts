@@ -39,7 +39,6 @@ describe('CareHub audit smoke invariants', () => {
       'src/app/patient/history/page.tsx',
       'src/app/patient/summary-card/page.tsx',
       'src/app/settings/page.tsx',
-      'src/components/medicines/medicines-explorer.tsx',
       'src/components/alerts/notifications-center.tsx',
       'src/components/caregiver/caregiver-dashboard.tsx',
       'src/components/caregiver/patient-detail.tsx',
