@@ -26,6 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { t } from '@/i18n';
+import { API_URL, apiFetch, getStoredToken } from '@/lib/api';
 import { roleHomePath, useApp, type UserRole } from '@/lib/app-context';
 import { useLiveEvents } from '@/lib/sse/useLiveEvents';
 
@@ -54,28 +55,93 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const avatarObjectUrlRef = useRef<string | null>(null);
   const restoringRef = useRef(false);
 
   useEffect(() => {
-    const syncAvatar = () => {
-      if (!user?.id) {
-        setAvatarUrl(null);
+    const clearAvatar = () => {
+      if (avatarObjectUrlRef.current) {
+        URL.revokeObjectURL(avatarObjectUrlRef.current);
+        avatarObjectUrlRef.current = null;
+      }
+      setAvatarUrl(null);
+    };
+
+    if (!authReady || !user?.id || user.mustChangePassword) {
+      clearAvatar();
+      return;
+    }
+
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+
+    const loadAvatarBlob = async () => {
+      const token = getStoredToken();
+      if (!token) {
+        clearAvatar();
         return;
       }
+      activeController?.abort();
+      const ctrl = new AbortController();
+      activeController = ctrl;
       try {
-        setAvatarUrl(window.localStorage.getItem(`carehub_avatar_${user.id}`));
+        const res = await fetch(`${API_URL}/api/v1/settings/avatar`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          if (!cancelled) clearAvatar();
+          return;
+        }
+        const blob = await res.blob();
+        if (cancelled || ctrl.signal.aborted) return;
+        if (avatarObjectUrlRef.current) {
+          URL.revokeObjectURL(avatarObjectUrlRef.current);
+        }
+        const url = URL.createObjectURL(blob);
+        avatarObjectUrlRef.current = url;
+        setAvatarUrl(url);
       } catch {
-        setAvatarUrl(null);
+        if (!cancelled && !ctrl.signal.aborted) clearAvatar();
       }
     };
-    syncAvatar();
-    window.addEventListener('carehub-avatar-updated', syncAvatar);
-    window.addEventListener('storage', syncAvatar);
-    return () => {
-      window.removeEventListener('carehub-avatar-updated', syncAvatar);
-      window.removeEventListener('storage', syncAvatar);
+
+    const syncFromServer = async () => {
+      try {
+        const sRes = await apiFetch<{
+          success: true;
+          data: { settings: { hasAvatar?: boolean } };
+        }>('/api/v1/settings');
+        if (cancelled) return;
+        if (sRes.data.settings.hasAvatar) {
+          await loadAvatarBlob();
+        } else {
+          clearAvatar();
+        }
+      } catch {
+        if (!cancelled) clearAvatar();
+      }
     };
-  }, [user?.id]);
+
+    const onAvatarUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ hasAvatar?: boolean }>).detail;
+      if (detail && detail.hasAvatar === false) {
+        clearAvatar();
+      } else {
+        void loadAvatarBlob();
+      }
+    };
+
+    void syncFromServer();
+    window.addEventListener('carehub-avatar-updated', onAvatarUpdated);
+    return () => {
+      cancelled = true;
+      activeController?.abort();
+      window.removeEventListener('carehub-avatar-updated', onAvatarUpdated);
+      clearAvatar();
+    };
+  }, [authReady, user?.id, user?.mustChangePassword]);
   const currentPathRef = useRef(pathname);
   const frozenScrollRef = useRef<number | null>(null);
 

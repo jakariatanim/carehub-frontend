@@ -30,7 +30,7 @@ import { AuthGate } from '@/components/ui/auth-gate';
 import { Modal } from '@/components/ui/modal';
 import { PushNotificationCard } from '@/components/ui/push-notification-card';
 import { AdminTeamSection } from '@/components/settings/admin-team-section';
-import { apiFetch, ApiError } from '@/lib/api';
+import { API_URL, apiFetch, ApiError, getStoredToken } from '@/lib/api';
 import { roleHomePath, useApp } from '@/lib/app-context';
 import {
   ALARM_SOUND_OPTIONS,
@@ -57,6 +57,8 @@ interface SettingsData {
   chronicConditions: string[];
   defaultMealTimes?: Record<string, string> | null;
   mustChangePassword: boolean;
+  hasAvatar?: boolean;
+  avatarUpdatedAt?: string | null;
 }
 
 interface LinkRow {
@@ -172,24 +174,108 @@ function SettingsInner() {
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
 
-  // Profile avatar (client-side center-cropped & compressed to 256x256, stored per-user in localStorage)
+  // Profile avatar (client-side cropped & compressed <=300KB, stored in DB via API for all devices)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarObjectUrlRef = useRef<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const uid = settings?.id ?? user?.id;
-    if (!uid) return;
-    try {
-      setAvatarUrl(window.localStorage.getItem(`carehub_avatar_${uid}`));
-    } catch {
-      // ignore storage errors
+  const revokeAvatarObjectUrl = useCallback(() => {
+    if (avatarObjectUrlRef.current) {
+      URL.revokeObjectURL(avatarObjectUrlRef.current);
+      avatarObjectUrlRef.current = null;
     }
-  }, [settings?.id, user?.id]);
+  }, []);
+
+  const fetchServerAvatar = useCallback(
+    async (signal?: AbortSignal) => {
+      const token = getStoredToken();
+      if (!token) return;
+      try {
+        const res = await fetch(`${API_URL}/api/v1/settings/avatar`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+          signal,
+        });
+        if (!res.ok) {
+          revokeAvatarObjectUrl();
+          setAvatarUrl(null);
+          return;
+        }
+        const blob = await res.blob();
+        if (signal?.aborted) return;
+        revokeAvatarObjectUrl();
+        const nextUrl = URL.createObjectURL(blob);
+        avatarObjectUrlRef.current = nextUrl;
+        setAvatarUrl(nextUrl);
+      } catch {
+        if (!signal?.aborted) {
+          revokeAvatarObjectUrl();
+          setAvatarUrl(null);
+        }
+      }
+    },
+    [revokeAvatarObjectUrl],
+  );
+
+  useEffect(() => {
+    return () => revokeAvatarObjectUrl();
+  }, [revokeAvatarObjectUrl]);
+
+  useEffect(() => {
+    if (!settings?.hasAvatar) {
+      revokeAvatarObjectUrl();
+      setAvatarUrl(null);
+      return;
+    }
+    const controller = new AbortController();
+    void fetchServerAvatar(controller.signal);
+    return () => controller.abort();
+  }, [settings?.hasAvatar, settings?.avatarUpdatedAt, fetchServerAvatar, revokeAvatarObjectUrl]);
+
+  async function compressAvatarTo300KB(file: File): Promise<Blob> {
+    const maxBytes = 300 * 1024;
+    const objectUrl = URL.createObjectURL(file);
+    let img: HTMLImageElement;
+    try {
+      img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('load failed'));
+        el.src = objectUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    const size = 256;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = Math.max(0, (img.naturalWidth - side) / 2);
+    const sy = Math.max(0, (img.naturalHeight - side) / 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas unavailable');
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+    const mimeCandidates: Array<'image/webp' | 'image/jpeg'> = ['image/webp', 'image/jpeg'];
+    const qualities = [0.82, 0.72, 0.6, 0.45];
+    for (const mime of mimeCandidates) {
+      for (const quality of qualities) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), mime, quality),
+        );
+        if (blob && blob.size > 0 && blob.size <= maxBytes) {
+          return blob;
+        }
+      }
+    }
+    throw new Error('Could not compress avatar under 300KB');
+  }
 
   async function handleAvatarChange(file: File | null | undefined) {
-    if (!file) return;
-    const uid = settings?.id ?? user?.id;
-    if (!uid) return;
+    if (!file || avatarBusy) return;
     if (!file.type.startsWith('image/')) {
       setToast({
         tone: 'danger',
@@ -204,65 +290,92 @@ function SettingsInner() {
       });
       return;
     }
+    setAvatarBusy(true);
     try {
-      const objectUrl = URL.createObjectURL(file);
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error('load failed'));
-        el.src = objectUrl;
+      const compressed = await compressAvatarTo300KB(file);
+      const token = getStoredToken();
+      if (!token) throw new Error('No auth token');
+      const res = await fetch(`${API_URL}/api/v1/settings/avatar`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': compressed.type || 'image/webp',
+        },
+        body: compressed,
       });
-      URL.revokeObjectURL(objectUrl);
-
-      // Center-crop to square 1:1 and resize to 256x256 for crisp framing & tiny size
-      const size = 256;
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const sx = Math.max(0, (img.naturalWidth - side) / 2);
-      const sy = Math.max(0, (img.naturalHeight - side) / 2);
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('canvas unavailable');
-      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-
-      let dataUrl = canvas.toDataURL('image/webp', 0.8);
-      if (!dataUrl.startsWith('data:image/webp')) {
-        dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: { message_bn?: string; message_en?: string };
+        data?: { avatar?: { updatedAt?: string } };
+      } | null;
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          bn
+            ? json?.error?.message_bn || 'ছবি আপলোড করা যায়নি।'
+            : json?.error?.message_en || 'Could not upload photo.',
+        );
       }
-      window.localStorage.setItem(`carehub_avatar_${uid}`, dataUrl);
-      setAvatarUrl(dataUrl);
-      window.dispatchEvent(new Event('carehub-avatar-updated'));
+      revokeAvatarObjectUrl();
+      const nextUrl = URL.createObjectURL(compressed);
+      avatarObjectUrlRef.current = nextUrl;
+      setAvatarUrl(nextUrl);
+      setSettings((prev) =>
+        prev
+          ? {
+              ...prev,
+              hasAvatar: true,
+              avatarUpdatedAt: json.data?.avatar?.updatedAt ?? new Date().toISOString(),
+            }
+          : prev,
+      );
+      window.dispatchEvent(
+        new CustomEvent('carehub-avatar-updated', { detail: { hasAvatar: true } }),
+      );
       setToast({
         tone: 'safe',
         message: bn
-          ? 'প্রোফাইল ছবি ফ্রেমিং ও কম্প্রেস করে সংরক্ষণ হয়েছে!'
-          : 'Profile photo cropped, compressed, and saved!',
+          ? 'প্রোফাইল ছবি সার্ভারে সংরক্ষণ হয়েছে — সব ডিভাইসে দেখা যাবে!'
+          : 'Profile photo saved to server — visible on all devices!',
       });
-    } catch {
+    } catch (err) {
       setToast({
         tone: 'danger',
-        message: bn ? 'ছবিটি প্রসেস করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।' : 'Could not process image. Try another photo.',
+        message:
+          err instanceof Error && err.message
+            ? err.message
+            : bn
+              ? 'ছবিটি প্রসেস বা আপলোড করা যায়নি।'
+              : 'Could not process or upload image.',
       });
     } finally {
+      setAvatarBusy(false);
       if (avatarInputRef.current) avatarInputRef.current.value = '';
     }
   }
 
-  function handleRemoveAvatar() {
-    const uid = settings?.id ?? user?.id;
-    if (!uid) return;
+  async function handleRemoveAvatar() {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
     try {
-      window.localStorage.removeItem(`carehub_avatar_${uid}`);
+      await apiFetch('/api/v1/settings/avatar', { method: 'DELETE' });
+      revokeAvatarObjectUrl();
+      setAvatarUrl(null);
+      setSettings((prev) => (prev ? { ...prev, hasAvatar: false, avatarUpdatedAt: null } : prev));
+      window.dispatchEvent(
+        new CustomEvent('carehub-avatar-updated', { detail: { hasAvatar: false } }),
+      );
+      setToast({
+        tone: 'safe',
+        message: bn ? 'প্রোফাইল ছবি সরানো হয়েছে।' : 'Profile photo removed.',
+      });
     } catch {
-      // ignore storage errors
+      setToast({
+        tone: 'danger',
+        message: bn ? 'ছবি সরানো যায়নি। আবার চেষ্টা করুন।' : 'Could not remove photo. Please try again.',
+      });
+    } finally {
+      setAvatarBusy(false);
     }
-    setAvatarUrl(null);
-    window.dispatchEvent(new Event('carehub-avatar-updated'));
-    setToast({
-      tone: 'safe',
-      message: bn ? 'প্রোফাইল ছবি সরানো হয়েছে।' : 'Profile photo removed.',
-    });
   }
 
   // Load saved notification sound preference & stop alarm if leaving page
@@ -869,25 +982,31 @@ function SettingsInner() {
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <button
                   type="button"
+                  disabled={avatarBusy}
                   onClick={() => avatarInputRef.current?.click()}
-                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
+                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white disabled:opacity-60"
                 >
                   <Camera className="h-4 w-4" strokeWidth={2} />
                   <span>
-                    {avatarUrl
+                    {avatarBusy
                       ? bn
-                        ? 'ছবি বদলান'
-                        : 'Change Photo'
-                      : bn
-                        ? 'ছবি যোগ করুন'
-                        : 'Add Photo'}
+                        ? 'আপলোড হচ্ছে...'
+                        : 'Uploading...'
+                      : avatarUrl
+                        ? bn
+                          ? 'ছবি বদলান'
+                          : 'Change Photo'
+                        : bn
+                          ? 'ছবি যোগ করুন'
+                          : 'Add Photo'}
                   </span>
                 </button>
                 {avatarUrl && (
                   <button
                     type="button"
-                    onClick={handleRemoveAvatar}
-                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 text-sm font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)] hover:text-white"
+                    disabled={avatarBusy}
+                    onClick={() => void handleRemoveAvatar()}
+                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 text-sm font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)] hover:text-white disabled:opacity-60"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={2} />
                     <span>{bn ? 'ছবি মুছুন' : 'Remove'}</span>
