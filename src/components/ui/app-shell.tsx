@@ -23,6 +23,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  UserCircle,
   UserPlus,
   Users,
   X,
@@ -59,7 +60,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const restoringRef = useRef(false);
+
+  useEffect(() => {
+    const syncAvatar = () => {
+      if (!user?.id) {
+        setAvatarUrl(null);
+        return;
+      }
+      try {
+        setAvatarUrl(window.localStorage.getItem(`carehub_avatar_${user.id}`));
+      } catch {
+        setAvatarUrl(null);
+      }
+    };
+    syncAvatar();
+    window.addEventListener('carehub-avatar-updated', syncAvatar);
+    window.addEventListener('storage', syncAvatar);
+    return () => {
+      window.removeEventListener('carehub-avatar-updated', syncAvatar);
+      window.removeEventListener('storage', syncAvatar);
+    };
+  }, [user?.id]);
   const currentPathRef = useRef(pathname);
   const frozenScrollRef = useRef<number | null>(null);
 
@@ -404,24 +427,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </Link>
 
-          {/* Center: Clean text-only nav links on desktop (hidden on /login for zero distraction) */}
+          {/* Center: Clean text-only nav links on desktop matching the homepage (hidden on /login) */}
           {!isLoginPage && (
-            <nav aria-label="Primary Navigation" className="hidden min-w-0 items-center gap-0.5 lg:flex">
-              {desktopNav.map(({ href, label, Icon, badge }) => {
+            <nav aria-label="Primary Navigation" className="hidden min-w-0 items-center gap-1 lg:flex xl:gap-1.5">
+              {desktopNav.map(({ href, label, badge }) => {
                 const active = !href.includes('#') && isRouteActive(href);
-                const showIcon = Boolean(role);
                 return (
                   <Link
                     key={href}
                     href={href}
                     data-active={active ? 'true' : 'false'}
-                    className={`ch-nav-link inline-flex min-h-[48px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 xl:px-2.5 xl:text-sm ${
+                    className={`ch-nav-link inline-flex min-h-[48px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[15px] whitespace-nowrap transition-colors duration-200 xl:px-3.5 xl:text-[16px] ${
                       active
                         ? 'font-bold text-[var(--primary)]'
                         : 'font-medium text-[var(--ink)] hover:text-[var(--primary)]'
                     }`}
                   >
-                    {showIcon && <Icon className="h-4 w-4 shrink-0" />}
                     <span>{label}</span>
                     {badge !== undefined && badge > 0 && (
                       <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-xs font-bold text-white">
@@ -515,27 +536,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
 
             {authReady && user && (
-              <div className="hidden items-center gap-1.5 lg:flex">
+              <div className="hidden items-center lg:flex">
                 <Link
                   href="/settings"
-                  title={t(lang, 'navSettings')}
-                  className="inline-flex min-h-[48px] max-w-[185px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 text-sm font-medium text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-white hover:text-[var(--primary)]"
+                  title={lang === 'bn' ? 'প্রোফাইল ও সেটিংস' : 'Profile & Settings'}
+                  className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--card)] pr-4 pl-2 text-sm font-semibold whitespace-nowrap text-[var(--ink)] transition-colors duration-200 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
                 >
-                  <Settings className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-                  <span className="truncate">{user.name}</span>
-                  <span className="shrink-0 rounded border border-[var(--border)] bg-[var(--navbar)] px-1.5 py-0.5 text-xs font-bold text-[var(--primary)]">
-                    {roleLabel}
-                  </span>
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={lang === 'bn' ? 'প্রোফাইল' : 'Profile'}
+                      className="h-8 w-8 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                    />
+                  ) : (
+                    <UserCircle className="h-6 w-6 shrink-0" strokeWidth={1.85} />
+                  )}
+                  <span>{lang === 'bn' ? 'প্রোফাইল' : 'Profile'}</span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  aria-label={t(lang, 'logout')}
-                  title={t(lang, 'logout')}
-                  className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-2 text-[var(--danger)] transition-colors duration-200 hover:border-[var(--danger)] hover:bg-[var(--tint-rose)]"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
               </div>
             )}
           </div>
@@ -668,22 +685,30 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ul className="space-y-3 whitespace-nowrap text-[0.95rem] font-medium text-[var(--muted)]">
                 {user ? (
                   <>
-                    <li>
-                      <Link
-                        href={roleHomePath(user.role)}
-                        className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
-                      >
-                        {lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}
-                      </Link>
-                    </li>
-                    {user.role === 'PATIENT' && (
+                    {user.role === 'PATIENT' ? (
                       <>
+                        <li>
+                          <Link
+                            href="/patient/today"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {t(lang, 'navToday')}
+                          </Link>
+                        </li>
                         <li>
                           <Link
                             href="/patient/prescriptions"
                             className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                           >
                             {t(lang, 'navPrescriptions')}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/patient/history"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'হিস্ট্রি ও প্রেশার/সুগার' : 'History & Vitals'}
                           </Link>
                         </li>
                         <li>
@@ -695,6 +720,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                           </Link>
                         </li>
                       </>
+                    ) : (
+                      <li>
+                        <Link
+                          href={roleHomePath(user.role)}
+                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                        >
+                          {lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}
+                        </Link>
+                      </li>
                     )}
                     {user.role === 'CAREGIVER' && (
                       <li>
