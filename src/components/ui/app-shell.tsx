@@ -19,7 +19,6 @@ import {
   Pill,
   Plus,
   Printer,
-  Settings,
   Shield,
   Sparkles,
   User,
@@ -297,14 +296,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           { href: '/admin', label: t(lang, 'navAdmin'), Icon: Shield },
           { href: '/admin/catalog', label: t(lang, 'navCatalog'), Icon: LayoutGrid },
           { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
-          { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
-          { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
         ]
       : role === 'CAREGIVER'
         ? [
             { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
-            { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
+            {
+              href: '/caregiver/dashboard#patients-section',
+              label: lang === 'bn' ? 'রোগীদের তালিকা' : 'Patients',
+              Icon: Users,
+            },
+            {
+              href: '/caregiver/dashboard#refill-section',
+              label: lang === 'bn' ? 'রিফিল ও সাশ্রয়' : 'Refills',
+              Icon: Pill,
+            },
             { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
+            { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
           ]
         : role === 'PATIENT'
           ? [
@@ -597,7 +604,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Main Centered 3-Column Block (Hugged to content so left & right space are equal) */}
         <div className="mx-auto flex max-w-7xl justify-center px-4 py-10 sm:px-6 sm:py-12">
-          <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:w-auto md:max-w-none md:grid-cols-[auto_auto_auto] md:items-center md:gap-0">
+          <div className="grid w-full max-w-4xl grid-cols-1 gap-8 md:w-auto md:max-w-none md:grid-cols-[auto_auto_auto] md:items-start md:gap-0">
             {/* Column 1: CareHub Brand (clean logo, no box/border) & Compact Tagline */}
             <div className="space-y-3 md:pr-12 lg:pr-16">
               <Link
@@ -827,7 +834,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         href="/settings"
                         className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                       >
-                        {t(lang, 'navSettings')}
+                        {lang === 'bn' ? 'সেটিংস ও কেয়ার সার্কেল' : 'Settings & Care Circle'}
                       </Link>
                     </li>
                   </>

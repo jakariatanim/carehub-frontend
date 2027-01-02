@@ -9,6 +9,7 @@ import { smartFilterAndRank } from '@/lib/smart-search';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { CustomSelect } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 import { compressImageTo300KB } from './image-compress';
 
@@ -608,19 +609,20 @@ export function PrescriptionWizard({
                 required
               />
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="schedule-type" className="text-sm font-medium text-[var(--ink)]">
+                <span className="text-sm font-medium text-[var(--ink)]">
                   {bn ? 'কখন খাবেন' : 'When to take'}
-                </label>
-                <select
-                  id="schedule-type"
+                </span>
+                <CustomSelect
+                  fullWidth
+                  ariaLabel={bn ? 'কখন খাবেন' : 'When to take'}
                   value={scheduleType}
-                  onChange={(e) => setScheduleType(e.target.value as ScheduleTypeValue)}
-                  className="min-h-[48px] rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)] focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
-                >
-                  <option value="fixed_time">{bn ? 'নির্দিষ্ট সময়' : 'Fixed time'}</option>
-                  <option value="meal_relative">{bn ? 'খাবারের আগে/পরে' : 'Meal relative'}</option>
-                  <option value="prn">{bn ? 'প্রয়োজন হলে' : 'As needed'}</option>
-                </select>
+                  onChange={(val) => setScheduleType(val as ScheduleTypeValue)}
+                  options={[
+                    { value: 'fixed_time', label: bn ? 'নির্দিষ্ট সময়' : 'Fixed time' },
+                    { value: 'meal_relative', label: bn ? 'খাবারের আগে/পরে' : 'Meal relative' },
+                    { value: 'prn', label: bn ? 'প্রয়োজন হলে' : 'As needed' },
+                  ]}
+                />
               </div>
             </div>
 

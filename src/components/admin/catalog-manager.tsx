@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowLeft,
+  ExternalLink,
   KeyRound,
   Layers,
   Lock,
@@ -30,13 +31,14 @@ import { SmartSearchInput } from '@/components/ui/smart-search-input';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Modal } from '@/components/ui/modal';
+import { CustomSelect } from '@/components/ui/select';
 import { Toast } from '@/components/ui/toast';
 
 type TabKey = 'generics' | 'brands' | 'interactions' | 'users';
 type GenericFilter = 'all' | 'nti' | 'empty';
 type BrandFilter = 'all' | 'verified' | 'draft' | 'missing-pill';
 type RuleFilter = 'all' | 'draft' | 'verified' | 'RED' | 'YELLOW';
-type UserFilter = 'all' | 'active' | 'inactive' | 'locked';
+type UserFilter = 'all' | 'inactive' | 'locked';
 
 const PAGE_STEP = 20;
 
@@ -115,9 +117,6 @@ function fmtBdt(val: number, bn: boolean): string {
     return `৳${val}`;
   }
 }
-
-const selectCls =
-  'min-h-[48px] w-full rounded-xl border border-[var(--input-border)] bg-[var(--card)] px-3 text-sm font-medium text-[var(--ink)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--tint-indigo)]';
 
 const softCard =
   'overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]';
@@ -217,7 +216,6 @@ function CatalogManagerInner() {
   const [ruleFilter, setRuleFilter] = useState<RuleFilter>('all');
   const [userFilter, setUserFilter] = useState<UserFilter>('all');
   const [roleFilter, setRoleFilter] = useState<'all' | 'PATIENT' | 'CAREGIVER' | 'ADMIN'>('all');
-  const [hideDemoUsers, setHideDemoUsers] = useState(false);
 
   // Read deep-link query params once on mount (build-safe without Suspense bailout)
   useEffect(() => {
@@ -246,7 +244,7 @@ function CatalogManagerInner() {
       setRuleFilter(qFilter);
     } else if (
       qTab === 'users' &&
-      (qFilter === 'all' || qFilter === 'active' || qFilter === 'inactive' || qFilter === 'locked')
+      (qFilter === 'all' || qFilter === 'inactive' || qFilter === 'locked')
     ) {
       setUserFilter(qFilter);
     }
@@ -812,9 +810,7 @@ function CatalogManagerInner() {
   const filteredUsers = smartFilterAndRank(
     users.filter((u) => {
       const isLocked = u.locked_until !== null && new Date(u.locked_until) > new Date();
-      if (hideDemoUsers && u.is_test_data) return false;
       if (roleFilter !== 'all' && u.role !== roleFilter) return false;
-      if (userFilter === 'active' && !u.is_active) return false;
       if (userFilter === 'inactive' && u.is_active) return false;
       if (userFilter === 'locked' && !isLocked) return false;
       return true;
@@ -1142,14 +1138,25 @@ function CatalogManagerInner() {
                               </p>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => startEditGeneric(g)}
-                            className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            <span>{isEditing ? t(lang, 'cancelBtn') : t(lang, 'editBtn')}</span>
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={`https://medex.com.bd/search?search=${encodeURIComponent(g.name_en)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:border-[var(--primary)]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <span>{bn ? 'অনলাইনে দেখুন' : 'Check online'}</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => startEditGeneric(g)}
+                              className="inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--tint-indigo)]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <span>{isEditing ? t(lang, 'cancelBtn') : t(lang, 'editBtn')}</span>
+                            </button>
+                          </div>
                         </div>
 
                         {isEditing && (
@@ -1258,23 +1265,20 @@ function CatalogManagerInner() {
                   required
                 />
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="b-generic" className="text-sm font-medium text-[var(--ink)]">
+                  <span className="text-sm font-medium text-[var(--ink)]">
                     {t(lang, 'genericLabel')}
-                  </label>
-                  <select
-                    id="b-generic"
+                  </span>
+                  <CustomSelect
+                    fullWidth
+                    ariaLabel={t(lang, 'genericLabel')}
                     value={bGenericId}
-                    onChange={(e) => setBGenericId(e.target.value)}
-                    required
-                    className={selectCls}
-                  >
-                    <option value="">{bn ? 'জেনেরিক বেছে নিন' : 'Select generic'}</option>
-                    {generics.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name_en} ({g.name_bn})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setBGenericId}
+                    placeholder={bn ? 'জেনেরিক বেছে নিন' : 'Select generic'}
+                    options={generics.map((g) => ({
+                      value: g.id,
+                      label: `${g.name_en} (${g.name_bn})`,
+                    }))}
+                  />
                 </div>
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
                   <Input
@@ -1288,59 +1292,53 @@ function CatalogManagerInner() {
                     required
                   />
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <label htmlFor="b-unit" className="text-sm font-medium text-[var(--ink)]">
+                    <span className="text-sm font-medium text-[var(--ink)]">
                       {bn ? 'একক' : 'Unit'}
-                    </label>
-                    <select
-                      id="b-unit"
+                    </span>
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'একক' : 'Unit'}
                       value={bUnit}
-                      onChange={(e) => setBUnit(e.target.value as typeof bUnit)}
-                      className={selectCls}
-                    >
-                      {['mg', 'mcg', 'g', 'IU', 'ml'].map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setBUnit(val as typeof bUnit)}
+                      options={['mg', 'mcg', 'g', 'IU', 'ml'].map((u) => ({
+                        value: u,
+                        label: u,
+                      }))}
+                    />
                   </div>
                 </div>
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <label htmlFor="b-form" className="text-sm font-medium text-[var(--ink)]">
+                    <span className="text-sm font-medium text-[var(--ink)]">
                       {bn ? 'ধরন' : 'Form'}
-                    </label>
-                    <select
-                      id="b-form"
+                    </span>
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'ধরন' : 'Form'}
                       value={bForm}
-                      onChange={(e) => setBForm(e.target.value as typeof bForm)}
-                      className={selectCls}
-                    >
-                      {['tablet', 'capsule', 'sachet', 'syrup', 'inhaler', 'injection', 'drops'].map(
-                        (f) => (
-                          <option key={f} value={f}>
-                            {formLabel(f)}
-                          </option>
-                        ),
+                      onChange={(val) => setBForm(val as typeof bForm)}
+                      options={['tablet', 'capsule', 'sachet', 'syrup', 'inhaler', 'injection', 'drops'].map(
+                        (f) => ({
+                          value: f,
+                          label: formLabel(f),
+                        }),
                       )}
-                    </select>
+                    />
                   </div>
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <label htmlFor="b-rel" className="text-sm font-medium text-[var(--ink)]">
+                    <span className="text-sm font-medium text-[var(--ink)]">
                       {bn ? 'রিলিজ' : 'Release'}
-                    </label>
-                    <select
-                      id="b-rel"
+                    </span>
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'রিলিজ' : 'Release'}
                       value={bRelease}
-                      onChange={(e) => setBRelease(e.target.value as typeof bRelease)}
-                      className={selectCls}
-                    >
-                      {['IR', 'SR', 'XR', 'MR', 'ER', 'DR'].map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setBRelease(val as typeof bRelease)}
+                      options={['IR', 'SR', 'XR', 'MR', 'ER', 'DR'].map((r) => ({
+                        value: r,
+                        label: r,
+                      }))}
+                    />
                   </div>
                 </div>
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
@@ -1355,21 +1353,19 @@ function CatalogManagerInner() {
                     required
                   />
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <label htmlFor="b-punit" className="text-sm font-medium text-[var(--ink)]">
+                    <span className="text-sm font-medium text-[var(--ink)]">
                       {bn ? 'দাম একক' : 'Price unit'}
-                    </label>
-                    <select
-                      id="b-punit"
+                    </span>
+                    <CustomSelect
+                      fullWidth
+                      ariaLabel={bn ? 'দাম একক' : 'Price unit'}
                       value={bPriceUnit}
-                      onChange={(e) => setBPriceUnit(e.target.value as typeof bPriceUnit)}
-                      className={selectCls}
-                    >
-                      {['piece', 'sachet', 'bottle', 'device'].map((u) => (
-                        <option key={u} value={u}>
-                          {priceUnitLabel(u)}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setBPriceUnit(val as typeof bPriceUnit)}
+                      options={['piece', 'sachet', 'bottle', 'device'].map((u) => ({
+                        value: u,
+                        label: priceUnitLabel(u),
+                      }))}
+                    />
                   </div>
                 </div>
 
@@ -1520,6 +1516,16 @@ function CatalogManagerInner() {
                               </p>
                             </div>
 
+                            <a
+                              href={`https://medex.com.bd/search?search=${encodeURIComponent(b.name_en)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:border-[var(--primary)]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <span>{bn ? 'অনলাইনে দাম' : 'Check price'}</span>
+                            </a>
+
                             {b.is_active && !b.last_verified_at && !isEditing && (
                               <Button
                                 variant="secondary"
@@ -1653,56 +1659,51 @@ function CatalogManagerInner() {
               </div>
               <form onSubmit={handleAddInteraction} className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="i-gen-a" className="text-sm font-medium text-[var(--ink)]">
+                  <span className="text-sm font-medium text-[var(--ink)]">
                     {bn ? 'জেনেরিক ১' : 'Generic A'}
-                  </label>
-                  <select
-                    id="i-gen-a"
+                  </span>
+                  <CustomSelect
+                    fullWidth
+                    ariaLabel={bn ? 'জেনেরিক ১' : 'Generic A'}
                     value={iGenA}
-                    onChange={(e) => setIGenA(e.target.value)}
-                    required
-                    className={selectCls}
-                  >
-                    <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
-                    {generics.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name_en}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setIGenA}
+                    placeholder={bn ? 'বেছে নিন' : 'Select'}
+                    options={generics.map((g) => ({
+                      value: g.id,
+                      label: g.name_en,
+                    }))}
+                  />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="i-gen-b" className="text-sm font-medium text-[var(--ink)]">
+                  <span className="text-sm font-medium text-[var(--ink)]">
                     {bn ? 'জেনেরিক ২' : 'Generic B'}
-                  </label>
-                  <select
-                    id="i-gen-b"
+                  </span>
+                  <CustomSelect
+                    fullWidth
+                    ariaLabel={bn ? 'জেনেরিক ২' : 'Generic B'}
                     value={iGenB}
-                    onChange={(e) => setIGenB(e.target.value)}
-                    required
-                    className={selectCls}
-                  >
-                    <option value="">{bn ? 'বেছে নিন' : 'Select'}</option>
-                    {generics.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name_en}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setIGenB}
+                    placeholder={bn ? 'বেছে নিন' : 'Select'}
+                    options={generics.map((g) => ({
+                      value: g.id,
+                      label: g.name_en,
+                    }))}
+                  />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="i-sev" className="text-sm font-medium text-[var(--ink)]">
+                  <span className="text-sm font-medium text-[var(--ink)]">
                     {bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
-                  </label>
-                  <select
-                    id="i-sev"
+                  </span>
+                  <CustomSelect
+                    fullWidth
+                    ariaLabel={bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
                     value={iSeverity}
-                    onChange={(e) => setISeverity(e.target.value as 'YELLOW' | 'RED')}
-                    className={selectCls}
-                  >
-                    <option value="YELLOW">{t(lang, 'severityYellow')}</option>
-                    <option value="RED">{t(lang, 'severityRed')}</option>
-                  </select>
+                    onChange={(val) => setISeverity(val as 'YELLOW' | 'RED')}
+                    options={[
+                      { value: 'YELLOW', label: t(lang, 'severityYellow') },
+                      { value: 'RED', label: t(lang, 'severityRed') },
+                    ]}
+                  />
                 </div>
                 <Input
                   id="i-warn-bn"
@@ -1847,6 +1848,15 @@ function CatalogManagerInner() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={`https://www.google.com/search?q=${encodeURIComponent(`${r.generic_a.name_en} ${r.generic_b.name_en} drug interaction`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--primary)] transition-colors hover:border-[var(--primary)]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <span>{bn ? 'অনলাইনে যাচাই' : 'Check online'}</span>
+                            </a>
                             <button
                               type="button"
                               onClick={() => startEditRule(r)}
@@ -1885,23 +1895,19 @@ function CatalogManagerInner() {
                           <div className="mt-3 space-y-3 rounded-2xl bg-[var(--tint-amber)]/55 p-4">
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                               <div className="flex flex-col gap-1.5">
-                                <label
-                                  htmlFor={`er-sev-${r.id}`}
-                                  className="text-sm font-medium text-[var(--ink)]"
-                                >
+                                <span className="text-sm font-medium text-[var(--ink)]">
                                   {bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
-                                </label>
-                                <select
-                                  id={`er-sev-${r.id}`}
+                                </span>
+                                <CustomSelect
+                                  fullWidth
+                                  ariaLabel={bn ? 'ঝুঁকির মাত্রা' : 'Severity'}
                                   value={erSeverity}
-                                  onChange={(e) =>
-                                    setErSeverity(e.target.value as 'YELLOW' | 'RED')
-                                  }
-                                  className={selectCls}
-                                >
-                                  <option value="YELLOW">{t(lang, 'severityYellow')}</option>
-                                  <option value="RED">{t(lang, 'severityRed')}</option>
-                                </select>
+                                  onChange={(val) => setErSeverity(val as 'YELLOW' | 'RED')}
+                                  options={[
+                                    { value: 'YELLOW', label: t(lang, 'severityYellow') },
+                                    { value: 'RED', label: t(lang, 'severityRed') },
+                                  ]}
+                                />
                               </div>
                               <Input
                                 id={`er-w-en-${r.id}`}
@@ -1975,7 +1981,7 @@ function CatalogManagerInner() {
                 className="w-full min-w-0 sm:min-w-[200px] sm:flex-1"
               />
               <div className="flex flex-wrap gap-2">
-                {(['all', 'active', 'inactive', 'locked'] as const).map((f) => (
+                {(['all', 'inactive', 'locked'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -1989,49 +1995,32 @@ function CatalogManagerInner() {
                   >
                     {f === 'all'
                       ? t(lang, 'allFilterLabel')
-                      : f === 'active'
-                        ? t(lang, 'activeBadge')
-                        : f === 'inactive'
-                          ? t(lang, 'inactiveBadge')
-                          : t(lang, 'lockedBadge')}
+                      : f === 'inactive'
+                        ? t(lang, 'inactiveBadge')
+                        : t(lang, 'lockedBadge')}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {(['all', 'PATIENT', 'CAREGIVER', 'ADMIN'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setRoleFilter(r);
-                      setVisibleLimit(PAGE_STEP);
-                    }}
-                    className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
-                      roleFilter === r
-                        ? 'bg-[var(--jewel-teal)] text-white'
-                        : 'bg-[var(--navbar)] text-[var(--muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    {r === 'all' ? (bn ? 'সব রোল' : 'All roles') : roleLabel(r)}
-                  </button>
-                ))}
-              </div>
-
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-[var(--muted)]">
-                <input
-                  type="checkbox"
-                  checked={hideDemoUsers}
-                  onChange={(e) => {
-                    setHideDemoUsers(e.target.checked);
+            <div className="flex flex-wrap items-center gap-2">
+              {(['all', 'PATIENT', 'CAREGIVER', 'ADMIN'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => {
+                    setRoleFilter(r);
                     setVisibleLimit(PAGE_STEP);
                   }}
-                  className="h-4 w-4 rounded accent-[var(--primary)]"
-                />
-                <span>{bn ? 'ডেমো লুকান' : 'Hide demo'}</span>
-              </label>
+                  className={`min-h-[48px] cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors ${
+                    roleFilter === r
+                      ? 'bg-[var(--jewel-teal)] text-white'
+                      : 'bg-[var(--navbar)] text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {r === 'all' ? (bn ? 'সব রোল' : 'All roles') : roleLabel(r)}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -2069,11 +2058,6 @@ function CatalogManagerInner() {
                                 {bn ? 'নিজ' : 'You'}
                               </span>
                             )}
-                            {u.is_test_data && (
-                              <span className="rounded-full bg-[var(--tint-indigo)] px-2.5 py-0.5 text-sm font-semibold text-[var(--primary)]">
-                                {t(lang, 'demoBadge')}
-                              </span>
-                            )}
                           </p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-[var(--muted)] tabular-nums">
                             <span>{u.phone}</span>
@@ -2102,43 +2086,45 @@ function CatalogManagerInner() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="secondary"
-                          className="min-h-[48px] rounded-full px-4 text-sm"
-                          disabled={busyKey !== null || (u.id === userId && u.is_active)}
-                          onClick={() => {
-                            if (u.is_active) setDeactivateTarget(u);
-                            else void handleToggleUserStatus(u);
-                          }}
-                        >
-                          {u.is_active ? t(lang, 'deactivateBtn') : t(lang, 'activateBtn')}
-                        </Button>
-                        {isLocked && (
+                      {u.id !== userId && (
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             variant="secondary"
                             className="min-h-[48px] rounded-full px-4 text-sm"
                             disabled={busyKey !== null}
-                            onClick={() => void handleUnlockUser(u)}
+                            onClick={() => {
+                              if (u.is_active) setDeactivateTarget(u);
+                              else void handleToggleUserStatus(u);
+                            }}
                           >
-                            <Unlock className="h-4 w-4" strokeWidth={1.75} />
-                            <span>{t(lang, 'unlockBtn')}</span>
+                            {u.is_active ? t(lang, 'deactivateBtn') : t(lang, 'activateBtn')}
                           </Button>
-                        )}
-                        <Button
-                          variant="accent"
-                          className="min-h-[48px] rounded-full px-4 text-sm"
-                          disabled={busyKey !== null}
-                          onClick={() => {
-                            setResetTarget(u);
-                            setTempPassword('');
-                            setShowTempPw(false);
-                          }}
-                        >
-                          <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          <span>{t(lang, 'resetPwBtn')}</span>
-                        </Button>
-                      </div>
+                          {isLocked && (
+                            <Button
+                              variant="secondary"
+                              className="min-h-[48px] rounded-full px-4 text-sm"
+                              disabled={busyKey !== null}
+                              onClick={() => void handleUnlockUser(u)}
+                            >
+                              <Unlock className="h-4 w-4" strokeWidth={1.75} />
+                              <span>{t(lang, 'unlockBtn')}</span>
+                            </Button>
+                          )}
+                          <Button
+                            variant="accent"
+                            className="min-h-[48px] rounded-full px-4 text-sm"
+                            disabled={busyKey !== null}
+                            onClick={() => {
+                              setResetTarget(u);
+                              setTempPassword('');
+                              setShowTempPw(false);
+                            }}
+                          >
+                            <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>{t(lang, 'resetPwBtn')}</span>
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

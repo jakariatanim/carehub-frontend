@@ -100,6 +100,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* CareHub search inputs: keep border/outline unchanged on focus */
+.ch-no-outline:focus,
+.ch-no-outline:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Force consistent CareHub fonts across ALL form controls & dropdown options */
 button,
 input,
