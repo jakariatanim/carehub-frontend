@@ -293,13 +293,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const desktopNav: NavLinkItem[] =
     role === 'ADMIN'
       ? [
-          { href: '/admin', label: t(lang, 'navAdmin'), Icon: Shield },
+          { href: '/admin', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', Icon: Shield },
           { href: '/admin/catalog', label: t(lang, 'navCatalog'), Icon: LayoutGrid },
           { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
         ]
       : role === 'CAREGIVER'
         ? [
-            { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
+            { href: '/caregiver/dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', Icon: Home },
             {
               href: '/caregiver/dashboard#patients-section',
               label: lang === 'bn' ? 'রোগীদের তালিকা' : 'Patients',
@@ -315,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ]
         : role === 'PATIENT'
           ? [
-              { href: '/patient/today', label: t(lang, 'navToday'), Icon: CalendarClock },
+              { href: '/patient/today', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', Icon: CalendarClock },
               { href: '/patient/prescriptions', label: t(lang, 'navPrescriptions'), Icon: FileText },
               { href: '/patient/history', label: t(lang, 'navHistory'), Icon: History },
               { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
@@ -333,14 +333,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileNav: NavLinkItem[] =
     role === 'ADMIN'
       ? [
-          { href: '/admin', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
+          { href: '/admin', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', Icon: Shield },
           { href: '/admin/catalog', label: t(lang, 'navCatalog'), Icon: LayoutGrid },
           { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
           { href: '/settings', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
         ]
       : role === 'CAREGIVER'
         ? [
-            { href: '/caregiver/dashboard', label: lang === 'bn' ? 'হোম' : 'Home', Icon: Home },
+            { href: '/caregiver/dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', Icon: Home },
             { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             { href: '/medicines', label: lang === 'bn' ? 'ওষুধ' : 'Medicines', Icon: Pill },
             { href: '/settings', label: lang === 'bn' ? 'প্রোফাইল' : 'Profile', Icon: User },
@@ -367,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return pathname === href || pathname.startsWith(href + '/');
   };
 
-  const isLandingPage = pathname === '/' && (!authReady || !user);
+  const isLandingPage = pathname === '/';
   const isLoginPage = pathname === '/login' && (!authReady || !user);
 
   return (
@@ -380,9 +380,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         }`}
       >
         <div className="mx-auto flex min-h-[64px] max-w-7xl items-center justify-between gap-1.5 px-2.5 py-1.5 sm:gap-2 sm:px-3 xl:gap-2.5 xl:px-4">
-          {/* Left: Logo — crisp scale animation on hover, zero color fading */}
+          {/* Left: Logo — always navigates to main homepage */}
           <Link
-            href={user ? roleHomePath(user.role) : '/'}
+            href="/"
             className="group flex shrink-0 items-center py-1 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
           >
             <img
@@ -609,7 +609,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Column 1: CareHub Brand (clean logo, no box/border) & Compact Tagline */}
             <div className="space-y-3 md:pr-12 lg:pr-16">
               <Link
-                href={user ? roleHomePath(user.role) : '/'}
+                href="/"
                 className="group inline-flex w-fit items-center focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
               >
                 <img

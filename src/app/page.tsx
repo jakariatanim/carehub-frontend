@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   BadgePercent,
   Bell,
@@ -38,7 +37,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 export default function HomePage() {
   const { user, authReady, lang } = useApp();
   const bn = lang === 'bn';
-  const [showPublicHome, setShowPublicHome] = useState(false);
+  const [showPublicHome, setShowPublicHome] = useState(true);
   const privacySectionRef = useRef<HTMLElement>(null);
   const privacyPhotoRef = useRef<HTMLImageElement>(null);
 
@@ -430,28 +429,6 @@ export default function HomePage() {
           : 'w-full overflow-x-clip'
       }
     >
-      {authReady && user && (
-        <div className="border-b border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <p className="text-sm font-semibold text-[var(--primary)] sm:text-base">
-              {bn
-                ? 'আপনি এখন CareHub-এর মূল ওয়েবসাইট হোমপেজ দেখছেন।'
-                : 'You are viewing the main CareHub public homepage.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setShowPublicHome(false);
-                window.scrollTo({ top: 0, behavior: 'auto' });
-              }}
-              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-white transition-colors hover:bg-[var(--primary)]"
-            >
-              <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
-              <span>{bn ? 'শর্টকাট ও ড্যাশবোর্ডে ফিরুন' : 'Back to Dashboard'}</span>
-            </button>
-          </div>
-        </div>
-      )}
       {/* SECTION 1: Editorial Classical Arch Hero with Light Shifting Dual-Color Motion */}
       <section className="ch-hero-surface relative overflow-hidden pt-6 pb-20 sm:pt-14 sm:pb-32 lg:pt-20 lg:pb-36">
         {/* Crisp subtle architectural grid fading softly at edges */}
