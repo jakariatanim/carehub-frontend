@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Bell,
   Camera,
+  CheckCircle2,
   Copy,
   LogOut,
   Plus,
@@ -276,6 +277,9 @@ function SettingsInner() {
   const [newPassword, setNewPassword] = useState('');
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -679,6 +683,35 @@ function SettingsInner() {
   async function handleChangePassword(e: FormEvent) {
     e.preventDefault();
     setToast(null);
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (!currentPassword) {
+      setPwError(
+        bn
+          ? 'বর্তমান পাসওয়ার্ড / অস্থায়ী PIN দিন।'
+          : 'Please enter your current password or temporary PIN.',
+      );
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwError(
+        bn
+          ? 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'New password must be at least 6 characters.',
+      );
+      return;
+    }
+    if (currentPassword === newPassword) {
+      setPwError(
+        bn
+          ? 'নতুন পাসওয়ার্ড বর্তমান পাসওয়ার্ডের চেয়ে আলাদা হতে হবে।'
+          : 'New password must be different from your current password.',
+      );
+      return;
+    }
+
+    setPwSubmitting(true);
     try {
       const res = await apiFetch<{ success: true; data: { token: string; user: SettingsData } }>(
         '/api/v1/auth/change-password',
@@ -694,23 +727,33 @@ function SettingsInner() {
       setCurrentPassword('');
       setNewPassword('');
       setSettings((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
+      const msg = bn ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে!' : 'Password changed successfully!';
+      setPwSuccess(msg);
       setToast({
         tone: 'safe',
-        message: bn ? 'পাসওয়ার্ড পরিবর্তন সম্পন্ন হয়েছে!' : 'Password changed successfully!',
+        message: msg,
       });
       void loadAll();
     } catch (err) {
-      setToast({
-        tone: 'danger',
-        message:
-          err instanceof ApiError
+      const msg =
+        err instanceof ApiError
+          ? err.code === 'WRONG_CURRENT_PASSWORD'
             ? bn
+              ? 'বর্তমান পাসওয়ার্ড সঠিক নয়! সঠিক পাসওয়ার্ড না দিলে পরিবর্তন করা যাবে না।'
+              : 'Current password is incorrect. Password was not changed.'
+            : bn
               ? err.messageBn
               : err.messageEn
-            : bn
-              ? 'পাসওয়ার্ড বদলানো যায়নি।'
-              : 'Could not change password.',
+          : bn
+            ? 'পাসওয়ার্ড বদলানো যায়নি।'
+            : 'Could not change password.';
+      setPwError(msg);
+      setToast({
+        tone: 'danger',
+        message: msg,
       });
+    } finally {
+      setPwSubmitting(false);
     }
   }
 
@@ -746,7 +789,7 @@ function SettingsInner() {
       <section className="rounded-3xl border border-[var(--tint-indigo-border)] bg-[var(--tint-indigo)] p-6 sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-4">
-            <div className="relative shrink-0">
+            <div className="shrink-0">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
@@ -758,15 +801,6 @@ function SettingsInner() {
                   <UserCircle className="h-12 w-12" strokeWidth={1.75} />
                 </span>
               )}
-              <button
-                type="button"
-                aria-label={bn ? 'ছবি পরিবর্তন করুন' : 'Change photo'}
-                title={bn ? 'ছবি পরিবর্তন করুন' : 'Change photo'}
-                onClick={() => avatarInputRef.current?.click()}
-                className="absolute -right-1 -bottom-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[var(--accent)] text-white transition-colors hover:bg-[var(--primary)]"
-              >
-                <Camera className="h-4 w-4" strokeWidth={2.2} />
-              </button>
               <input
                 ref={avatarInputRef}
                 type="file"
@@ -855,6 +889,24 @@ function SettingsInner() {
         <h2 className="text-lg font-bold text-[var(--ink)]">
           {bn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}
         </h2>
+        {pwError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-rose-border)] bg-[var(--tint-rose)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+          >
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">{pwError}</span>
+          </div>
+        )}
+        {pwSuccess && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--tint-emerald-border)] bg-[var(--tint-emerald)] px-4 py-3 text-sm font-semibold text-[var(--safe)]"
+          >
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 leading-relaxed">{pwSuccess}</span>
+          </div>
+        )}
         <form onSubmit={handleChangePassword} className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="currentPassword" className="text-sm font-medium text-[var(--ink)]">
@@ -865,7 +917,10 @@ function SettingsInner() {
                 id="currentPassword"
                 type={showCurrentPw ? 'text' : 'password'}
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  if (pwError) setPwError(null);
+                }}
                 required
                 className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
               />
@@ -889,7 +944,10 @@ function SettingsInner() {
                 type={showNewPw ? 'text' : 'password'}
                 minLength={6}
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (pwError) setPwError(null);
+                }}
                 required
                 className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-[var(--input-border)] bg-[var(--card)] px-3 text-base text-[var(--ink)]"
               />
@@ -904,8 +962,14 @@ function SettingsInner() {
             </div>
           </div>
           <div>
-            <Button type="submit" variant="accent" className="rounded-full px-6">
-              {bn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
+            <Button type="submit" variant="accent" disabled={pwSubmitting} className="rounded-full px-6">
+              {pwSubmitting
+                ? bn
+                  ? 'যাচাই হচ্ছে...'
+                  : 'Verifying...'
+                : bn
+                  ? 'পাসওয়ার্ড আপডেট করুন'
+                  : 'Update Password'}
             </Button>
           </div>
         </form>
@@ -1135,7 +1199,7 @@ function SettingsInner() {
                 </div>
               </div>
               <div className="md:col-span-2">
-                <Button type="submit" variant="primary" disabled={saving}>
+                <Button type="submit" variant="accent" className="rounded-full px-6" disabled={saving}>
                   {saving
                     ? bn
                       ? 'সংরক্ষণ হচ্ছে...'
@@ -1342,7 +1406,7 @@ function SettingsInner() {
                   onChange={(e) => setRedeemRelation(e.target.value)}
                 />
                 <div className="md:col-span-3">
-                  <Button type="submit" variant="primary">
+                  <Button type="submit" variant="accent" className="rounded-full px-6">
                     {bn ? 'অনুরোধ পাঠান' : 'Send Request'}
                   </Button>
                 </div>
@@ -1415,9 +1479,18 @@ function SettingsInner() {
                             ]}
                           />
                         )}
+                        {settings?.role === 'CAREGIVER' && link.status === 'approved' && (
+                          <Link
+                            href={`/caregiver/patients/${link.patient.id}`}
+                            className="inline-flex min-h-[48px] items-center rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--primary)]"
+                          >
+                            {bn ? 'বিস্তারিত দেখুন' : 'View Patient'}
+                          </Link>
+                        )}
                         {link.status === 'approved' && (
                           <Button
                             variant="secondary"
+                            className="rounded-full px-4"
                             disabled={actionBusy !== null}
                             onClick={() => void handleRevokeLink(link.id)}
                           >

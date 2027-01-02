@@ -6,7 +6,6 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { fmtNum } from '@/lib/patient-format';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty';
 import { ErrorState } from '@/components/ui/error';
 import { Input } from '@/components/ui/input';
@@ -204,7 +203,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
       {toast && <Toast tone={toast.tone} message={toast.message} onClose={() => setToast(null)} />}
 
       {!readOnly && (
-        <Card className="space-y-4">
+        <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
           <div className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-[var(--primary)]" />
             <h2 className="text-lg font-bold text-[var(--ink)]">
@@ -302,17 +301,17 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
               />
             </div>
 
-            <Button type="submit" variant="accent" disabled={busy}>
+            <Button type="submit" variant="accent" className="rounded-full px-6" disabled={busy}>
               <Plus className="h-5 w-5" />
               <span>
                 {busy ? (bn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : bn ? 'পরিমাপ সেভ করুন' : 'Save Reading'}
               </span>
             </Button>
           </form>
-        </Card>
+        </section>
       )}
 
-      <Card className="space-y-3">
+      <section className="space-y-3 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
         <h3 className="text-lg font-bold text-[var(--ink)]">
           {bn ? `গত ${fmtNum(14, bn)} দিনের রেকর্ড` : 'Last 14 Days Records'}
         </h3>
@@ -333,7 +332,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             {vitals.map((v) => (
               <div
                 key={v.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--navbar)] p-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--navbar)] p-3.5"
               >
                 <div className="space-y-0.5 text-base text-[var(--ink)] tabular-nums">
                   <div className="flex flex-wrap gap-3 font-medium">
@@ -383,7 +382,7 @@ export function VitalsPanel({ patientId, readOnly = false }: VitalsPanelProps) {
             ))}
           </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

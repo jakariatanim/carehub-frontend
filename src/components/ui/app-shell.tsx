@@ -322,7 +322,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
             { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
-            { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
           ]
         : role === 'PATIENT'
           ? [
@@ -720,6 +719,41 @@ export function AppShell({ children }: { children: ReactNode }) {
                           </Link>
                         </li>
                       </>
+                    ) : user.role === 'CAREGIVER' ? (
+                      <>
+                        <li>
+                          <Link
+                            href="/caregiver/dashboard"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/caregiver/dashboard#patients-section"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'রোগীদের তালিকা' : 'Patient List'}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/caregiver/dashboard#refill-section"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'রিফিল ও সাশ্রয়' : 'Refills & Savings'}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link
+                            href="/"
+                            className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
+                          >
+                            {lang === 'bn' ? 'মূল হোমপেজ' : 'Home Page'}
+                          </Link>
+                        </li>
+                      </>
                     ) : (
                       <li>
                         <Link
@@ -727,16 +761,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                           className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
                         >
                           {lang === 'bn' ? 'আমার ড্যাশবোর্ড' : 'My Dashboard'}
-                        </Link>
-                      </li>
-                    )}
-                    {user.role === 'CAREGIVER' && (
-                      <li>
-                        <Link
-                          href="/caregiver/dashboard"
-                          className="block py-0.5 transition-colors hover:text-[var(--accent)] hover:underline underline-offset-4"
-                        >
-                          {lang === 'bn' ? 'রোগীদের তালিকা' : 'Patient List'}
                         </Link>
                       </li>
                     )}
