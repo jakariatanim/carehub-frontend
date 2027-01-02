@@ -149,6 +149,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
   const [allergySearched, setAllergySearched] = useState(false);
   const [selectedGeneric, setSelectedGeneric] = useState<GenericOption | null>(null);
   const [reactionNote, setReactionNote] = useState('');
+  const [deleteAllergyTarget, setDeleteAllergyTarget] = useState<AllergyItem | null>(null);
   const [openPanel, setOpenPanel] = useState<'doses' | 'schedules' | 'allergies' | 'vitals' | null>(null);
   const [patientAvatarUrl, setPatientAvatarUrl] = useState<string | null>(null);
 
@@ -1108,7 +1109,7 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
                           <button
                             type="button"
                             disabled={allergyBusy}
-                            onClick={() => void handleDeleteAllergy(a.id)}
+                            onClick={() => setDeleteAllergyTarget(a)}
                             aria-label={t(lang, 'deleteBtn')}
                             className="inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--card)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-50"
                           >
@@ -1259,6 +1260,45 @@ function CaregiverPatientDetailInner({ patientId }: { patientId: string }) {
             }}
             onCancel={() => setShowWizard(false)}
           />
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteAllergyTarget)}
+        title={bn ? 'অ্যালার্জি মুছে ফেলুন?' : 'Remove Allergy?'}
+        onClose={() => setDeleteAllergyTarget(null)}
+      >
+        {deleteAllergyTarget && (
+          <div className="space-y-4">
+            <p className="text-base text-[var(--ink)]">
+              {bn
+                ? `আপনি কি "${formatMedicineName(deleteAllergyTarget.generic.nameEn, deleteAllergyTarget.generic.nameBn)}" অ্যালার্জি তালিকা থেকে মুছে ফেলতে চান?`
+                : `Are you sure you want to remove "${deleteAllergyTarget.generic.nameEn}" from the allergy list?`}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="rounded-full px-5"
+                onClick={() => setDeleteAllergyTarget(null)}
+              >
+                {t(lang, 'cancelBtn')}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                className="rounded-full px-5"
+                disabled={allergyBusy}
+                onClick={() => {
+                  const id = deleteAllergyTarget.id;
+                  setDeleteAllergyTarget(null);
+                  void handleDeleteAllergy(id);
+                }}
+              >
+                {bn ? 'হ্যাঁ, মুছুন' : 'Yes, remove'}
+              </Button>
+            </div>
+          </div>
         )}
       </Modal>
 

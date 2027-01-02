@@ -1711,6 +1711,9 @@ function CaregiverDashboardInner() {
                 </button>
               </div>
             )}
+            {savings && savings.items.length > 0 && (
+              <p className="mt-3 text-sm text-[var(--muted)]">{t(lang, 'disclaimerPriceDemo')}</p>
+            )}
           </section>
 
           {/* Refill Popup Modal (no price warning box inside, per user request) */}
@@ -1933,6 +1936,7 @@ function CaregiverDashboardInner() {
                       )}
                     </div>
                   ))}
+                  <p className="pt-1 text-sm text-[var(--muted)]">{t(lang, 'disclaimerPriceDemo')}</p>
                 </div>
               )}
             </div>

@@ -131,8 +131,8 @@ export function SmartSearchInput({
         {value && (
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
               onChange('');
               setOpen(false);
               setActiveIdx(-1);
@@ -164,10 +164,8 @@ export function SmartSearchInput({
                 <li key={item.id} role="option" aria-selected={highlighted}>
                   <button
                     type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      commitSelection(item);
-                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => commitSelection(item)}
                     className={`flex min-h-[44px] w-full cursor-pointer flex-col items-start justify-center px-4 py-2 text-left transition-colors ${
                       highlighted
                         ? 'bg-[var(--tint-indigo)] text-[var(--primary)]'
