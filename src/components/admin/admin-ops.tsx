@@ -15,11 +15,9 @@ import {
   Lock,
   Pill,
   RefreshCw,
-  Search,
   Shield,
   ShieldAlert,
   Users,
-  X,
 } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-context';

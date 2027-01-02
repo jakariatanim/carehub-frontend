@@ -316,12 +316,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
           { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
           { href: '/settings', label: t(lang, 'navSettings'), Icon: Settings },
+          { href: '/', label: lang === 'bn' ? 'হোমপেজ' : 'Home', Icon: Home },
         ]
       : role === 'CAREGIVER'
         ? [
             { href: '/caregiver/dashboard', label: t(lang, 'navDashboard'), Icon: Home },
             { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
             { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
+            { href: '/', label: lang === 'bn' ? 'মূল হোমপেজ' : 'Home', Icon: Sparkles },
           ]
         : role === 'PATIENT'
           ? [
@@ -331,6 +333,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               { href: '/patient/summary-card', label: t(lang, 'navSummaryCard'), Icon: Printer },
               { href: '/medicines', label: t(lang, 'navMedicines'), Icon: Pill },
               { href: '/notifications', label: t(lang, 'navAlerts'), Icon: Bell, badge: unreadCount },
+              { href: '/', label: lang === 'bn' ? 'হোমপেজ' : 'Home', Icon: Home },
             ]
           : [
               { href: '/#features', label: lang === 'bn' ? 'মূল সুবিধা' : 'Features', Icon: Sparkles },
@@ -414,9 +417,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-3 xl:gap-2.5 xl:px-4">
-          {/* Left: Logo — crisp scale animation on hover, zero color fading */}
+          {/* Left: Logo — goes to own dashboard when logged in, landing page when logged out */}
           <Link
-            href="/"
+            href={user ? roleHomePath(user.role) : '/'}
             className="group flex shrink-0 items-center py-1 focus-visible:outline-[3px] focus-visible:outline-[var(--focus)]"
           >
             <img
